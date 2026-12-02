@@ -1,0 +1,1 @@
+-- Local development seed file (intentionally empty during architecture setup).
