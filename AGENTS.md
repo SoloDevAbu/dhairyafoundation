@@ -1,14 +1,24 @@
 # Dhairya Foundation — Agent Instructions
 
-This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NGO ambulance platform.
+This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NGO ambulance and blood donation platform (single-city operation, 100–1,000 DAU, unified Supabase backend).
 
 ## Repository Architecture
 
 - `apps/web`: Single Next.js App Router web app (`(public)` for public NGO pages, `(admin)` for operations). Uses `@workspace/ui` (shadcn/ui + Tailwind v4) and `@workspace/shared`.
 - `apps/mobile`: Single Expo React Native + Expo Router app (`(auth)`, `(user)` for patients/citizens, `(rider)` for approved ambulance riders). Uses `@workspace/shared`.
-- `packages/shared` (`@workspace/shared`): Framework-agnostic shared types, enums, constants, and Zod validation schemas.
+- `packages/shared` (`@workspace/shared`): Framework-agnostic shared types, generated Supabase DB types, enums, constants, and Zod validation schemas.
 - `packages/ui` (`@workspace/ui`): Shared shadcn/ui web components and Tailwind v4 styles.
-- `supabase/`: Supabase CLI project root (`migrations/`, `functions/`, `seed.sql`, `config.toml`).
+- `supabase/`: Supabase CLI project root (`migrations/`, `functions/`, `tests/`, `seed.sql`, `config.toml`).
+- `docs/`: System source of truth (`architecture.md`, `database-design.md`, `api-contracts.md`, `environments.md`, `decisions/` ADRs).
+- `specs/`: Phase-wise detailed specifications (`phase-01-*.md` … `phase-10-*.md`).
+- `tasks/`: Actionable phase-wise task checklists and status trackers (`phase-01.md` … `phase-10.md`).
+
+## Spec-Driven Workflow (Mandatory)
+
+1. **Read source-of-truth docs before coding:** Always read `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, the active `specs/phase-XX-*.md`, and `tasks/phase-XX.md` before writing code.
+2. **Execute one task at a time:** Follow task dependency order in `tasks/phase-XX.md`, run all listed verification checks after each task, and update task checkboxes only after checks pass.
+3. **Never silently deviate:** If implementation uncovers a contradiction or flaw in a spec or architecture doc, document the decision in `docs/decisions/` and update the affected spec rather than inventing a different design.
+4. **Backend-phase freeze rule:** When executing backend phases (`specs/phase-01` through `phase-10`), **do NOT modify `apps/web/**`, `apps/mobile/**`, or `packages/ui/**`**. Keep changes strictly inside `supabase/`, `packages/shared/`, `docs/`, `specs/`, `tasks/`, and backend scripts.
 
 ## Required Skills — Consult Before Coding
 
@@ -20,6 +30,13 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 - **Mobile (Expo / React Native)**: `expo-project-structure`, `expo-router`, `vercel-react-native-skills`
 - **Backend / Database**: `supabase`, `supabase-postgres-best-practices`
 
+## Architecture & Security Guardrails
+
+- **Supabase-only backend:** Use PostgreSQL, PostGIS, Auth, Realtime, Storage, RLS, Edge Functions, and `pg_cron` (plus Razorpay Subscriptions and FCM). Do **not** introduce Redis, Kafka, BullMQ, microservices, or separate Node/Express backend servers.
+- **Database security:** Enable RLS on 100% of tables in `public`, enforce roles/approvals server-side (never via `user_metadata` or client routes), and keep rider documents in private Storage.
+- **Zero client secret leakage:** Never expose `SUPABASE_SERVICE_ROLE_KEY`, Razorpay secrets, or FCM keys in client bundles, migrations, seeds, logs, or git-tracked files.
+- **Transactional integrity:** Multi-table mutations and concurrency-sensitive flows (dispatch acceptance, state transitions, fare changes) belong in atomic PostgreSQL RPCs; external I/O (Razorpay, FCM, Turnstile) belongs in Edge Functions.
+
 ## Core Conventions
 
 1. **Inspect before modifying**: Read existing configs, packages, and files before adding new ones.
@@ -28,7 +45,7 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 4. **Avoid unnecessary dependencies**: Do not add duplicate or speculative packages. Keep `pnpm-lock.yaml` clean.
 5. **Keep changes minimal**: Scope edits strictly to the requested task.
 6. **Public SEO**: Any work on `apps/web/app/(public)/` must maintain proper SEO (metadata, semantic HTML, structured data) per the `seo` skill.
-7. **Verify affected packages**: Run `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for affected packages before finishing.
+7. **Verify before finishing**: Run `pnpm backend:verify` for backend tasks, and `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for any affected JS/TS packages before reporting completion.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
