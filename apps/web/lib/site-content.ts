@@ -101,15 +101,22 @@ export const HIGHLIGHTS: Highlight[] = [
   },
 ]
 
-export const STATS = [
-  { value: "48,320+", label: "Total Donors", note: "Active across 28 cities" },
+/** Homepage impact numbers; `suffix` is shown after the animated count. */
+export const STATS: {
+  value: number
+  suffix?: string
+  label: string
+  note: string
+}[] = [
   {
-    value: "1,24,650",
-    label: "Lives Saved",
-    note: "Verified hospital matches",
+    value: 48320,
+    suffix: "+",
+    label: "Total Donors",
+    note: "Active across 28 cities",
   },
-  { value: "62,180", label: "Units Collected", note: "Screened & separated" },
-  { value: "1,420", label: "Camps Held", note: "Colleges, offices & RWAs" },
+  { value: 124650, label: "Lives Saved", note: "Verified hospital matches" },
+  { value: 62180, label: "Units Collected", note: "Screened & separated" },
+  { value: 1420, label: "Camps Held", note: "Colleges, offices & RWAs" },
 ]
 
 export type Step = {

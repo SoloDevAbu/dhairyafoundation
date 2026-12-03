@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@workspace/ui/components/card"
+import { NumberTicker } from "@workspace/ui/components/number-ticker"
 
 import { STATS } from "@/lib/site-content"
 
@@ -10,7 +11,8 @@ export function StatsSection() {
           <Card key={stat.label} className="sm:[--card-spacing:--spacing(6)]">
             <CardContent className="flex flex-col">
               <dd className="order-1 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-                {stat.value}
+                <NumberTicker value={stat.value} locale="en-IN" />
+                {stat.suffix}
               </dd>
               <dt className="order-2 mt-1 text-sm font-semibold sm:text-base">
                 {stat.label}
