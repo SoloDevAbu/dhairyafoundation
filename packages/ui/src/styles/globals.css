@@ -1,4 +1,156 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../../../components/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
+
+@custom-variant dark (&:is(.dark *));
+/* shadcn (radix-nova) components style state with data-checked / data-horizontal;
+   Radix exposes the same state as data-state / data-orientation. */
+@custom-variant data-checked (&:where([data-state="checked"], [data-checked]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"], [data-horizontal]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
+@custom-variant data-open (&:where([data-state="open"], [data-open]));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+
+:root {
+  /* dhairyasewa design system (light) */
+  --radius: 0.75rem;
+  --background: #fff8f7;
+  --foreground: #231918;
+  --card: #ffffff;
+  --card-foreground: #231918;
+  --popover: #ffffff;
+  --popover-foreground: #231918;
+  --primary: #b91c1c;
+  --primary-foreground: #ffffff;
+  --primary-container: #ffdad6;
+  --secondary: #ffedea;
+  --secondary-foreground: #9f3f37;
+  --tertiary: #00497f;
+  --tertiary-foreground: #ffffff;
+  --tertiary-container: #d2e4ff;
+  --muted: #ffe9e6;
+  --muted-foreground: #534341;
+  --accent: #ffdad6;
+  --accent-foreground: #b91c1c;
+  --destructive: #ba1a1a;
+  --border: #f3d6d2;
+  --input: #f3d6d2;
+  --ring: #b91c1c;
+  --outline: #8f6f6c;
+  /* Section tints */
+  --blush: #fff0ee;
+  --charcoal: #2d2120;
+  --charcoal-foreground: #fff8f7;
+  --success: #15803d;
+  --warning: #b45309;
+}
+
+.dark {
+  --background: oklch(0.17 0.008 20);
+  --foreground: oklch(0.97 0.005 20);
+  --card: oklch(0.21 0.01 20);
+  --card-foreground: oklch(0.97 0.005 20);
+  --popover: oklch(0.21 0.01 20);
+  --popover-foreground: oklch(0.97 0.005 20);
+  --primary: oklch(0.6 0.2 25);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.26 0.02 20);
+  --secondary-foreground: oklch(0.85 0.08 20);
+  --muted: oklch(0.26 0.015 20);
+  --muted-foreground: oklch(0.72 0.02 20);
+  --accent: oklch(0.28 0.03 20);
+  --accent-foreground: oklch(0.85 0.08 20);
+  --destructive: oklch(0.65 0.2 25);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.6 0.2 25);
+  --blush: oklch(0.2 0.012 20);
+  --charcoal: oklch(0.13 0.005 20);
+  --charcoal-foreground: oklch(0.98 0 0);
+  --success: oklch(0.7 0.13 155);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-display: var(--font-display);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-blush: var(--blush);
+  --color-charcoal: var(--charcoal);
+  --color-charcoal-foreground: var(--charcoal-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-primary-container: var(--primary-container);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-outline: var(--outline);
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes marquee-vertical {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply scroll-smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Respect reduced-motion: stop auto-scrolling marquees. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-marquee-vertical {
+    animation-play-state: paused;
+  }
+}

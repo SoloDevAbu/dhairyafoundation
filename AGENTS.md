@@ -28,7 +28,8 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 4. **Avoid unnecessary dependencies**: Do not add duplicate or speculative packages. Keep `pnpm-lock.yaml` clean.
 5. **Keep changes minimal**: Scope edits strictly to the requested task.
 6. **Public SEO**: Any work on `apps/web/app/(public)/` must maintain proper SEO (metadata, semantic HTML, structured data) per the `seo` skill.
-7. **Verify affected packages**: Run `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for affected packages before finishing.
+7. **Icons**: Use only Tabler Icons (`@tabler/icons-react`) in web code. Follow `docs/icons.md`.
+8. **Verify affected packages**: Run `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for affected packages before finishing.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

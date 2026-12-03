@@ -1,0 +1,220 @@
+import {
+  type TablerIcon,
+  IconAsterisk,
+  IconBolt,
+  IconBrandFacebook,
+  IconBrandInstagram,
+  IconBrandWhatsapp,
+  IconBrandYoutube,
+  IconBuildingBank,
+  IconClipboardList,
+  IconDroplet,
+  IconFileCheck,
+  IconHeartHandshake,
+  IconRosetteDiscountCheck,
+  IconShieldCheck,
+  IconShieldPlus,
+  IconSpeakerphone,
+  IconUserPlus,
+} from "@tabler/icons-react"
+
+export const SITE = {
+  name: "dhairyafoundation",
+  legalName: "Dhairya Foundation",
+  url: "https://dhairyafoundation.org",
+  helpline: "1800-103-7258",
+  description:
+    "Dhairya Foundation is an NBTC-aligned voluntary blood donor network in India. Become a donor, request verified blood units, find blood donation camps, or apply for medical emergency aid.",
+}
+
+/**
+ * Official social profiles. TODO: replace each "#" with the real profile URL
+ * (WhatsApp: https://wa.me/91XXXXXXXXXX with the WhatsApp-enabled number, digits only).
+ */
+export const SOCIAL_LINKS: { label: string; href: string; icon: TablerIcon }[] =
+  [
+    { label: "Instagram", href: "#", icon: IconBrandInstagram },
+    { label: "YouTube", href: "#", icon: IconBrandYoutube },
+    { label: "Facebook", href: "#", icon: IconBrandFacebook },
+    { label: "WhatsApp", href: "#", icon: IconBrandWhatsapp },
+  ]
+
+/**
+ * Hero background slides. Free photos from Unsplash (Unsplash License: free for
+ * commercial use, no attribution required). Credits:
+ * - Lalithmalhaar Gudi — https://unsplash.com/photos/T1C9zpFpky4
+ * - unsplash.com/photos/2rNHliX6XHk
+ * - LuAnn Hunt — https://unsplash.com/photos/X20g2GQsVdA
+ * To use your own photos, put them in apps/web/public/images/ and use "/images/<file>".
+ */
+export const HERO_SLIDES = [
+  {
+    src: "https://images.unsplash.com/photo-1615461066159-fea0960485d5",
+    alt: "Healthcare worker drawing blood from a donor at a donation camp",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1619025873875-59dfdd2bbbd6",
+    alt: "Ambulance rushing a patient to hospital in Hyderabad",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1536856136534-bb679c52a9aa",
+    alt: "Volunteer donor giving blood at a community blood drive",
+  },
+]
+
+export const NAV_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Request Blood", href: "/request-blood" },
+  { label: "Medical Help", href: "/medical-help" },
+  { label: "Become a Donor", href: "/#how-it-works" },
+  { label: "Camps & Events", href: "/#camps" },
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+] as const
+
+export type Highlight = {
+  title: string
+  description: string
+  icon: TablerIcon
+  featured?: boolean
+}
+
+export const HIGHLIGHTS: Highlight[] = [
+  {
+    title: "Voluntary Donation",
+    description:
+      "Safe 20-minute blood donation at verified camps across 28 cities.",
+    icon: IconDroplet,
+  },
+  {
+    title: "24/7 Blood Dispatch",
+    description:
+      "Rapid donor matching and hospital coordination within 15 minutes.",
+    icon: IconAsterisk,
+    featured: true,
+  },
+  {
+    title: "NAT-Tested Safety",
+    description:
+      "Every unit is lab-screened and stored in cold-chain blood banks.",
+    icon: IconShieldPlus,
+  },
+]
+
+export const STATS = [
+  { value: "48,320+", label: "Total Donors", note: "Active across 28 cities" },
+  {
+    value: "1,24,650",
+    label: "Lives Saved",
+    note: "Verified hospital matches",
+  },
+  { value: "62,180", label: "Units Collected", note: "Screened & separated" },
+  { value: "1,420", label: "Camps Held", note: "Colleges, offices & RWAs" },
+]
+
+export type Step = {
+  title: string
+  description: string
+  icon: TablerIcon
+}
+
+export const DONOR_MATCH_STEPS: Step[] = [
+  {
+    title: "Submit request",
+    description:
+      "Share patient blood group, hospital, city, area, and urgency level.",
+    icon: IconClipboardList,
+  },
+  {
+    title: "Our team verifies",
+    description:
+      "Coordinators confirm hospital details and call you within 15 minutes.",
+    icon: IconShieldCheck,
+  },
+  {
+    title: "We contact matching donors near you",
+    description:
+      "We alert eligible registered donors in your city and nearby areas.",
+    icon: IconSpeakerphone,
+  },
+  {
+    title: "Donor connects with you",
+    description:
+      "With mutual consent, the matched donor coordinates directly at the hospital.",
+    icon: IconHeartHandshake,
+  },
+]
+
+export const PROCESS_STEPS: Step[] = [
+  {
+    title: "1. Register",
+    description:
+      "Complete a quick donor eligibility form or submit an emergency blood request with hospital details.",
+    icon: IconUserPlus,
+  },
+  {
+    title: "2. Get verified",
+    description:
+      "Our medical coordinators verify donor health screening or confirm patient prescriptions within 15 minutes.",
+    icon: IconFileCheck,
+  },
+  {
+    title: "3. Donate / Request",
+    description:
+      "Visit a nearby camp or receive matched units directly from a licensed partner blood bank.",
+    icon: IconDroplet,
+  },
+]
+
+export const AID_POINTS: { label: string; icon: TablerIcon }[] = [
+  { label: "Verified support", icon: IconRosetteDiscountCheck },
+  { label: "Paid directly to hospital", icon: IconBuildingBank },
+  { label: "Fast response", icon: IconBolt },
+]
+
+export const FEATURED_CAMP = {
+  eyebrow: "Featured Campaign · Yavatmal",
+  title: "Yavatmal Voluntary Blood Donation Drive",
+  description:
+    "Partnering with VNMC Hospital and Sankalp Blood Bank to keep emergency blood units ready across Yavatmal district.",
+}
+
+export type Camp = {
+  name: string
+  startDate: string
+  endDate: string
+  dateLabel: string
+  address: string
+  city: string
+  partner: string
+}
+
+export const UPCOMING_CAMPS: Camp[] = [
+  {
+    name: "Koramangala Hall Camp",
+    startDate: "2026-12-07T09:00:00+05:30",
+    endDate: "2026-12-07T16:00:00+05:30",
+    dateLabel: "Sun, 07 Dec · 09:00 AM – 04:00 PM",
+    address: "4th Block, Koramangala",
+    city: "Bengaluru",
+    partner: "St. John’s Blood Bank",
+  },
+  {
+    name: "Connaught Place Drive",
+    startDate: "2026-12-10T10:00:00+05:30",
+    endDate: "2026-12-10T17:00:00+05:30",
+    dateLabel: "Wed, 10 Dec · 10:00 AM – 05:00 PM",
+    address: "Block B, Inner Circle",
+    city: "New Delhi",
+    partner: "AIIMS Transfusion Unit",
+  },
+  {
+    name: "Bandra West Youth Camp",
+    startDate: "2026-12-13T09:30:00+05:30",
+    endDate: "2026-12-13T15:30:00+05:30",
+    dateLabel: "Sat, 13 Dec · 09:30 AM – 03:30 PM",
+    address: "Hill Road, Bandra West",
+    city: "Mumbai",
+    partner: "Tata Memorial Centre",
+  },
+]
