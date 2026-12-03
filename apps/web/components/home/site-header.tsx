@@ -85,7 +85,7 @@ export function SiteHeader() {
 
           <div className="flex items-center gap-2">
             <Button asChild size="lg" className="hidden sm:inline-flex">
-              <Link href="/#donate">
+              <Link href="/donate">
                 <IconHeart aria-hidden />
                 Donate Now
               </Link>
@@ -130,7 +130,7 @@ export function SiteHeader() {
             ))}
             <li className="mt-2 sm:hidden">
               <Button asChild size="lg" className="w-full">
-                <Link href="/#donate" onClick={() => setOpen(false)}>
+                <Link href="/donate" onClick={() => setOpen(false)}>
                   <IconHeart aria-hidden />
                   Donate Now
                 </Link>

@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { HIGHLIGHTS } from "@/lib/site-content"
+import { HIGHLIGHTS, type Highlight } from "@/lib/site-content"
 
 const HEXAGON =
   "[clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
@@ -9,18 +9,26 @@ const HEXAGON =
 type HighlightsSectionProps = {
   /** Pull the cards up over the section above (used under the home hero). */
   overlap?: boolean
+  /** Cards to show; defaults to the home page service highlights. */
+  items?: Highlight[]
+  /** Accessible name for the section. */
+  label?: string
 }
 
-export function HighlightsSection({ overlap = true }: HighlightsSectionProps) {
+export function HighlightsSection({
+  overlap = true,
+  items = HIGHLIGHTS,
+  label = "Our services",
+}: HighlightsSectionProps) {
   return (
-    <section aria-label="Our services" className="bg-blush">
+    <section aria-label={label} className="bg-blush">
       <ul
         className={cn(
           "relative z-10 mx-auto grid max-w-6xl gap-4 px-4 pb-12 sm:px-6 md:grid-cols-3 md:gap-5",
           overlap ? "-mt-20" : "pt-12"
         )}
       >
-        {HIGHLIGHTS.map(({ title, description, icon: Icon, featured }) => (
+        {items.map(({ title, description, icon: Icon, featured }) => (
           <li key={title}>
             <Card
               className={cn(

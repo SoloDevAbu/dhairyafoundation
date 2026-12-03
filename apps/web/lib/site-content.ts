@@ -66,8 +66,8 @@ export const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Request Blood", href: "/request-blood" },
   { label: "Medical Help", href: "/medical-help" },
-  { label: "Become a Donor", href: "/#how-it-works" },
-  { label: "Camps & Events", href: "/#camps" },
+  { label: "Become a Donor", href: "/become-donor" },
+  { label: "Camps & Events", href: "/camps" },
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ] as const

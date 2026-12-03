@@ -23,9 +23,9 @@ const footerSections = [
   {
     title: "Donate",
     links: [
-      { title: "Become a Donor", href: "/#how-it-works" },
+      { title: "Become a Donor", href: "/become-donor" },
       { title: "Donor Eligibility", href: "#" },
-      { title: "Camps & Events", href: "/#camps" },
+      { title: "Camps & Events", href: "/camps" },
       { title: "Host a Camp", href: "#" },
     ],
   },
@@ -34,7 +34,7 @@ const footerSections = [
     links: [
       { title: "About Us", href: "/about" },
       { title: "Volunteer", href: "#" },
-      { title: "Donate Funds", href: "/#donate" },
+      { title: "Donate Funds", href: "/donate" },
       { title: "Contact", href: "/contact" },
     ],
   },

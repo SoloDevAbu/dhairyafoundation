@@ -12,7 +12,13 @@ import {
 
 import type { Camp } from "@/lib/site-content"
 
-export function CampCard({ camp }: { camp: Camp }) {
+export function CampCard({
+  camp,
+  registerHref = "#camps",
+}: {
+  camp: Camp
+  registerHref?: string
+}) {
   return (
     <Card className="h-full">
       <CardHeader>
@@ -31,7 +37,10 @@ export function CampCard({ camp }: { camp: Camp }) {
       </CardContent>
       <CardFooter className="mt-auto border-t-0 bg-transparent pt-0">
         <Button asChild size="lg" className="h-10 w-full">
-          <Link href="#camps">Register for Camp</Link>
+          <Link href={registerHref}>
+            Register for Camp
+            <span className="sr-only">: {camp.name}</span>
+          </Link>
         </Button>
       </CardFooter>
     </Card>

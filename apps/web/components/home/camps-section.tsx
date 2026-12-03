@@ -28,7 +28,7 @@ export function CampsSection({ featuredImageSrc }: CampsSectionProps) {
           id="camps-title"
           title="Upcoming Blood Donation Camps"
           description="Walk in or pre-register for a 30-minute slot at a verified camp near you."
-          action={{ label: "View All Camps", href: "#camps" }}
+          action={{ label: "View All Camps", href: "/camps" }}
         />
 
         <Card className="mt-8 grid gap-0 rounded-2xl py-0 md:grid-cols-[2fr_3fr]">

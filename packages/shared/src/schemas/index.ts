@@ -2,3 +2,5 @@
 export * from "./blood-request"
 export * from "./contact"
 export * from "./medical-aid"
+export * from "./donor-registration"
+export * from "./donation"

@@ -55,7 +55,7 @@ export function HeroSection() {
         </p>
         <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <Button asChild size="lg" className="h-11 px-6">
-            <Link href="#how-it-works">Become a Donor</Link>
+            <Link href="/become-donor">Become a Donor</Link>
           </Button>
           <Button
             asChild
