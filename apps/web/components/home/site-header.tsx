@@ -9,13 +9,14 @@ import {
   IconHeart,
   IconMenu2,
   IconPhone,
+  IconUserCircle,
   IconX,
 } from "@tabler/icons-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { NAV_LINKS, SITE } from "@/lib/site-content"
+import { LOGIN_HREF, NAV_LINKS, SITE } from "@/lib/site-content"
 
 export function SiteHeader() {
   const [open, setOpen] = React.useState(false)
@@ -66,14 +67,14 @@ export function SiteHeader() {
             </span>
           </Link>
 
-          <ul className="hidden items-center gap-1 lg:flex">
+          <ul className="hidden items-center gap-0.5 xl:flex">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   aria-current={link.href === pathname ? "page" : undefined}
                   className={cn(
-                    "rounded-md px-2.5 py-2 text-sm font-medium text-foreground/80 transition-colors hover:text-primary",
+                    "rounded-md px-2.5 py-2 text-sm font-medium whitespace-nowrap text-foreground/80 transition-colors hover:text-primary",
                     link.href === pathname && "text-primary"
                   )}
                 >
@@ -83,7 +84,15 @@ export function SiteHeader() {
             ))}
           </ul>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="hidden sm:inline-flex"
+            >
+              <Link href={LOGIN_HREF}>Login / Sign up</Link>
+            </Button>
             <Button asChild size="lg" className="hidden sm:inline-flex">
               <Link href="/donate">
                 <IconHeart aria-hidden />
@@ -93,7 +102,7 @@ export function SiteHeader() {
             <Button
               variant="ghost"
               size="icon-lg"
-              className="lg:hidden"
+              className="xl:hidden"
               aria-expanded={open}
               aria-controls="mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -111,7 +120,7 @@ export function SiteHeader() {
         <div
           id="mobile-nav"
           hidden={!open}
-          className="border-t bg-background lg:hidden"
+          className="border-t bg-background xl:hidden"
         >
           <ul className="mx-auto flex max-w-7xl flex-col px-4 py-3 sm:px-6">
             {NAV_LINKS.map((link) => (
@@ -128,7 +137,13 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
-            <li className="mt-2 sm:hidden">
+            <li className="mt-2 grid gap-2 sm:hidden">
+              <Button asChild variant="outline" size="lg" className="w-full">
+                <Link href={LOGIN_HREF} onClick={() => setOpen(false)}>
+                  <IconUserCircle aria-hidden />
+                  Login / Sign up
+                </Link>
+              </Button>
               <Button asChild size="lg" className="w-full">
                 <Link href="/donate" onClick={() => setOpen(false)}>
                   <IconHeart aria-hidden />

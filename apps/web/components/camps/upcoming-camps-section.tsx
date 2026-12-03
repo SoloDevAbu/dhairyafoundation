@@ -9,7 +9,7 @@ export function UpcomingCampsSection() {
       aria-labelledby="upcoming-camps-title"
       className="scroll-mt-28 bg-background"
     >
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div className="mx-auto max-w-7xl px-4 pt-14 pb-12 sm:px-6 lg:pt-20 lg:pb-16">
         <SectionHeading
           id="upcoming-camps-title"
           eyebrow="Upcoming Camps"

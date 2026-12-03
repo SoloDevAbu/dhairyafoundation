@@ -9,7 +9,7 @@ import { CAMP_GALLERY } from "@/lib/camps-content"
 export function CampGallerySection() {
   return (
     <section aria-labelledby="camp-gallery-title" className="border-t bg-blush">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-14 sm:px-6 lg:pt-16 lg:pb-20">
         <SectionHeading
           id="camp-gallery-title"
           eyebrow="Camp Gallery"

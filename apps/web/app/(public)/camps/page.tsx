@@ -127,6 +127,7 @@ export default function CampsPage() {
           overlap={false}
           items={CAMP_PERKS}
           label="What every donor gets"
+          className="max-w-7xl pt-8 pb-14 lg:pt-10 lg:pb-20"
         />
         <UpcomingCampsSection />
         <CampGallerySection />

@@ -13,19 +13,23 @@ type HighlightsSectionProps = {
   items?: Highlight[]
   /** Accessible name for the section. */
   label?: string
+  /** Extra classes for the card list, e.g. a wider max width. */
+  className?: string
 }
 
 export function HighlightsSection({
   overlap = true,
   items = HIGHLIGHTS,
   label = "Our services",
+  className,
 }: HighlightsSectionProps) {
   return (
     <section aria-label={label} className="bg-blush">
       <ul
         className={cn(
           "relative z-10 mx-auto grid max-w-6xl gap-4 px-4 pb-12 sm:px-6 md:grid-cols-3 md:gap-5",
-          overlap ? "-mt-20" : "pt-12"
+          overlap ? "-mt-20" : "pt-12",
+          className
         )}
       >
         {items.map(({ title, description, icon: Icon, featured }) => (

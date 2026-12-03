@@ -2,7 +2,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { IconCalendarEvent, IconMapPin } from "@tabler/icons-react"
 
-import { AspectRatio } from "@workspace/ui/components/aspect-ratio"
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
 import { Progress } from "@workspace/ui/components/progress"
@@ -24,22 +23,18 @@ export function FeaturedDriveSection() {
     <section aria-labelledby="featured-drive-title" className="bg-blush">
       <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:pt-16">
         <Card className="grid gap-0 overflow-hidden rounded-2xl py-0 shadow-lg md:grid-cols-2">
-          <div className="p-3 md:p-4">
-            <AspectRatio
-              ratio={4 / 3}
-              className="overflow-hidden rounded-xl md:h-full"
-            >
-              <Image
-                src={CAMPS_IMAGES.featured.src}
-                alt={CAMPS_IMAGES.featured.alt}
-                fill
-                sizes="(min-width: 768px) 50vw, 100vw"
-                className="object-cover"
-              />
-            </AspectRatio>
+          {/* Fills its column edge to edge and stretches to the text's height. */}
+          <div className="relative aspect-4/3 md:aspect-auto md:min-h-96">
+            <Image
+              src={CAMPS_IMAGES.featured.src}
+              alt={CAMPS_IMAGES.featured.alt}
+              fill
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className="object-cover"
+            />
           </div>
 
-          <div className="flex flex-col justify-center px-5 pb-6 sm:px-8 md:py-8">
+          <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
             <SectionEyebrow>{FEATURED_DRIVE.eyebrow}</SectionEyebrow>
             <h2
               id="featured-drive-title"

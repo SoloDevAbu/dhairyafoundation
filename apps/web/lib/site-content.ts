@@ -62,6 +62,10 @@ export const HERO_SLIDES = [
   },
 ]
 
+/** Account pages. TODO(auth): connect both to Supabase Auth. */
+export const LOGIN_HREF = "/login"
+export const SIGNUP_HREF = "/signup"
+
 export const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Request Blood", href: "/request-blood" },
@@ -184,6 +188,11 @@ export const FEATURED_CAMP = {
   title: "Yavatmal Voluntary Blood Donation Drive",
   description:
     "Partnering with VNMC Hospital and Sankalp Blood Bank to keep emergency blood units ready across Yavatmal district.",
+  /** Free Unsplash photo (Unsplash License); swap for a real camp photo. */
+  image: {
+    src: "https://images.unsplash.com/photo-1536856136534-bb679c52a9aa",
+    alt: "Volunteer donor giving blood at a community donation camp",
+  },
 }
 
 export type Camp = {

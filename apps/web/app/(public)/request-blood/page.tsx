@@ -5,7 +5,6 @@ import { IconChevronRight } from "@tabler/icons-react"
 import { Footer } from "@/components/footer"
 import { SiteHeader } from "@/components/home/site-header"
 import { BloodRequestForm } from "@/components/request-blood/blood-request-form"
-import { TrackStatusCard } from "@/components/track-status-card"
 import { VoiceSupportCard } from "@/components/request-blood/voice-support-card"
 import { SITE } from "@/lib/site-content"
 
@@ -92,15 +91,16 @@ export default function RequestBloodPage() {
             your request and contacts matching donors near you.
           </p>
 
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
-            <BloodRequestForm />
+          {/* The call card comes first on phones and tablets, so help is one
+              tap away; on desktop it moves to a sticky sidebar. */}
+          <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
             <aside
-              aria-label="Tracking and voice support"
-              className="grid gap-6 lg:sticky lg:top-32"
+              aria-label="Emergency voice support"
+              className="grid gap-6 lg:sticky lg:top-32 lg:order-last"
             >
-              <TrackStatusCard kind="blood-request" />
               <VoiceSupportCard />
             </aside>
+            <BloodRequestForm />
           </div>
         </div>
       </main>
