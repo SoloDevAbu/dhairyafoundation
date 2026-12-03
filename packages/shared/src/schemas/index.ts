@@ -1,2 +1,1 @@
-// Framework-agnostic shared validation schemas.
-export {}
+export * from "./primitives"
