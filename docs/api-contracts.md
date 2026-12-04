@@ -177,6 +177,23 @@ This catalog maps every planned backend operation to its exact layer, authorizat
 | Edge Function | `sync-rider-subscription` (`POST`)   | Approved Rider / Admin  | Yes                              | Server-side reconciliation against Razorpay API if webhook delayed                                                                                    |
 | Edge Function | `razorpay-webhook` (`POST`)          | Razorpay HMAC Signature | Strictly Idempotent (`event_id`) | Verifies signature, deduplicates via `webhook_events`, atomically updates `rider_subscriptions`, `subscription_payments`, and `riders.subscription_*` |
 
+### Addendum A — Donations & Emergency Blood Broadcast Contracts
+
+#### Phase 5 Additions — Public Monetary Donations
+
+| Type          | Name                                                   | Auth                                             | Idempotent                       | Purpose                                                                                                                                                                                        |
+| :------------ | :----------------------------------------------------- | :----------------------------------------------- | :------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edge Function | `create-donation-order` (`POST`)                       | Public (or Active User) + Turnstile + Rate Limit | Required (`Idempotency-Key`)     | Validates preset/custom amount + 80G fields (`donor_pan`, `donor_address`, `donor_name`), creates Razorpay Order, inserts `donations` (`created`), returns `razorpay_order_id` & public key ID |
+| Edge Function | `razorpay-webhook` (`POST`)                            | Razorpay HMAC Signature                          | Strictly Idempotent (`event_id`) | Handles both subscription events AND donation order/payment events (`payment.captured`, `order.paid`, `payment.failed`), atomically generating `receipt_number` on capture                     |
+| RPC           | `get_donation_receipt(donation_id, razorpay_order_id)` | Public / Donor / Admin                           | Yes                              | Returns safe public receipt fields (masked PAN `XXXXX1234X`, receipt number, amount, 80G registration details) when verified by matching `donation_id` + `razorpay_order_id`                   |
+
+#### Phase 9 Additions — Emergency Blood Broadcasts (FCM + SMS)
+
+| Type          | Name                                     | Auth                                             | Idempotent | Purpose                                                                                                                                                                                                                               |
+| :------------ | :--------------------------------------- | :----------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Edge Function | `public-blood-request` (`POST`)          | Public (or Active User) + Turnstile + Rate Limit | Optional   | Creates `blood_requests` row; when urgent/critical or needed within 24h (and `auto_broadcast_blood_requests = true`), resolves matching eligible accounts and dispatches both **FCM push notifications** and **emergency SMS alerts** |
+| Edge Function | `admin-broadcast-blood-request` (`POST`) | Admin                                            | Yes        | Allows admin to manually trigger or re-trigger emergency FCM + SMS broadcast for an open blood request (writes `audit_logs`)                                                                                                          |
+
 ### Phase 6 — Ambulance Booking & Dispatch
 
 | Type          | Name                                                 | Auth                          | Idempotent                   | Purpose                                                                                                                                                            |

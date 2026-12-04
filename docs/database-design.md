@@ -594,6 +594,75 @@ All helper functions execute with `STABLE SECURITY DEFINER SET search_path = pub
 
 ---
 
+### Addendum A — New Enums & Schema Additions (ADR-005)
+
+#### New PostgreSQL Enums
+
+| Enum Name             | Allowed Values                                            | Used In                    |
+| :-------------------- | :-------------------------------------------------------- | :------------------------- |
+| `donation_status`     | `created`, `authorized`, `captured`, `failed`, `refunded` | `donations.status`         |
+| `sms_delivery_status` | `not_applicable`, `pending`, `sent`, `failed`, `skipped`  | `notifications.sms_status` |
+
+#### New Sequence & Table: `donations`
+
+- Sequence: `CREATE SEQUENCE IF NOT EXISTS public.donation_receipt_seq START 1;`
+
+| Column                      | Type & Constraints                                                           | Notes                                                                          |
+| :-------------------------- | :--------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| `id`                        | `uuid PRIMARY KEY DEFAULT gen_random_uuid()`                                 |                                                                                |
+| `user_id`                   | `uuid REFERENCES profiles(id) ON DELETE SET NULL`                            | Optional (null for anonymous public web donors)                                |
+| `razorpay_order_id`         | `text NOT NULL UNIQUE`                                                       | Razorpay `order_...` ID                                                        |
+| `razorpay_payment_id`       | `text UNIQUE`                                                                | Razorpay `pay_...` ID (populated on webhook capture)                           |
+| `amount_paise`              | `integer NOT NULL CHECK (amount_paise >= 100 AND amount_paise <= 100000000)` | ₹1 to ₹10,00,000 in paise                                                      |
+| `currency`                  | `text NOT NULL DEFAULT 'INR'`                                                |                                                                                |
+| `status`                    | `donation_status NOT NULL DEFAULT 'created'`                                 | Synced strictly via verified Razorpay webhook                                  |
+| `requires_80g`              | `boolean NOT NULL DEFAULT false`                                             | Whether donor requested Section 80G tax receipt                                |
+| `donor_name`                | `text NOT NULL DEFAULT 'Anonymous Well-Wisher'`                              | Legal name required when `requires_80g = true`                                 |
+| `donor_email`               | `text`                                                                       |                                                                                |
+| `donor_phone`               | `text`                                                                       | E.164 normalized if provided                                                   |
+| `donor_pan`                 | `text CHECK (donor_pan IS NULL OR donor_pan ~ '^[A-Z]{5}[0-9]{4}[A-Z]{1}$')` | Uppercased Indian PAN; mandatory when `requires_80g = true`                    |
+| `donor_address`             | `text`                                                                       | Postal address; mandatory when `requires_80g = true`                           |
+| `receipt_number`            | `text UNIQUE`                                                                | Generated atomically on capture (`DF-80G-YYYY-NNNNNN` or `DF-DON-YYYY-NNNNNN`) |
+| `receipt_issued_at`         | `timestamptz`                                                                |                                                                                |
+| `captured_at`               | `timestamptz`                                                                |                                                                                |
+| `failure_reason`            | `text`                                                                       |                                                                                |
+| `notes`                     | `text`                                                                       | Optional donor message                                                         |
+| `raw_payload`               | `jsonb NOT NULL DEFAULT '{}'`                                                | Sanitized Razorpay webhook payload                                             |
+| `created_at` / `updated_at` | `timestamptz NOT NULL DEFAULT now()`                                         |                                                                                |
+
+- **80G Table-Level Check Constraint:**
+  ```sql
+  CONSTRAINT donations_80g_required_fields_chk CHECK (
+    requires_80g = false OR (
+      length(trim(donor_name)) >= 2
+      AND donor_pan IS NOT NULL
+      AND length(trim(donor_address)) >= 5
+      AND (donor_email IS NOT NULL OR donor_phone IS NOT NULL)
+    )
+  )
+  ```
+- **RLS Policy for `donations`:**
+  - `anon`: Deny direct PostgREST access (checkout via `create-donation-order` Edge Function; public receipt lookup via signed/token-scoped RPC if needed).
+  - `authenticated` (`user`): `SELECT` own donations (`user_id = auth.uid()`).
+  - `admin`: `SELECT` all donations. Writes strictly via `service_role` / webhook / audited admin RPC.
+
+#### Column Additions to Existing Tables
+
+1. **`profiles`:**
+   - `blood_alert_opt_in boolean NOT NULL DEFAULT true` — controls whether the registered mobile user receives emergency blood push + SMS alerts.
+2. **`blood_requests`:**
+   - `broadcast_sent_at timestamptz` — timestamp when emergency push + SMS alerts were dispatched (prevents duplicate broadcasts).
+   - `notified_users_count integer NOT NULL DEFAULT 0 CHECK (notified_users_count >= 0)` — audit count of alerted users.
+3. **`notifications`:**
+   - `sms_status sms_delivery_status NOT NULL DEFAULT 'not_applicable'`
+   - `sms_error text`
+   - `sms_provider_message_id text`
+4. **`service_settings`:**
+   - `donation_preset_amounts_paise integer[] NOT NULL DEFAULT ARRAY[50000, 100000, 250000, 500000]` (₹500, ₹1,000, ₹2,500, ₹5,000)
+   - `ngo_80g_registration_number text` — printed on 80G receipts
+   - `ngo_pan text` — NGO's own PAN printed on 80G receipts
+   - `auto_broadcast_blood_requests boolean NOT NULL DEFAULT true` — toggles instant vs admin-approved emergency SMS+push broadcast
+
 ## 5. Supabase Storage Security Design
 
 | Bucket Name       | Visibility                     | Size Limit | Allowed MIME Types                                         | Path Convention                             | Access Policy                                                                                                                                       |

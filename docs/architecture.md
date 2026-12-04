@@ -216,6 +216,25 @@ All booking state transitions are enforced by a backend state machine (PostgreSQ
 - Outbound notifications are dispatched from Supabase Edge Functions using Firebase Cloud Messaging HTTP v1 API (OAuth2 service account stored exclusively in Supabase secrets).
 - **Failure Tolerance:** FCM delivery failures must NEVER roll back a committed booking, acceptance, or payment transaction. Notification attempts are logged (with status/error) so failures are observable and retryable without blocking core operations.
 
+### 5.8 Public Monetary Donations & 80G Receipts (Razorpay Orders)
+
+- **Model:** One-time public donations (preset amounts or custom amount in paise) processed via **Razorpay Orders**—separate from recurring rider subscriptions.
+- **80G Tax Certificate Support:**
+  - Donors choose between donating **with an 80G certificate** (`requires_80g = true`) or **without an 80G certificate** (`requires_80g = false`).
+  - If `requires_80g = true`, the backend strictly validates donor legal name, valid 10-character Indian PAN, full postal address, and email/phone before order creation.
+  - If `requires_80g = false`, donors can contribute anonymously or with minimal contact details without providing PAN or address.
+- **Trust Boundary & Receipt Issuance:**
+  - Frontend checkout handlers never mark a donation paid.
+  - `razorpay-webhook` verifies `X-Razorpay-Signature`, deduplicates via `webhook_events`, marks the donation `captured`, and atomically generates an immutable receipt number (`DF-80G-YYYY-NNNNNN` or `DF-DON-YYYY-NNNNNN`).
+
+### 5.9 Emergency Blood Request Alerts (FCM Push + SMS)
+
+- When an urgent/emergency blood request (e.g., urgency `urgent`/`critical` or `needed_by` within 24 hours) is submitted, the backend queries eligible registered accounts/donors matching the requested `blood_group` (respecting availability, opt-in preferences, and the 90-day post-donation cooldown).
+- Matched recipients receive **both**:
+  1. **FCM push notification** on registered mobile devices, and
+  2. **Emergency SMS text message** via `supabase/functions/_shared/sms.ts` (using the configured Indian SMS gateway such as MSG91/Twilio, safely stubbed when `APP_ENV=local`).
+- Delivery outcomes for both channels (`fcm_status` and `sms_status`) are recorded per notification row, and `blood_requests.broadcast_sent_at` prevents accidental duplicate blasts.
+
 ---
 
 ## 6. Cross-Cutting Architecture & Non-Functional Standards
