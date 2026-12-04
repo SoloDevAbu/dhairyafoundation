@@ -2,8 +2,43 @@
 -- Dhairya Foundation — Local Development Seed Data
 -- ============================================================================
 -- Executed automatically on `supabase db reset`.
--- Must remain strictly idempotent across repeated runs.
--- Phase 1 contains no application domain tables (tables begin in Phase 2).
+-- Must remain strictly idempotent across repeated runs (`ON CONFLICT DO NOTHING`).
 -- ============================================================================
 
-SELECT 1;
+INSERT INTO public.service_settings (
+  id,
+  city_name,
+  service_center,
+  service_radius_meters,
+  initial_matching_radius_meters,
+  max_matching_radius_meters,
+  offer_batch_size,
+  max_offer_waves,
+  offer_timeout_seconds,
+  location_stale_seconds,
+  idle_location_interval_seconds,
+  active_ride_location_interval_seconds,
+  emergency_phone,
+  monthly_subscription_amount_paise,
+  donation_preset_amounts_paise,
+  auto_broadcast_blood_requests
+)
+VALUES (
+  1,
+  'Silchar',
+  extensions.ST_SetSRID(extensions.ST_MakePoint(92.7789, 24.8333), 4326)::extensions.geography,
+  25000,
+  5000,
+  15000,
+  3,
+  3,
+  45,
+  60,
+  20,
+  10,
+  '+910000000000',
+  50000,
+  ARRAY[50000, 100000, 250000, 500000],
+  true
+)
+ON CONFLICT (id) DO NOTHING;
