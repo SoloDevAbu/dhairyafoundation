@@ -69,9 +69,12 @@ async function main() {
   const apiUrl = status.API_URL;
   const functionsUrl = status.FUNCTIONS_URL || `${apiUrl}/functions/v1`;
   const anonKey = status.ANON_KEY;
+  const serviceRoleKey = status.SERVICE_ROLE_KEY;
 
-  if (!apiUrl || !anonKey) {
-    throw new Error("Local Supabase is not running or missing API_URL / ANON_KEY.");
+  if (!apiUrl || !anonKey || !serviceRoleKey) {
+    throw new Error(
+      "Local Supabase is not running or missing API_URL / ANON_KEY / SERVICE_ROLE_KEY.",
+    );
   }
 
   mkdirSync(TEMP_DIR, { recursive: true });
@@ -131,6 +134,7 @@ async function main() {
           SUPABASE_URL: apiUrl,
           SUPABASE_FUNCTIONS_URL: functionsUrl,
           SUPABASE_ANON_KEY: anonKey,
+          SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
         },
       },
     );
