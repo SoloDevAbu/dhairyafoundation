@@ -170,6 +170,33 @@ export const NOTIFICATION_DELIVERY_STATUSES = [
 export type NotificationDeliveryStatus =
   (typeof NOTIFICATION_DELIVERY_STATUSES)[number]
 
+export const DONATION_STATUSES = [
+  "created",
+  "authorized",
+  "captured",
+  "failed",
+  "refunded",
+] as const
+export type DonationStatus = (typeof DONATION_STATUSES)[number]
+
+export const SMS_DELIVERY_STATUSES = [
+  "not_applicable",
+  "pending",
+  "sent",
+  "failed",
+  "skipped",
+] as const
+export type SmsDeliveryStatus = (typeof SMS_DELIVERY_STATUSES)[number]
+
+export const DEFAULT_DONATION_PRESETS_PAISE = [
+  50_000,
+  100_000,
+  250_000,
+  500_000,
+] as const
+
+export const BLOOD_DONATION_COOLDOWN_DAYS = 90 as const
+
 export const DEFAULT_OPERATIONAL_CONFIG = {
   IDLE_LOCATION_INTERVAL_SECONDS: 20,
   ACTIVE_RIDE_LOCATION_INTERVAL_SECONDS: 10,
@@ -177,4 +204,5 @@ export const DEFAULT_OPERATIONAL_CONFIG = {
   DEFAULT_PAGE_SIZE: 20,
   MAX_PAGE_SIZE: 100,
   MAX_DOCUMENT_BYTES: 5 * 1024 * 1024,
+  BLOOD_DONATION_COOLDOWN_DAYS,
 } as const

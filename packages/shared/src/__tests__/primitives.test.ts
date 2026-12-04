@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest"
 import {
   bloodGroupSchema,
   coordinateSchema,
+  donationAmountPaiseSchema,
   e164PhoneSchema,
   healthResponseDataSchema,
   normalizeIndianPhone,
   paginationQuerySchema,
   paiseSchema,
+  panSchema,
   uuidSchema,
 } from "../schemas/primitives"
 
@@ -132,5 +134,28 @@ describe("uuidSchema, bloodGroupSchema, and healthResponseDataSchema", () => {
         },
       }).success,
     ).toBe(false)
+  })
+})
+
+describe("panSchema and donationAmountPaiseSchema", () => {
+  it("normalizes and validates Indian PAN strings", () => {
+    expect(panSchema.parse(" abcde1234f ")).toBe("ABCDE1234F")
+    expect(panSchema.parse("ABCDE1234F")).toBe("ABCDE1234F")
+    expect(panSchema.safeParse("ABCD1234F").success).toBe(false)
+    expect(panSchema.safeParse("12345ABCDE").success).toBe(false)
+    expect(panSchema.safeParse("ABCDE12345").success).toBe(false)
+    expect(panSchema.safeParse("ABCDE1234F1").success).toBe(false)
+  })
+
+  it("enforces donation amount bounds in paise (100 to 100000000)", () => {
+    expect(donationAmountPaiseSchema.parse(100)).toBe(100)
+    expect(donationAmountPaiseSchema.parse(50_000)).toBe(50_000)
+    expect(donationAmountPaiseSchema.parse(100_000_000)).toBe(100_000_000)
+
+    expect(donationAmountPaiseSchema.safeParse(99).success).toBe(false)
+    expect(donationAmountPaiseSchema.safeParse(0).success).toBe(false)
+    expect(donationAmountPaiseSchema.safeParse(-100).success).toBe(false)
+    expect(donationAmountPaiseSchema.safeParse(100_000_001).success).toBe(false)
+    expect(donationAmountPaiseSchema.safeParse(500.5).success).toBe(false)
   })
 })

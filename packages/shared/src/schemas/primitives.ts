@@ -57,6 +57,27 @@ export type Coordinate = z.infer<typeof coordinateSchema>
 export const paiseSchema = z.number().int().min(0)
 
 /**
+ * Validated Indian Income Tax PAN (uppercase 10-character alphanumeric format).
+ */
+export const panSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(
+    /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/,
+    "PAN must be a valid 10-character Indian PAN (e.g., ABCDE1234F)",
+  )
+
+/**
+ * Donation amount validator in paise (₹1 to ₹10,00,000).
+ */
+export const donationAmountPaiseSchema = z
+  .number()
+  .int()
+  .min(100, "Minimum donation amount is ₹1 (100 paise)")
+  .max(100_000_000, "Maximum single donation amount is ₹10,00,000")
+
+/**
  * Supported human blood groups.
  */
 export const bloodGroupSchema = z.enum(BLOOD_GROUPS)
