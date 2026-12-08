@@ -7,15 +7,9 @@ import {
   DONATION_MIN_AMOUNT,
 } from "../constants"
 import { indianMobileSchema } from "./blood-request"
+import { panSchema } from "./primitives"
 
 const formatInr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`
-
-/** Indian PAN: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). */
-export const panSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{5}\d{4}[A-Z]$/, "Enter a valid PAN, e.g. ABCDE1234F.")
 
 export const donationSchema = z
   .object({

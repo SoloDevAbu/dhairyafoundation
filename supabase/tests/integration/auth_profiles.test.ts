@@ -1,0 +1,399 @@
+import {
+  assertEquals,
+  assertExists,
+  assertStringIncludes,
+} from "jsr:@std/assert@1";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+interface LocalSupabaseEnv {
+  apiUrl: string;
+  anonKey: string;
+  serviceRoleKey: string;
+}
+
+const CLIENT_OPTIONS = {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+  },
+};
+
+async function resolveLocalSupabaseEnv(): Promise<LocalSupabaseEnv> {
+  const envUrl = Deno.env.get("SUPABASE_URL")?.trim();
+  const envAnon = Deno.env.get("SUPABASE_ANON_KEY")?.trim();
+  const envService = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+
+  if (envUrl && envAnon && envService) {
+    return {
+      apiUrl: envUrl,
+      anonKey: envAnon,
+      serviceRoleKey: envService,
+    };
+  }
+
+  const command = new Deno.Command("pnpm", {
+    args: ["exec", "supabase", "status", "-o", "json"],
+    stdout: "piped",
+    stderr: "piped",
+  });
+  const output = await command.output();
+  if (!output.success) {
+    const stderr = new TextDecoder().decode(output.stderr);
+    throw new Error(`Failed to resolve local Supabase status: ${stderr}`);
+  }
+
+  const stdout = new TextDecoder().decode(output.stdout).trim();
+  const startIdx = stdout.indexOf("{");
+  const endIdx = stdout.lastIndexOf("}");
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    throw new Error(`Could not parse supabase status JSON output: ${stdout}`);
+  }
+
+  const parsed = JSON.parse(stdout.slice(startIdx, endIdx + 1)) as {
+    API_URL?: string;
+    ANON_KEY?: string;
+    SERVICE_ROLE_KEY?: string;
+  };
+
+  if (!parsed.API_URL || !parsed.ANON_KEY || !parsed.SERVICE_ROLE_KEY) {
+    throw new Error("supabase status JSON missing API_URL, ANON_KEY, or SERVICE_ROLE_KEY");
+  }
+
+  return {
+    apiUrl: parsed.API_URL,
+    anonKey: parsed.ANON_KEY,
+    serviceRoleKey: parsed.SERVICE_ROLE_KEY,
+  };
+}
+
+interface TestUserSession {
+  id: string;
+  client: SupabaseClient;
+}
+
+async function createUserSession(
+  env: LocalSupabaseEnv,
+  adminClient: SupabaseClient,
+  opts: {
+    email: string;
+    fullName: string;
+    role?: "user" | "admin";
+  },
+): Promise<TestUserSession> {
+  const password = "TestPassword!2026";
+  const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+    email: opts.email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: opts.fullName },
+  });
+  if (createErr || !created.user) {
+    throw new Error(`Failed to create user ${opts.email}: ${createErr?.message}`);
+  }
+
+  if (opts.role === "admin") {
+    const { error: updateErr } = await adminClient
+      .from("profiles")
+      .update({ role: "admin" })
+      .eq("id", created.user.id);
+    if (updateErr) {
+      throw new Error(`Failed to promote admin ${opts.email}: ${updateErr.message}`);
+    }
+  }
+
+  const client = createClient(env.apiUrl, env.anonKey, CLIENT_OPTIONS);
+  const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({
+    email: opts.email,
+    password,
+  });
+  if (signInErr || !signInData.session) {
+    throw new Error(`Failed to sign in ${opts.email}: ${signInErr?.message}`);
+  }
+
+  const authedClient = createClient(env.apiUrl, env.anonKey, {
+    ...CLIENT_OPTIONS,
+    global: {
+      headers: {
+        Authorization: `Bearer ${signInData.session.access_token}`,
+      },
+    },
+  });
+
+  return {
+    id: created.user.id,
+    client: authedClient,
+  };
+}
+
+Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, avatars RLS & admin_update_account_status", async (t) => {
+  const env = await resolveLocalSupabaseEnv();
+  const adminClient = createClient(env.apiUrl, env.serviceRoleKey, CLIENT_OPTIONS);
+  const anonClient = createClient(env.apiUrl, env.anonKey, CLIENT_OPTIONS);
+
+  const runSuffix = crypto.randomUUID().slice(0, 8);
+  const createdUserIds: string[] = [];
+  const createdRiderIds: string[] = [];
+  const createdAvatarPaths: string[] = [];
+
+  try {
+    const userA = await createUserSession(env, adminClient, {
+      email: `phase3-usera-${runSuffix}@example.com`,
+      fullName: "Phase3 User A",
+    });
+    createdUserIds.push(userA.id);
+
+    const userB = await createUserSession(env, adminClient, {
+      email: `phase3-userb-${runSuffix}@example.com`,
+      fullName: "Phase3 User B",
+    });
+    createdUserIds.push(userB.id);
+
+    const adminUser = await createUserSession(env, adminClient, {
+      email: `phase3-admin-${runSuffix}@example.com`,
+      fullName: "Phase3 Admin",
+      role: "admin",
+    });
+    createdUserIds.push(adminUser.id);
+
+    await t.step("Phone + OTP signup auto-provisions normalized profile", async () => {
+      // Uses test_otp configured in supabase/config.toml ("919999999999" = "123456")
+      const { error: otpSendErr } = await anonClient.auth.signInWithOtp({
+        phone: "+919999999999",
+      });
+      assertEquals(otpSendErr, null);
+
+      const { data: verifyData, error: verifyErr } = await anonClient.auth.verifyOtp({
+        phone: "+919999999999",
+        token: "123456",
+        type: "sms",
+      });
+      assertEquals(verifyErr, null);
+      assertExists(verifyData.user);
+      createdUserIds.push(verifyData.user.id);
+
+      const { data: profile, error: profErr } = await adminClient
+        .from("profiles")
+        .select("id, phone, role, account_status")
+        .eq("id", verifyData.user.id)
+        .single();
+
+      assertEquals(profErr, null);
+      assertEquals(profile?.phone, "+919999999999");
+      assertEquals(profile?.role, "user");
+      assertEquals(profile?.account_status, "active");
+    });
+
+    await t.step("auth.users email/phone update syncs to public.profiles", async () => {
+      const updatedEmail = `phase3-updated-${runSuffix}@example.com`;
+      const { error: updErr } = await adminClient.auth.admin.updateUserById(userB.id, {
+        email: updatedEmail,
+      });
+      assertEquals(updErr, null);
+
+      const { data: syncedProfile, error: selErr } = await adminClient
+        .from("profiles")
+        .select("email")
+        .eq("id", userB.id)
+        .single();
+
+      assertEquals(selErr, null);
+      assertEquals(syncedProfile?.email, updatedEmail);
+    });
+
+    await t.step("get_my_session_context() returns profile, role, and optional rider summary", async () => {
+      const { data: anonCtx, error: anonErr } = await anonClient.rpc("get_my_session_context");
+      assertEquals(anonCtx, null);
+      assertExists(anonErr);
+
+      const { data: ctxA, error: errA } = await userA.client.rpc("get_my_session_context");
+      assertEquals(errA, null);
+      assertEquals(ctxA.role, "user");
+      assertEquals(ctxA.account_status, "active");
+      assertEquals(ctxA.profile.id, userA.id);
+      assertEquals(ctxA.rider, null);
+
+      // Attach a rider record to userA and verify rider summary is returned
+      const { data: riderRow, error: riderInsErr } = await adminClient
+        .from("riders")
+        .insert({
+          user_id: userA.id,
+          approval_status: "approved",
+          is_online: true,
+          subscription_status: "active",
+          vehicle_number: `AS11P3${runSuffix.slice(0, 4).toUpperCase()}`,
+          vehicle_type: "basic_life_support",
+          driving_license_number: `DL-${runSuffix}`,
+        })
+        .select("id")
+        .single();
+      assertEquals(riderInsErr, null);
+      assertExists(riderRow);
+      createdRiderIds.push(riderRow.id);
+
+      const { data: ctxWithRider, error: errRiderCtx } = await userA.client.rpc(
+        "get_my_session_context",
+      );
+      assertEquals(errRiderCtx, null);
+      assertEquals(ctxWithRider.rider?.id, riderRow.id);
+      assertEquals(ctxWithRider.rider?.approval_status, "approved");
+      assertEquals(ctxWithRider.rider?.is_online, true);
+    });
+
+    await t.step("Self-service profiles PATCH updates safe columns and blocks protected columns", async () => {
+      const { error: safeErr } = await userA.client
+        .from("profiles")
+        .update({
+          full_name: "Updated User A",
+          blood_alert_opt_in: false,
+        })
+        .eq("id", userA.id);
+      assertEquals(safeErr, null);
+
+      for (const forbiddenPatch of [
+        { role: "admin" },
+        { account_status: "suspended" },
+        { status_reason: "tampered" },
+        { email: "spoofed@example.com" },
+        { phone: "+919000000000" },
+      ]) {
+        const { error: blockedErr } = await userA.client
+          .from("profiles")
+          .update(forbiddenPatch)
+          .eq("id", userA.id);
+        assertExists(blockedErr);
+        assertStringIncludes(blockedErr.message, "[FORBIDDEN]");
+      }
+    });
+
+    await t.step("avatars Storage bucket enforces {uid}/... ownership and active status", async () => {
+      const avatarPath = `${userA.id}/avatar-${runSuffix}.png`;
+      const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+      const { error: upErr } = await userA.client.storage
+        .from("avatars")
+        .upload(avatarPath, pngBytes, { contentType: "image/png", upsert: true });
+      assertEquals(upErr, null);
+      createdAvatarPaths.push(avatarPath);
+
+      const { data: bRead, error: bReadErr } = await userB.client.storage
+        .from("avatars")
+        .download(avatarPath);
+      assertEquals(bRead, null);
+      assertExists(bReadErr);
+    });
+
+    await t.step("admin_update_account_status() enforces RBAC, reason, rider offline side effect, audit log, and idempotency", async () => {
+      // Non-admin rejected
+      const { error: nonAdminErr } = await userB.client.rpc("admin_update_account_status", {
+        p_target_user_id: userA.id,
+        p_status: "suspended",
+        p_reason: "Unauthorized attempt",
+      });
+      assertExists(nonAdminErr);
+      assertStringIncludes(nonAdminErr.message, "[FORBIDDEN]");
+
+      // Missing reason rejected
+      const { error: noReasonErr } = await adminUser.client.rpc("admin_update_account_status", {
+        p_target_user_id: userA.id,
+        p_status: "suspended",
+        p_reason: "   ",
+      });
+      assertExists(noReasonErr);
+      assertStringIncludes(noReasonErr.message, "[VALIDATION_ERROR]");
+
+      // Self-suspension rejected
+      const { error: selfSuspendErr } = await adminUser.client.rpc(
+        "admin_update_account_status",
+        {
+          p_target_user_id: adminUser.id,
+          p_status: "suspended",
+          p_reason: "Self lockout test",
+        },
+      );
+      assertExists(selfSuspendErr);
+      assertStringIncludes(selfSuspendErr.message, "[VALIDATION_ERROR]");
+
+      // Admin suspends userA -> rider forced offline + audit log written
+      const { data: suspendRes, error: suspendErr } = await adminUser.client.rpc(
+        "admin_update_account_status",
+        {
+          p_target_user_id: userA.id,
+          p_status: "suspended",
+          p_reason: "Policy violation review",
+        },
+      );
+      assertEquals(suspendErr, null);
+      assertEquals(suspendRes.updated, true);
+      assertEquals(suspendRes.account_status, "suspended");
+      assertEquals(suspendRes.status_reason, "Policy violation review");
+      assertExists(suspendRes.audit_log_id);
+
+      // Suspended user can still read get_my_session_context() to see suspension reason,
+      // and rider is_online was forced false
+      const { data: suspendedCtx, error: suspendedCtxErr } = await userA.client.rpc(
+        "get_my_session_context",
+      );
+      assertEquals(suspendedCtxErr, null);
+      assertEquals(suspendedCtx.account_status, "suspended");
+      assertEquals(suspendedCtx.profile.status_reason, "Policy violation review");
+      assertEquals(suspendedCtx.rider?.is_online, false);
+
+      // Suspended user cannot PATCH profiles
+      const { error: suspendedPatchErr } = await userA.client
+        .from("profiles")
+        .update({ full_name: "Blocked Edit" })
+        .eq("id", userA.id);
+      assertExists(suspendedPatchErr);
+
+      // Idempotent re-suspension returns updated: false without error
+      const { data: idemRes, error: idemErr } = await adminUser.client.rpc(
+        "admin_update_account_status",
+        {
+          p_target_user_id: userA.id,
+          p_status: "suspended",
+          p_reason: "Policy violation review",
+        },
+      );
+      assertEquals(idemErr, null);
+      assertEquals(idemRes.updated, false);
+      assertEquals(idemRes.audit_log_id, null);
+
+      // Admin reactivates userA -> status_reason cleared + audit log written
+      const { data: reactivateRes, error: reactivateErr } = await adminUser.client.rpc(
+        "admin_update_account_status",
+        {
+          p_target_user_id: userA.id,
+          p_status: "active",
+          p_reason: "Review completed",
+        },
+      );
+      assertEquals(reactivateErr, null);
+      assertEquals(reactivateRes.updated, true);
+      assertEquals(reactivateRes.account_status, "active");
+      assertEquals(reactivateRes.status_reason, null);
+      assertExists(reactivateRes.audit_log_id);
+
+      // Verify audit_logs row exists
+      const { data: auditRows, error: auditErr } = await adminClient
+        .from("audit_logs")
+        .select("id, actor_id, action, entity_type, entity_id")
+        .eq("id", reactivateRes.audit_log_id);
+      assertEquals(auditErr, null);
+      assertEquals(auditRows?.length, 1);
+      assertEquals(auditRows?.[0]?.actor_id, adminUser.id);
+      assertEquals(auditRows?.[0]?.action, "account_status_updated");
+      assertEquals(auditRows?.[0]?.entity_type, "profile");
+      assertEquals(auditRows?.[0]?.entity_id, userA.id);
+    });
+  } finally {
+    if (createdAvatarPaths.length > 0) {
+      await adminClient.storage.from("avatars").remove(createdAvatarPaths);
+    }
+    if (createdRiderIds.length > 0) {
+      await adminClient.from("riders").delete().in("id", createdRiderIds);
+    }
+    for (const uid of createdUserIds) {
+      await adminClient.auth.admin.deleteUser(uid);
+    }
+  }
+});

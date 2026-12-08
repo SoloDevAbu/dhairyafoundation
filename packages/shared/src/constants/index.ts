@@ -1,15 +1,8 @@
 // Framework-agnostic shared constants.
+export * from "./error-codes"
+export * from "./domain"
 
-export const BLOOD_GROUPS = [
-  "A+",
-  "A-",
-  "B+",
-  "B-",
-  "AB+",
-  "AB-",
-  "O+",
-  "O-",
-] as const
+import { BLOOD_GROUPS } from "./domain"
 
 export const URGENCY_LEVELS = [
   "critical",

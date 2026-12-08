@@ -7,13 +7,22 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "format": "turbo format",
-    "typecheck": "turbo typecheck"
+    "typecheck": "turbo typecheck",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local --schema public > packages/shared/src/types/database.types.ts",
+    "backend:typecheck": "node supabase/scripts/verify-backend.mjs --typecheck-only",
+    "backend:test:unit": "node supabase/scripts/verify-backend.mjs --unit-only",
+    "backend:test:integration": "node supabase/scripts/run-integration-tests.mjs",
+    "backend:verify": "node supabase/scripts/verify-backend.mjs"
   },
   "devDependencies": {
     "@workspace/eslint-config": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.5.0",
     "turbo": "^2.11.11",
     "typescript": "^5"
   },

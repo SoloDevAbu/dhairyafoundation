@@ -1,0 +1,740 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "audit_logs": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"actor_role": string,"after_state": Json | null,"before_state": Json | null,"created_at": string,"entity_id": string | null,"entity_type": string,"id": string,"reason": string | null,"request_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"actor_role": string,"after_state"?: Json | null,"before_state"?: Json | null,"created_at"?: string,"entity_id"?: string | null,"entity_type": string,"id"?: string,"reason"?: string | null,"request_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"actor_role"?: string,"after_state"?: Json | null,"before_state"?: Json | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"reason"?: string | null,"request_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_logs_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"blood_donors": {
+                  Row: {
+                    "age": number | null,"blood_group": Database["public"]['Enums']["blood_group"],"city_area": string,"created_at": string,"email": string | null,"full_name": string,"id": string,"is_available": boolean,"is_verified": boolean,"last_donated_on": string | null,"notes": string | null,"phone": string,"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "age"?: number | null,"blood_group": Database["public"]['Enums']["blood_group"],"city_area": string,"created_at"?: string,"email"?: string | null,"full_name": string,"id"?: string,"is_available"?: boolean,"is_verified"?: boolean,"last_donated_on"?: string | null,"notes"?: string | null,"phone": string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "age"?: number | null,"blood_group"?: Database["public"]['Enums']["blood_group"],"city_area"?: string,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_available"?: boolean,"is_verified"?: boolean,"last_donated_on"?: string | null,"notes"?: string | null,"phone"?: string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "blood_donors_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"blood_requests": {
+                  Row: {
+                    "admin_notes": string | null,"blood_group": Database["public"]['Enums']["blood_group"],"broadcast_sent_at": string | null,"created_at": string,"handled_by": string | null,"hospital_address": string,"hospital_name": string,"id": string,"needed_by": string | null,"notified_users_count": number,"patient_name": string,"requester_name": string,"requester_phone": string,"status": Database["public"]['Enums']["blood_request_status"],"units_required": number,"updated_at": string,"urgency": Database["public"]['Enums']["blood_request_urgency"],"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_notes"?: string | null,"blood_group": Database["public"]['Enums']["blood_group"],"broadcast_sent_at"?: string | null,"created_at"?: string,"handled_by"?: string | null,"hospital_address": string,"hospital_name": string,"id"?: string,"needed_by"?: string | null,"notified_users_count"?: number,"patient_name": string,"requester_name": string,"requester_phone": string,"status"?: Database["public"]['Enums']["blood_request_status"],"units_required"?: number,"updated_at"?: string,"urgency"?: Database["public"]['Enums']["blood_request_urgency"],"user_id"?: string | null
+                  }
+                  Update: {
+                    "admin_notes"?: string | null,"blood_group"?: Database["public"]['Enums']["blood_group"],"broadcast_sent_at"?: string | null,"created_at"?: string,"handled_by"?: string | null,"hospital_address"?: string,"hospital_name"?: string,"id"?: string,"needed_by"?: string | null,"notified_users_count"?: number,"patient_name"?: string,"requester_name"?: string,"requester_phone"?: string,"status"?: Database["public"]['Enums']["blood_request_status"],"units_required"?: number,"updated_at"?: string,"urgency"?: Database["public"]['Enums']["blood_request_urgency"],"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "blood_requests_handled_by_fkey"
+      columns: ["handled_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "blood_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"booking_events": {
+                  Row: {
+                    "actor_id": string | null,"actor_role": string,"booking_id": string,"created_at": string,"event_type": string,"from_status": Database["public"]['Enums']["booking_status"] | null,"id": string,"metadata": NonNullable<Json>,"to_status": Database["public"]['Enums']["booking_status"] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"actor_role": string,"booking_id": string,"created_at"?: string,"event_type": string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"to_status"?: Database["public"]['Enums']["booking_status"] | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"actor_role"?: string,"booking_id"?: string,"created_at"?: string,"event_type"?: string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"to_status"?: Database["public"]['Enums']["booking_status"] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_events_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"booking_offers": {
+                  Row: {
+                    "booking_id": string,"created_at": string,"distance_meters": number,"expires_at": string,"id": string,"rejection_reason": string | null,"responded_at": string | null,"rider_id": string,"status": Database["public"]['Enums']["offer_status"],"updated_at": string,"wave_number": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"created_at"?: string,"distance_meters": number,"expires_at": string,"id"?: string,"rejection_reason"?: string | null,"responded_at"?: string | null,"rider_id": string,"status"?: Database["public"]['Enums']["offer_status"],"updated_at"?: string,"wave_number"?: number
+                  }
+                  Update: {
+                    "booking_id"?: string,"created_at"?: string,"distance_meters"?: number,"expires_at"?: string,"id"?: string,"rejection_reason"?: string | null,"responded_at"?: string | null,"rider_id"?: string,"status"?: Database["public"]['Enums']["offer_status"],"updated_at"?: string,"wave_number"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_offers_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_offers_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bookings": {
+                  Row: {
+                    "accepted_at": string | null,"agreed_fare_paise": number | null,"arrived_at": string | null,"assigned_rider_id": string | null,"booking_code": string,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"completed_at": string | null,"created_at": string,"current_wave": number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode": string,"emergency_notes": string | null,"fare_dispute_notes": string | null,"fare_dispute_resolved_at": string | null,"fare_dispute_resolved_by": string | null,"fare_dispute_status": Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch": boolean,"id": string,"patient_name": string | null,"patient_phone": string | null,"pickup_address": string,"pickup_landmark": string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"rider_reported_fare_paise": number | null,"started_at": string | null,"status": Database["public"]['Enums']["booking_status"],"updated_at": string,"user_confirmed_fare_paise": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"booking_code": string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"patient_name"?: string | null,"patient_phone"?: string | null,"pickup_address": string,"pickup_landmark"?: string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"rider_reported_fare_paise"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"booking_code"?: string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address"?: string,"destination_lat"?: number,"destination_lng"?: number,"destination_location"?: unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"patient_name"?: string | null,"patient_phone"?: string | null,"pickup_address"?: string,"pickup_landmark"?: string | null,"pickup_lat"?: number,"pickup_lng"?: number,"pickup_location"?: unknown,"rider_reported_fare_paise"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bookings_assigned_rider_id_fkey"
+      columns: ["assigned_rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_fare_dispute_resolved_by_fkey"
+      columns: ["fare_dispute_resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"complaints": {
+                  Row: {
+                    "against_rider_id": string | null,"booking_id": string | null,"category": string,"created_at": string,"description": string,"id": string,"reporter_user_id": string,"resolution_notes": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": Database["public"]['Enums']["complaint_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "against_rider_id"?: string | null,"booking_id"?: string | null,"category": string,"created_at"?: string,"description": string,"id"?: string,"reporter_user_id": string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "against_rider_id"?: string | null,"booking_id"?: string | null,"category"?: string,"created_at"?: string,"description"?: string,"id"?: string,"reporter_user_id"?: string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "complaints_against_rider_id_fkey"
+      columns: ["against_rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "complaints_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "complaints_reporter_user_id_fkey"
+      columns: ["reporter_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "complaints_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contact_enquiries": {
+                  Row: {
+                    "created_at": string,"email": string | null,"full_name": string,"handled_by": string | null,"id": string,"message": string,"phone": string | null,"status": string,"subject": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"full_name": string,"handled_by"?: string | null,"id"?: string,"message": string,"phone"?: string | null,"status"?: string,"subject": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"handled_by"?: string | null,"id"?: string,"message"?: string,"phone"?: string | null,"status"?: string,"subject"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contact_enquiries_handled_by_fkey"
+      columns: ["handled_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"device_tokens": {
+                  Row: {
+                    "created_at": string,"device_id": string | null,"fcm_token": string,"id": string,"is_active": boolean,"last_seen_at": string,"platform": Database["public"]['Enums']["device_platform"],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"device_id"?: string | null,"fcm_token": string,"id"?: string,"is_active"?: boolean,"last_seen_at"?: string,"platform": Database["public"]['Enums']["device_platform"],"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"device_id"?: string | null,"fcm_token"?: string,"id"?: string,"is_active"?: boolean,"last_seen_at"?: string,"platform"?: Database["public"]['Enums']["device_platform"],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "device_tokens_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"donations": {
+                  Row: {
+                    "amount_paise": number,"captured_at": string | null,"created_at": string,"currency": string,"donor_address": string | null,"donor_email": string | null,"donor_name": string,"donor_pan": string | null,"donor_phone": string | null,"failure_reason": string | null,"id": string,"notes": string | null,"raw_payload": NonNullable<Json>,"razorpay_order_id": string,"razorpay_payment_id": string | null,"receipt_issued_at": string | null,"receipt_number": string | null,"requires_80g": boolean,"status": Database["public"]['Enums']["donation_status"],"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"captured_at"?: string | null,"created_at"?: string,"currency"?: string,"donor_address"?: string | null,"donor_email"?: string | null,"donor_name"?: string,"donor_pan"?: string | null,"donor_phone"?: string | null,"failure_reason"?: string | null,"id"?: string,"notes"?: string | null,"raw_payload"?: NonNullable<Json>,"razorpay_order_id": string,"razorpay_payment_id"?: string | null,"receipt_issued_at"?: string | null,"receipt_number"?: string | null,"requires_80g"?: boolean,"status"?: Database["public"]['Enums']["donation_status"],"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "amount_paise"?: number,"captured_at"?: string | null,"created_at"?: string,"currency"?: string,"donor_address"?: string | null,"donor_email"?: string | null,"donor_name"?: string,"donor_pan"?: string | null,"donor_phone"?: string | null,"failure_reason"?: string | null,"id"?: string,"notes"?: string | null,"raw_payload"?: NonNullable<Json>,"razorpay_order_id"?: string,"razorpay_payment_id"?: string | null,"receipt_issued_at"?: string | null,"receipt_number"?: string | null,"requires_80g"?: boolean,"status"?: Database["public"]['Enums']["donation_status"],"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "donations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fare_change_requests": {
+                  Row: {
+                    "booking_id": string,"created_at": string,"id": string,"previous_fare_paise": number | null,"proposed_fare_paise": number,"reason": string,"requested_by_rider_id": string,"responded_at": string | null,"responded_by_user_id": string | null,"status": Database["public"]['Enums']["fare_change_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"created_at"?: string,"id"?: string,"previous_fare_paise"?: number | null,"proposed_fare_paise": number,"reason": string,"requested_by_rider_id": string,"responded_at"?: string | null,"responded_by_user_id"?: string | null,"status"?: Database["public"]['Enums']["fare_change_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "booking_id"?: string,"created_at"?: string,"id"?: string,"previous_fare_paise"?: number | null,"proposed_fare_paise"?: number,"reason"?: string,"requested_by_rider_id"?: string,"responded_at"?: string | null,"responded_by_user_id"?: string | null,"status"?: Database["public"]['Enums']["fare_change_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fare_change_requests_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fare_change_requests_requested_by_rider_id_fkey"
+      columns: ["requested_by_rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fare_change_requests_responded_by_user_id_fkey"
+      columns: ["responded_by_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"idempotency_keys": {
+                  Row: {
+                    "actor_id": string | null,"created_at": string,"expires_at": string,"id": string,"idempotency_key": string,"request_hash": string,"response_body": Json | null,"response_status": number | null,"scope": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"idempotency_key": string,"request_hash": string,"response_body"?: Json | null,"response_status"?: number | null,"scope": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"idempotency_key"?: string,"request_hash"?: string,"response_body"?: Json | null,"response_status"?: number | null,"scope"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "idempotency_keys_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "body": string,"created_at": string,"data": NonNullable<Json>,"fcm_error": string | null,"fcm_status": Database["public"]['Enums']["notification_delivery_status"],"id": string,"read_at": string | null,"sms_error": string | null,"sms_provider_message_id": string | null,"sms_status": Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"data"?: NonNullable<Json>,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"read_at"?: string | null,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"read_at"?: string | null,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title"?: string,"type"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "account_status": Database["public"]['Enums']["account_status"],"avatar_url": string | null,"blood_alert_opt_in": boolean,"created_at": string,"email": string | null,"full_name": string,"id": string,"phone": string | null,"role": Database["public"]['Enums']["user_role"],"status_reason": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_status"?: Database["public"]['Enums']["account_status"],"avatar_url"?: string | null,"blood_alert_opt_in"?: boolean,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id": string,"phone"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"status_reason"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "account_status"?: Database["public"]['Enums']["account_status"],"avatar_url"?: string | null,"blood_alert_opt_in"?: boolean,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"phone"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"status_reason"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "bucket_key": string,"request_count": number,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bucket_key": string,"request_count"?: number,"window_start": string
+                  }
+                  Update: {
+                    "bucket_key"?: string,"request_count"?: number,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ride_feedback": {
+                  Row: {
+                    "booking_id": string,"comment": string | null,"created_at": string,"id": string,"rating": number,"rider_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id": string,"comment"?: string | null,"created_at"?: string,"id"?: string,"rating": number,"rider_id": string,"user_id": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"comment"?: string | null,"created_at"?: string,"id"?: string,"rating"?: number,"rider_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ride_feedback_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ride_feedback_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ride_feedback_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rider_applications": {
+                  Row: {
+                    "city_area": string,"created_at": string,"driving_license_number": string,"email": string | null,"experience_years": number | null,"full_name": string,"id": string,"notes": string | null,"phone": string,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source": string,"status": Database["public"]['Enums']["rider_approval_status"],"updated_at": string,"user_id": string | null,"vehicle_number": string,"vehicle_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city_area": string,"created_at"?: string,"driving_license_number": string,"email"?: string | null,"experience_years"?: number | null,"full_name": string,"id"?: string,"notes"?: string | null,"phone": string,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source": string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_number": string,"vehicle_type": string
+                  }
+                  Update: {
+                    "city_area"?: string,"created_at"?: string,"driving_license_number"?: string,"email"?: string | null,"experience_years"?: number | null,"full_name"?: string,"id"?: string,"notes"?: string | null,"phone"?: string,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_number"?: string,"vehicle_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rider_applications_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rider_documents": {
+                  Row: {
+                    "created_at": string,"document_type": Database["public"]['Enums']["rider_document_type"],"file_size_bytes": number,"id": string,"mime_type": string,"rejection_reason": string | null,"rider_id": string,"storage_path": string,"updated_at": string,"verification_status": Database["public"]['Enums']["document_verification_status"],"verified_at": string | null,"verified_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_type": Database["public"]['Enums']["rider_document_type"],"file_size_bytes": number,"id"?: string,"mime_type": string,"rejection_reason"?: string | null,"rider_id": string,"storage_path": string,"updated_at"?: string,"verification_status"?: Database["public"]['Enums']["document_verification_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"document_type"?: Database["public"]['Enums']["rider_document_type"],"file_size_bytes"?: number,"id"?: string,"mime_type"?: string,"rejection_reason"?: string | null,"rider_id"?: string,"storage_path"?: string,"updated_at"?: string,"verification_status"?: Database["public"]['Enums']["document_verification_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rider_documents_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_documents_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rider_locations": {
+                  Row: {
+                    "accuracy_meters": number | null,"heading": number | null,"latitude": number,"location": unknown,"longitude": number,"rider_id": string,"speed_mps": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_meters"?: number | null,"heading"?: number | null,"latitude": number,"location": unknown,"longitude": number,"rider_id": string,"speed_mps"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "accuracy_meters"?: number | null,"heading"?: number | null,"latitude"?: number,"location"?: unknown,"longitude"?: number,"rider_id"?: string,"speed_mps"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rider_locations_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: true
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rider_subscriptions": {
+                  Row: {
+                    "amount_paise": number,"cancelled_at": string | null,"created_at": string,"currency": string,"current_period_end": string | null,"current_period_start": string | null,"ended_at": string | null,"id": string,"metadata": NonNullable<Json>,"razorpay_customer_id": string | null,"razorpay_plan_id": string,"razorpay_subscription_id": string,"rider_id": string,"short_url": string | null,"status": Database["public"]['Enums']["subscription_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"cancelled_at"?: string | null,"created_at"?: string,"currency"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"razorpay_customer_id"?: string | null,"razorpay_plan_id": string,"razorpay_subscription_id": string,"rider_id": string,"short_url"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"cancelled_at"?: string | null,"created_at"?: string,"currency"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"razorpay_customer_id"?: string | null,"razorpay_plan_id"?: string,"razorpay_subscription_id"?: string,"rider_id"?: string,"short_url"?: string | null,"status"?: Database["public"]['Enums']["subscription_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rider_subscriptions_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"riders": {
+                  Row: {
+                    "application_id": string | null,"approval_status": Database["public"]['Enums']["rider_approval_status"],"approved_at": string | null,"approved_by": string | null,"created_at": string,"driving_license_number": string,"emergency_contact_phone": string | null,"id": string,"is_online": boolean,"last_online_at": string | null,"subscription_status": Database["public"]['Enums']["subscription_status"],"subscription_valid_until": string | null,"suspension_reason": string | null,"updated_at": string,"user_id": string,"vehicle_model": string | null,"vehicle_number": string,"vehicle_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"driving_license_number": string,"emergency_contact_phone"?: string | null,"id"?: string,"is_online"?: boolean,"last_online_at"?: string | null,"subscription_status"?: Database["public"]['Enums']["subscription_status"],"subscription_valid_until"?: string | null,"suspension_reason"?: string | null,"updated_at"?: string,"user_id": string,"vehicle_model"?: string | null,"vehicle_number": string,"vehicle_type": string
+                  }
+                  Update: {
+                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"driving_license_number"?: string,"emergency_contact_phone"?: string | null,"id"?: string,"is_online"?: boolean,"last_online_at"?: string | null,"subscription_status"?: Database["public"]['Enums']["subscription_status"],"subscription_valid_until"?: string | null,"suspension_reason"?: string | null,"updated_at"?: string,"user_id"?: string,"vehicle_model"?: string | null,"vehicle_number"?: string,"vehicle_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "riders_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "rider_applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "riders_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "riders_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"service_settings": {
+                  Row: {
+                    "active_razorpay_plan_id": string | null,"active_ride_location_interval_seconds": number,"auto_broadcast_blood_requests": boolean,"city_name": string,"donation_preset_amounts_paise": (number)[],"emergency_phone": string,"id": number,"idle_location_interval_seconds": number,"initial_matching_radius_meters": number,"location_stale_seconds": number,"max_matching_radius_meters": number,"max_offer_waves": number,"monthly_subscription_amount_paise": number,"ngo_80g_registration_number": string | null,"ngo_pan": string | null,"offer_batch_size": number,"offer_timeout_seconds": number,"service_center": unknown,"service_polygon": unknown,"service_radius_meters": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active_razorpay_plan_id"?: string | null,"active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"city_name": string,"donation_preset_amounts_paise"?: (number)[],"emergency_phone": string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"monthly_subscription_amount_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"service_center": unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "active_razorpay_plan_id"?: string | null,"active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"city_name"?: string,"donation_preset_amounts_paise"?: (number)[],"emergency_phone"?: string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"monthly_subscription_amount_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"service_center"?: unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "service_settings_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"subscription_payments": {
+                  Row: {
+                    "amount_paise": number,"created_at": string,"currency": string,"failure_reason": string | null,"id": string,"paid_at": string | null,"raw_payload": NonNullable<Json>,"razorpay_invoice_id": string | null,"razorpay_payment_id": string | null,"rider_id": string,"status": Database["public"]['Enums']["payment_status"],"subscription_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"created_at"?: string,"currency"?: string,"failure_reason"?: string | null,"id"?: string,"paid_at"?: string | null,"raw_payload"?: NonNullable<Json>,"razorpay_invoice_id"?: string | null,"razorpay_payment_id"?: string | null,"rider_id": string,"status": Database["public"]['Enums']["payment_status"],"subscription_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"created_at"?: string,"currency"?: string,"failure_reason"?: string | null,"id"?: string,"paid_at"?: string | null,"raw_payload"?: NonNullable<Json>,"razorpay_invoice_id"?: string | null,"razorpay_payment_id"?: string | null,"rider_id"?: string,"status"?: Database["public"]['Enums']["payment_status"],"subscription_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subscription_payments_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscription_payments_subscription_id_fkey"
+      columns: ["subscription_id"]
+isOneToOne: false
+      referencedRelation: "rider_subscriptions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"webhook_events": {
+                  Row: {
+                    "created_at": string,"error_message": string | null,"event_id": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"processed_at": string | null,"provider": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"error_message"?: string | null,"event_id": string,"event_type": string,"id"?: string,"payload": NonNullable<Json>,"processed_at"?: string | null,"provider": string,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"error_message"?: string | null,"event_id"?: string,"event_type"?: string,"id"?: string,"payload"?: NonNullable<Json>,"processed_at"?: string | null,"provider"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            "public_service_settings": {
+                  Row: {
+                    "active_ride_location_interval_seconds": number,"city_name": string,"donation_preset_amounts_paise": (number)[],"emergency_phone": string,"idle_location_interval_seconds": number,"monthly_subscription_amount_paise": number,"ngo_80g_registration_number": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "active_ride_location_interval_seconds"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"monthly_subscription_amount_paise"?: number | null,"ngo_80g_registration_number"?: string | null
+                         }
+                        Update: {
+                           "active_ride_location_interval_seconds"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"monthly_subscription_amount_paise"?: number | null,"ngo_80g_registration_number"?: string | null
+                         }
+                        Relationships: [
+                    
+                  ]
+                }
+          }
+          Functions: {
+            "auth_can_view_rider_location":
+{ Args: { "target_rider_id": string }; Returns: boolean
+                           },
+"auth_current_rider_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"auth_is_active_user":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"auth_is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"auth_is_approved_rider":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"backend_health_check":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"write_audit_log":
+{ Args: { "p_action": string,"p_actor_id": string,"p_actor_role": string,"p_after_state"?: Json,"p_before_state"?: Json,"p_entity_id"?: string,"p_entity_type": string,"p_reason"?: string,"p_request_id"?: string }; Returns: string
+                           }
+          }
+          Enums: {
+            "account_status": "active"|"suspended"|"deactivated","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","subscription_status": "none"|"created"|"authenticated"|"active"|"pending"|"halted"|"cancelled"|"completed"|"expired","user_role": "user"|"admin"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            "account_status": ["active", "suspended", "deactivated"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"subscription_status": ["none", "created", "authenticated", "active", "pending", "halted", "cancelled", "completed", "expired"],"user_role": ["user", "admin"]
+          }
+        }
+} as const

@@ -36,6 +36,14 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+supabase/.env
+supabase/.env.*
+!.env.example
+!supabase/.env.example
+
+# supabase local temp/runtime state
+supabase/.temp/
+supabase/.branches/
 
 # vercel
 .vercel
