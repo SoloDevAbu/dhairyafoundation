@@ -1,6 +1,7 @@
 # Mobile UI Guide (apps/mobile)
 
 Short rules for building the ambulance booking UI. Read before any mobile screen work.
+Sizes, breakpoints, image ratios and Play Store assets: see [android-sizing.md](android-sizing.md).
 
 ## Target
 
@@ -48,7 +49,7 @@ Match `apps/web` exactly: same brand, adapted for mobile, never a new palette.
 
 ## Layout & type
 
-- Screen padding 16–20, card padding 16, section gap 20–24, item gap 8–12, button height 48–52.
+- Screen margin 16dp on phones, 24dp from 600dp width up; card padding 16, section gap 24, item gap 8–12 (8dp grid). Buttons 48–56dp tall, every tap target ≥ 48dp.
 - Titles 24–28 bold · section 18–20 semibold · card 16 semibold · body 14–16 · meta 12–13 · button 15–16 semibold.
 - SafeAreaView, ScrollView/FlatList, KeyboardAvoidingView; no hardcoded screen sizes.
 - Every screen handles loading (skeleton), empty, error (retry), success and disabled states.
