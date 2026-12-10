@@ -23,7 +23,7 @@ const footerSections = [
     title: "Donate",
     links: [
       { title: "Become a Donor", href: "/become-donor" },
-      { title: "Donor Eligibility", href: "#" },
+      { title: "Donor Eligibility", href: "/donor-eligibility" },
       { title: "Camps & Events", href: "/camps" },
     ],
   },

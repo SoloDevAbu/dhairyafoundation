@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -485,7 +486,15 @@ export function DonorRegistrationForm() {
                   <>
                     <p className="text-sm text-muted-foreground">
                       Tick each statement that is true for you. A doctor
-                      re-checks your eligibility before every donation.
+                      re-checks your eligibility before every donation.{" "}
+                      <Link
+                        href="/donor-eligibility"
+                        target="_blank"
+                        className="font-medium text-primary underline"
+                      >
+                        See the full eligibility rules
+                      </Link>
+                      .
                     </p>
                     {DONOR_HEALTH_DECLARATIONS.map(({ name, label }) => (
                       <Field
