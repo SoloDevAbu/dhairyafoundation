@@ -312,10 +312,7 @@ export function AidApplicationForm() {
             application over the phone and tell you where to send the documents.
           </p>
           <Button asChild size="lg" className="mt-1 h-11">
-            <a
-              href={`tel:${SITE.helpline.replaceAll("-", "")}`}
-              className="no-underline!"
-            >
+            <a href={SITE.helplineHref} className="no-underline!">
               <IconPhone aria-hidden />
               Call {SITE.helpline}
             </a>

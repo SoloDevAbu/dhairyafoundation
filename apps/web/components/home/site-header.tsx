@@ -44,7 +44,7 @@ export function SiteHeader() {
             </span>
           </p>
           <a
-            href={`tel:${SITE.helpline.replaceAll("-", "")}`}
+            href={SITE.helplineHref}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 font-mono text-xs font-semibold text-primary sm:text-sm"
           >
             <IconPhone className="size-3.5" aria-hidden />

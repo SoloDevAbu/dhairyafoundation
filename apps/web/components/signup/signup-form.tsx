@@ -115,7 +115,7 @@ const selectClass =
   "w-full [&_select]:h-11 [&_select]:bg-secondary [&_select]:pl-3.5 [&_select]:md:text-base"
 const tileClass =
   "flex cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 text-sm font-medium transition-colors hover:bg-secondary has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary-container has-[[data-state=checked]]:text-primary"
-const helplineHref = `tel:${SITE.helpline.replaceAll("-", "")}`
+const helplineHref = SITE.helplineHref
 
 const bloodGroupLabel = (group: string) =>
   group === "unknown" ? "Not sure" : group.replace("-", "−")

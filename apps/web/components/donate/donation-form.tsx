@@ -57,7 +57,7 @@ type Errors = Partial<Record<keyof Donation, string>>
 const inputClass = "h-11 bg-secondary px-3.5 md:text-base"
 const tileClass =
   "flex cursor-pointer rounded-lg border bg-card transition-colors hover:bg-secondary has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary-container has-[[data-state=checked]]:ring-1 has-[[data-state=checked]]:ring-primary"
-const helplineHref = `tel:${SITE.helpline.replaceAll("-", "")}`
+const helplineHref = SITE.helplineHref
 
 const formatInr = (amount: number) => `₹${amount.toLocaleString("en-IN")}`
 

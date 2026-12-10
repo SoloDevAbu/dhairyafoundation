@@ -49,7 +49,7 @@ type Errors = Partial<Record<FieldName, string>>
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const inputClass = "h-11 bg-secondary px-3.5 md:text-base"
-const helplineHref = `tel:${SITE.helpline.replaceAll("-", "")}`
+const helplineHref = SITE.helplineHref
 
 function Required() {
   return (

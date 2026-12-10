@@ -37,7 +37,7 @@ export function AidHero() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg" className="h-11 px-5">
-              <a href={`tel:${SITE.helpline.replaceAll("-", "")}`}>
+              <a href={SITE.helplineHref}>
                 <IconPhone aria-hidden />
                 Call Helpline Now
               </a>

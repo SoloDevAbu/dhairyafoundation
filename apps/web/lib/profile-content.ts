@@ -84,3 +84,14 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("")
+
+/** Values the Personal Details card starts with; keys match its field names. */
+export const donorDetailValues = (donor: DonorAccount) => ({
+  fullName: donor.fullName,
+  phone: donor.phone,
+  email: donor.email,
+  city: donor.city,
+  area: donor.area,
+  bloodGroup: donor.bloodGroup,
+  photo: donor.photo ?? "",
+})

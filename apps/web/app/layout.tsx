@@ -46,7 +46,12 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${fontDisplay.variable} ${fontSans.variable} ${fontMono.variable} font-sans antialiased`}
     >
-      <body>
+      {/*
+        On navigation Next.js scrolls the new page's first non-sticky element (<main>)
+        to the top, which hides its top under the sticky header. A scroll margin
+        taller than the header makes that scroll land at the top of the page.
+      */}
+      <body className="[&_main]:scroll-mt-48">
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           {children}
         </ThemeProvider>

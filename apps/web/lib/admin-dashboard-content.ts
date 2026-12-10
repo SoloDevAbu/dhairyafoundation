@@ -75,10 +75,17 @@ export type ActivityItem = {
   tone: Tone
 }
 
+/** Signed-in admin. TODO(auth): read from the Supabase session and profiles row. */
 export const ADMIN_USER = {
   name: "Dr. Rajesh Mehta",
   role: "Super Admin",
-  notifications: 4,
+  email: "rajesh.mehta@dhairyafoundation.org",
+  /** 10-digit Indian mobile, without +91. */
+  phone: "9822012345",
+  desk: "Yavatmal Coordination Desk",
+  /** YYYY-MM-DD */
+  memberSince: "2024-06-03",
+  lastSignIn: "Today, 09:14 AM · Chrome on Windows",
 }
 
 export const OPERATIONS_KPIS: Kpi[] = [

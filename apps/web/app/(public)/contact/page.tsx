@@ -47,7 +47,7 @@ const jsonLd = {
       name: SITE.legalName,
       url: SITE.url,
       email: CONTACT_EMAIL,
-      telephone: `+91-${SITE.helpline}`,
+      telephone: SITE.helplineE164,
       address: {
         "@type": "PostalAddress",
         streetAddress: "Civil Lines, Near VNMC Hospital",

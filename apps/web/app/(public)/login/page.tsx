@@ -72,10 +72,7 @@ export default function LoginPage() {
 
           <p className="hidden font-mono text-sm text-white/70 lg:block">
             24/7 Helpline:{" "}
-            <a
-              href={`tel:${SITE.helpline.replaceAll("-", "")}`}
-              className="hover:text-white"
-            >
+            <a href={SITE.helplineHref} className="hover:text-white">
               {SITE.helpline}
             </a>{" "}
             · NBTC-Aligned

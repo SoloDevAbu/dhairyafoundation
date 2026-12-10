@@ -15,9 +15,8 @@ const footerSections = [
       { title: "Medical Aid", href: "/medical-help" },
       {
         title: "Emergency Helpline",
-        href: `tel:${SITE.helpline.replaceAll("-", "")}`,
+        href: SITE.helplineHref,
       },
-      { title: "Partner Hospitals", href: "#" },
     ],
   },
   {
@@ -26,14 +25,12 @@ const footerSections = [
       { title: "Become a Donor", href: "/become-donor" },
       { title: "Donor Eligibility", href: "#" },
       { title: "Camps & Events", href: "/camps" },
-      { title: "Host a Camp", href: "#" },
     ],
   },
   {
     title: "Organisation",
     links: [
       { title: "About Us", href: "/about" },
-      { title: "Volunteer", href: "#" },
       { title: "Donate Funds", href: "/donate" },
       { title: "Contact", href: "/contact" },
     ],
@@ -41,8 +38,8 @@ const footerSections = [
   {
     title: "Legal",
     links: [
-      { title: "Privacy Policy", href: "#" },
-      { title: "Terms of Use", href: "#" },
+      { title: "Privacy Policy", href: "/privacy-policy" },
+      { title: "Terms of Use", href: "/terms-of-use" },
       { title: "Donor Consent", href: "#" },
     ],
   },
@@ -69,7 +66,7 @@ export function Footer() {
             <p className="mt-4 text-sm">
               24/7 helpline:{" "}
               <a
-                href={`tel:${SITE.helpline.replaceAll("-", "")}`}
+                href={SITE.helplineHref}
                 className="font-mono font-medium text-primary hover:underline"
               >
                 {SITE.helpline}

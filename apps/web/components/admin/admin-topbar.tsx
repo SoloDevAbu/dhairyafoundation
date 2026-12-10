@@ -1,6 +1,5 @@
 import Link from "next/link"
 import {
-  IconBell,
   IconChevronDown,
   IconHome,
   IconLogout,
@@ -53,17 +52,6 @@ export function AdminTopbar() {
 
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
-        <Button
-          variant="outline"
-          size="icon-lg"
-          className="relative"
-          aria-label={`Notifications (${ADMIN_USER.notifications} unread)`}
-        >
-          <IconBell aria-hidden />
-          <span className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-primary font-mono text-[0.625rem] font-semibold text-primary-foreground">
-            {ADMIN_USER.notifications}
-          </span>
-        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -100,7 +88,7 @@ export function AdminTopbar() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/profile">
+              <Link href="/admin/profile">
                 <IconUserCircle aria-hidden />
                 My Profile
               </Link>

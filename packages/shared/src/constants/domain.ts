@@ -206,3 +206,21 @@ export const DEFAULT_OPERATIONAL_CONFIG = {
   MAX_DOCUMENT_BYTES: 5 * 1024 * 1024,
   BLOOD_DONATION_COOLDOWN_DAYS,
 } as const
+
+/**
+ * Profile photo rules. Bucket limits mirror the `avatars` bucket in
+ * docs/database-design.md (2 MB; JPEG, PNG or WebP; `{uid}/{uuid}.{ext}`).
+ * Photos are cropped to a 1:1 square, since every avatar is shown as a circle.
+ */
+export const AVATAR_UPLOAD = {
+  BUCKET: "avatars",
+  MAX_BYTES: 2 * 1024 * 1024,
+  MIME_TYPES: ["image/jpeg", "image/png", "image/webp"],
+  /** Largest original a user may pick, before it is cropped and compressed. */
+  MAX_SOURCE_BYTES: 15 * 1024 * 1024,
+  /** Side of the square image that is uploaded, in pixels. */
+  OUTPUT_SIZE: 512,
+  /** Smallest side of the picked image, in pixels. */
+  MIN_SOURCE_SIZE: 200,
+  ASPECT_RATIO: 1,
+} as const

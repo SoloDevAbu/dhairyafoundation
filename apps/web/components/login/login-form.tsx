@@ -333,10 +333,7 @@ export function LoginForm() {
             </AlertTitle>
             <AlertDescription className="text-foreground">
               Accounts are coming soon. For urgent help call{" "}
-              <a
-                href={`tel:${SITE.helpline.replaceAll("-", "")}`}
-                className="font-semibold"
-              >
+              <a href={SITE.helplineHref} className="font-semibold">
                 {SITE.helpline}
               </a>
               .

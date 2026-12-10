@@ -3,7 +3,9 @@ import {
   IconAsterisk,
   IconBolt,
   IconBrandFacebook,
+  IconBrandGoogle,
   IconBrandInstagram,
+  IconBrandLinkedin,
   IconBrandWhatsapp,
   IconBrandYoutube,
   IconBuildingBank,
@@ -22,21 +24,52 @@ export const SITE = {
   name: "dhairyafoundation",
   legalName: "Dhairya Foundation",
   url: "https://dhairyafoundation.org",
-  helpline: "1800-103-7258",
+  /** 24/7 contact and emergency number, as shown on the site. */
+  helpline: "+91 88504 48915",
+  /** Same number for tel: links. */
+  helplineHref: "tel:+918850448915",
+  /** Same number in E.164, for structured data. */
+  helplineE164: "+918850448915",
   description:
     "Dhairya Foundation is an NBTC-aligned voluntary blood donor network in India. Become a donor, request verified blood units, find blood donation camps, or apply for medical emergency aid.",
 }
 
 /**
- * Official social profiles. TODO: replace each "#" with the real profile URL
- * (WhatsApp: https://wa.me/91XXXXXXXXXX with the WhatsApp-enabled number, digits only).
+ * Official social profiles. Share-tracking parameters (?igsh=, ?si=) are left
+ * off. WhatsApp is the community group invite link.
  */
 export const SOCIAL_LINKS: { label: string; href: string; icon: TablerIcon }[] =
   [
-    { label: "Instagram", href: "#", icon: IconBrandInstagram },
-    { label: "YouTube", href: "#", icon: IconBrandYoutube },
-    { label: "Facebook", href: "#", icon: IconBrandFacebook },
-    { label: "WhatsApp", href: "#", icon: IconBrandWhatsapp },
+    {
+      label: "Instagram",
+      href: "https://www.instagram.com/dhirya_social_w.foundation",
+      icon: IconBrandInstagram,
+    },
+    {
+      label: "YouTube",
+      href: "https://www.youtube.com/@dhairyasocialwelfarefounda6596",
+      icon: IconBrandYoutube,
+    },
+    {
+      label: "Facebook",
+      href: "https://www.facebook.com/share/1M4iSE5E6Z/",
+      icon: IconBrandFacebook,
+    },
+    {
+      label: "LinkedIn",
+      href: "https://www.linkedin.com/company/dhairya-social-welfare-foundation/",
+      icon: IconBrandLinkedin,
+    },
+    {
+      label: "WhatsApp",
+      href: "https://chat.whatsapp.com/KW3eHju2bHXBlTGD6FpaoV",
+      icon: IconBrandWhatsapp,
+    },
+    {
+      label: "Google",
+      href: "https://share.google/UeJaPRCigUQC9I8jJ",
+      icon: IconBrandGoogle,
+    },
   ]
 
 /**

@@ -74,7 +74,7 @@ export function DonateSidebar() {
             size="lg"
             className="mt-3 h-11 w-full"
           >
-            <a href={`tel:${SITE.helpline.replaceAll("-", "")}`}>
+            <a href={SITE.helplineHref}>
               <IconPhone aria-hidden />
               Call {SITE.helpline}
             </a>

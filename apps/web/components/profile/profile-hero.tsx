@@ -1,18 +1,13 @@
+"use client"
+
 import {
   IconCalendar,
   IconMapPin,
-  IconPencil,
   IconPhone,
   IconRosetteDiscountCheckFilled,
 } from "@tabler/icons-react"
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@workspace/ui/components/avatar"
 import { Badge } from "@workspace/ui/components/badge"
-import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
 import {
   Tooltip,
@@ -21,17 +16,27 @@ import {
 } from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { AvatarUploader } from "@/components/account/avatar-uploader"
+import {
+  EditDetailsButton,
+  useAccountDetails,
+} from "@/components/account/editable-details-card"
 import {
   bloodGroupLabel,
   type DonorAccount,
   formatDate,
   formatPhone,
-  initials,
 } from "@/lib/profile-content"
 
 export const PERSONAL_DETAILS_ID = "personal-details"
 
 export function ProfileHero({ donor }: { donor: DonorAccount }) {
+  // Name and location follow edits made in the Personal Details card.
+  const { values, setValues } = useAccountDetails()
+  const fullName = values.fullName ?? donor.fullName
+  const location = [values.area ?? donor.area, values.city ?? donor.city]
+    .filter(Boolean)
+    .join(", ")
   const last = donor.donations[0]
   const units = donor.donations.reduce((sum, d) => sum + d.units, 0)
   const memberSince = new Date(
@@ -60,16 +65,18 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
       <div className="px-5 pb-5 sm:px-8 sm:pb-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
-            <Avatar className="-mt-12 size-24 ring-4 ring-card sm:-mt-14 sm:size-28">
-              {donor.photo ? <AvatarImage src={donor.photo} alt="" /> : null}
-              <AvatarFallback className="bg-primary-container text-3xl font-bold text-primary">
-                {initials(donor.fullName)}
-              </AvatarFallback>
-            </Avatar>
+            <AvatarUploader
+              name={fullName}
+              photo={values.photo || null}
+              // TODO(auth): upload to the avatars bucket and save profiles.avatar_url.
+              onChange={(photo) => setValues({ ...values, photo: photo ?? "" })}
+              className="-mt-12 size-24 sm:-mt-14 sm:size-28"
+              fallbackClassName="text-3xl"
+            />
             <div className="min-w-0 sm:pb-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {donor.fullName}
+                  {fullName}
                 </h1>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -99,7 +106,7 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <IconMapPin className="size-4" aria-hidden />
-                  {donor.area}, {donor.city}
+                  {location}
                 </li>
                 <li className="inline-flex items-center gap-1.5">
                   <IconCalendar className="size-4" aria-hidden />
@@ -108,12 +115,7 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
               </ul>
             </div>
           </div>
-          <Button asChild variant="outline" size="lg" className="h-10">
-            <a href={`#${PERSONAL_DETAILS_ID}`}>
-              <IconPencil aria-hidden />
-              Edit Details
-            </a>
-          </Button>
+          <EditDetailsButton targetId={PERSONAL_DETAILS_ID} />
         </div>
       </div>
 

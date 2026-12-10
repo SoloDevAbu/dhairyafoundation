@@ -13,7 +13,7 @@ import { Separator } from "@workspace/ui/components/separator"
 import { SITE, SOCIAL_LINKS } from "@/lib/site-content"
 
 const whatsapp = SOCIAL_LINKS.find((link) => link.label === "WhatsApp")
-const helplineHref = `tel:${SITE.helpline.replaceAll("-", "")}`
+const helplineHref = SITE.helplineHref
 
 /**
  * Emergency call card. Buttons sit side by side when the card is wide

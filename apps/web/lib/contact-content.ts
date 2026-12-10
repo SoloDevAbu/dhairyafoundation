@@ -49,10 +49,9 @@ export const CONTACT_CHANNELS: ContactChannel[] = [
     lines: [
       {
         label: SITE.helpline,
-        href: `tel:${SITE.helpline.replaceAll("-", "")}`,
+        href: SITE.helplineHref,
         mono: true,
       },
-      { label: "+91 7232-240-108", href: "tel:+917232240108", mono: true },
     ],
   },
 ]

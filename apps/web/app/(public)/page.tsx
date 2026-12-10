@@ -9,7 +9,7 @@ import { MedicalAidSection } from "@/components/home/medical-aid-section"
 import { Footer } from "@/components/footer"
 import { SiteHeader } from "@/components/home/site-header"
 import { StatsSection } from "@/components/home/stats-section"
-import { SITE, UPCOMING_CAMPS } from "@/lib/site-content"
+import { SITE, SOCIAL_LINKS, UPCOMING_CAMPS } from "@/lib/site-content"
 
 const title = "Donate Blood, Request Blood & Medical Aid in India"
 
@@ -42,9 +42,12 @@ const jsonLd = {
       url: SITE.url,
       description: SITE.description,
       areaServed: "IN",
+      sameAs: SOCIAL_LINKS.filter(({ label }) => label !== "WhatsApp").map(
+        ({ href }) => href
+      ),
       contactPoint: {
         "@type": "ContactPoint",
-        telephone: `+91-${SITE.helpline}`,
+        telephone: SITE.helplineE164,
         contactType: "emergency",
         availableLanguage: ["en", "hi"],
         hoursAvailable: "Mo-Su 00:00-23:59",

@@ -44,7 +44,7 @@ export function MedicalAidSection() {
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
               <Button asChild variant="outline" size="lg" className="h-11 px-5">
-                <a href={`tel:${SITE.helpline.replaceAll("-", "")}`}>
+                <a href={SITE.helplineHref}>
                   <IconPhone aria-hidden />
                   Call Our Helpline
                 </a>

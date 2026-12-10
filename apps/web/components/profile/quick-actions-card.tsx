@@ -38,7 +38,7 @@ const ACTIONS = [
     description: "For a patient who needs units now",
   },
   {
-    href: `tel:${SITE.helpline.replaceAll("-", "")}`,
+    href: SITE.helplineHref,
     icon: IconPhone,
     title: `Call ${SITE.helpline}`,
     description: "24/7 coordination desk",
