@@ -163,7 +163,7 @@ function EmailForm({ role }: { role: Role }) {
     setLoading(true)
     setTimeout(() => {
       setLoading(false)
-      router.push({ pathname: "/location", params: { role } })
+      router.replace(role === "rider" ? "/duty" : "/home")
     }, 700)
   }
 

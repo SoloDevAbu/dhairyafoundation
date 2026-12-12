@@ -59,6 +59,8 @@ type TripContextValue = ReturnType<typeof useMockDispatch> & {
   pickup: Pickup | null
   locating: boolean
   locate: () => Promise<void>
+  /** Location is off: the person typed their city. Pickup = city centre. */
+  setManualCity: (city: string) => void
   fleet: Ambulance[]
   nearby: { available: number; nearestKm?: number }
 }
@@ -79,6 +81,15 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const locate = useCallback(async () => {
     setLocating(true)
     setPickup(await detectPickup())
+    setLocating(false)
+  }, [])
+
+  const setManualCity = useCallback((city: string) => {
+    setPickup({
+      coords: YAVATMAL_CENTER,
+      label: `${city} (city centre)`,
+      live: false,
+    })
     setLocating(false)
   }, [])
 
@@ -108,8 +119,16 @@ export function TripProvider({ children }: { children: ReactNode }) {
   }, [fleet, pickup])
 
   const value = useMemo(
-    () => ({ ...dispatch, pickup, locating, locate, fleet, nearby }),
-    [dispatch, pickup, locating, locate, fleet, nearby]
+    () => ({
+      ...dispatch,
+      pickup,
+      locating,
+      locate,
+      setManualCity,
+      fleet,
+      nearby,
+    }),
+    [dispatch, pickup, locating, locate, setManualCity, fleet, nearby]
   )
 
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>

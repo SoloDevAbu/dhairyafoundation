@@ -3,6 +3,7 @@ import { Stack } from "expo-router/stack"
 import { useEffect, useRef } from "react"
 
 import { TripProvider, useTrip } from "@/features/ambulance/trip-context"
+import { LocationPrompt } from "@/features/location/location-prompt"
 import { useTheme } from "@/lib/theme-provider"
 
 /**
@@ -34,12 +35,21 @@ function OpenTripScreens() {
   return null
 }
 
+/** Location pop-up: when allowed, find the pickup again; or use the typed city. */
+function UserLocationPrompt() {
+  const { locate, setManualCity } = useTrip()
+  return (
+    <LocationPrompt role="user" onGranted={locate} onManual={setManualCity} />
+  )
+}
+
 /** Signed-in user area: bottom tabs, plus screens opened on top of them. */
 export default function UserLayout() {
   const { colors } = useTheme()
   return (
     <TripProvider>
       <OpenTripScreens />
+      <UserLocationPrompt />
       <Stack
         screenOptions={{
           headerShown: false,

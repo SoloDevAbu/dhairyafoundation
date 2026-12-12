@@ -42,7 +42,7 @@ export default function OtpScreen() {
     setLoading(true)
     setTimeout(() => {
       setLoading(false)
-      router.replace({ pathname: "/location", params: { role } })
+      router.replace(role === "rider" ? "/duty" : "/home")
     }, 700)
   }
 

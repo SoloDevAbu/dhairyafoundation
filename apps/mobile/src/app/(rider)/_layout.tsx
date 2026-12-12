@@ -1,5 +1,6 @@
 import { Stack } from "expo-router/stack"
 
+import { LocationPrompt } from "@/features/location/location-prompt"
 import { RiderProvider } from "@/features/rider/rider-context"
 import { useTheme } from "@/lib/theme-provider"
 
@@ -8,6 +9,7 @@ export default function RiderLayout() {
   const { colors } = useTheme()
   return (
     <RiderProvider>
+      <LocationPrompt role="rider" />
       <Stack
         screenOptions={{
           headerShown: false,
