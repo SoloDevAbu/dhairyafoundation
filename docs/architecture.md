@@ -270,7 +270,7 @@ All booking state transitions are enforced by a backend state machine (`enforce_
 
 ### 6.3 Environments & Configuration
 
-Three isolated environments (`local`, `staging`, `production`) follow `docs/environments.md`. All schema changes flow strictly via forward-only timestamped SQL migrations in `supabase/migrations/`.
+Environments (`Hosted Dev/Staging` active default, `Production`, and optional `local` Docker fallback) follow `docs/environments.md`. All schema changes flow strictly via forward-only timestamped SQL migrations in `supabase/migrations/` pushed via `supabase db push --remote` (never via manual dashboard edits or `db reset` on hosted projects).
 
 ---
 
