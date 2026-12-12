@@ -6,6 +6,7 @@ import {
   URGENCY_LEVELS,
 } from "@workspace/shared/constants"
 import { bloodRequestSchema } from "@workspace/shared/schemas"
+import { router } from "expo-router"
 import { CheckCircle2, Minus, Phone, Plus } from "lucide-react-native"
 import { useState } from "react"
 import { Alert, Linking, Text, View } from "react-native"
@@ -121,6 +122,22 @@ export default function BloodScreen() {
           </Text>
         </View>
         <Button
+          label="Track Donor Responses"
+          onPress={() =>
+            router.push({
+              pathname: "/blood-request/[id]",
+              params: {
+                id: sent.id,
+                patient: form.patientName,
+                group: sent.group,
+                units: String(sent.units),
+                hospital: form.hospital,
+                donors: String(sent.donors),
+              },
+            })
+          }
+        />
+        <Button
           label="Call Helpline"
           variant="secondary"
           icon={<Phone size={16} color={colors.foreground} />}
@@ -128,6 +145,7 @@ export default function BloodScreen() {
         />
         <Button
           label="New Request"
+          variant="ghost"
           onPress={() => {
             setSent(null)
             setForm(initial)

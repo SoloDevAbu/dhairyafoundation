@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import {
+  curvePath,
   distanceKm,
   type LatLng,
   lerp,
   MATCH_RADIUS_KM,
+  offset,
+  pathKm,
 } from "@/features/ambulance/geo"
-import type { Ambulance } from "@/features/ambulance/mock-ambulances"
+import {
+  type Ambulance,
+  MOCK_DESTINATION,
+  MOCK_DESTINATION_COORDS,
+} from "@/features/ambulance/mock-ambulances"
 
 /** Drivers offered the booking at once (one "wave"). */
 const WAVE_SIZE = 2
@@ -16,7 +23,31 @@ const OFFER_WINDOW_MS = 3000
 const ACCEPT_CHANCE = 0.6
 /** Mock trip is sped up: the driver reaches the user in about this long (ms). */
 const DRIVE_MS = 25_000
+/** Mock: the driver enters the user's OTP this long after arriving (ms). */
+const OTP_ENTRY_MS = 8000
+/** Mock: pickup → hospital drive is sped up to about this long (ms). */
+const HOSPITAL_DRIVE_MS = 30_000
 const TICK_MS = 1000
+
+/** When each trip step happened (epoch ms). */
+export type TripTimes = {
+  dispatched: number
+  arrived?: number
+  started?: number
+  reached?: number
+}
+
+type OnTrip = {
+  /** Shown to the user, e.g. AMB-2026-8412. */
+  bookingId: string
+  /** 4-digit code the user tells the driver to start the trip. */
+  otp: string
+  driver: Ambulance
+  driverPosition: LatLng
+  times: TripTimes
+}
+
+export type Hospital = { name: string; coords: LatLng }
 
 /** Statuses mirror `BOOKING_STATUSES` in @workspace/shared. */
 export type DispatchState =
@@ -28,20 +59,40 @@ export type DispatchState =
       offeredTo: Ambulance[]
       declined: number
     }
-  | {
+  | (OnTrip & {
       status: "accepted" | "arrived_at_pickup"
-      driver: Ambulance
-      driverPosition: LatLng
+      /** Km left to the pickup point. */
       remainingKm: number
-    }
+    })
+  | (OnTrip & {
+      /** OTP verified: patient on board, heading to the hospital. */
+      status: "in_progress"
+      pickup: LatLng
+      hospital: Hospital
+      /** Mock road route pickup → hospital. */
+      route: LatLng[]
+      routeKm: number
+      /** Km left to the hospital (0 = reached). */
+      remainingKm: number
+    })
   | { status: "no_rider_available" }
+
+/** Real hospital if it is in town, else a point 3 km away so the demo route stays short. */
+function hospitalFor(pickup: LatLng): Hospital {
+  const coords =
+    distanceKm(pickup, MOCK_DESTINATION_COORDS) <= 15
+      ? MOCK_DESTINATION_COORDS
+      : offset(pickup, 3, 60)
+  return { name: MOCK_DESTINATION, coords }
+}
 
 /**
  * Mock of the server dispatch engine (docs/architecture.md §5.2):
  * the nearest eligible drivers (any ambulance type) get offers in waves,
  * first accept wins, and if nobody accepts the booking ends as
  * `no_rider_available` (the UI then offers the 108 / NGO helpline).
- * The accepted driver then drives towards the pickup point.
+ * The accepted driver drives to the pickup, enters the user's OTP
+ * (`in_progress`), then drives the patient to the hospital.
  */
 export function useMockDispatch(pickup: LatLng | null, fleet: Ambulance[]) {
   const [state, setState] = useState<DispatchState>({ status: "idle" })
@@ -58,26 +109,63 @@ export function useMockDispatch(pickup: LatLng | null, fleet: Ambulance[]) {
     timers.current.push(setTimeout(fn, ms))
   }, [])
 
+  const toHospital = useCallback(
+    (trip: OnTrip, from: LatLng) => {
+      const hospital = hospitalFor(from)
+      const route = curvePath(from, hospital.coords)
+      const routeKm = pathKm(route)
+      const steps = route.length - 1
+      const tick = Math.max(300, Math.round(HOSPITAL_DRIVE_MS / steps))
+      const times = { ...trip.times, started: Date.now() }
+      const step = (n: number) => {
+        const reached = n >= steps
+        setState({
+          ...trip,
+          status: "in_progress",
+          pickup: from,
+          hospital,
+          route,
+          routeKm,
+          driverPosition: route[n]!,
+          remainingKm: pathKm(route.slice(n)),
+          times: reached ? { ...times, reached: Date.now() } : times,
+        })
+        if (!reached) later(() => step(n + 1), tick)
+      }
+      step(0)
+    },
+    [later]
+  )
+
   const drive = useCallback(
     (driver: Ambulance) => {
       if (!pickup) return
+      const trip: OnTrip = {
+        bookingId: `AMB-${new Date().getFullYear()}-${1000 + Math.floor(Math.random() * 9000)}`,
+        otp: String(1000 + Math.floor(Math.random() * 9000)),
+        driver,
+        driverPosition: driver.position,
+        times: { dispatched: Date.now() },
+      }
       const start = driver.position
       const steps = Math.round(DRIVE_MS / TICK_MS)
       const step = (n: number) => {
         const position = lerp(start, pickup, n / steps)
-        const remainingKm = distanceKm(position, pickup)
         const arrived = n >= steps
+        if (arrived) trip.times = { ...trip.times, arrived: Date.now() }
         setState({
+          ...trip,
           status: arrived ? "arrived_at_pickup" : "accepted",
-          driver,
           driverPosition: position,
-          remainingKm,
+          remainingKm: distanceKm(position, pickup),
         })
         if (!arrived) later(() => step(n + 1), TICK_MS)
+        // Mock: the driver types the user's OTP, which starts the trip.
+        else later(() => toHospital(trip, pickup), OTP_ENTRY_MS)
       }
       step(0)
     },
-    [pickup, later]
+    [pickup, later, toHospital]
   )
 
   const request = useCallback(() => {

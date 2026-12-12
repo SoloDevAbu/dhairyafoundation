@@ -37,16 +37,9 @@ export default function LocationScreen() {
   const { colors } = useTheme()
   const { role = "user" } = useLocalSearchParams<{ role?: string }>()
 
-  /** Users go to the map home. Mock: the (rider) dashboard is not built yet. */
-  const finish = (message: string) => {
-    if (role === "rider") {
-      Alert.alert(
-        "You're all set",
-        `${message}\n\nDriver dashboard comes next.`
-      )
-      return
-    }
-    router.replace("/home")
+  /** Users go to the map home, drivers to their Duty screen. */
+  const finish = (_message: string) => {
+    router.replace(role === "rider" ? "/duty" : "/home")
   }
   const [loading, setLoading] = useState(false)
   const [manual, setManual] = useState(false)

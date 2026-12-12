@@ -49,3 +49,32 @@ export function lerp(from: LatLng, to: LatLng, t: number): LatLng {
 
 export const formatKm = (km: number) =>
   km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`
+
+/**
+ * Gently curved path from `a` to `b` (quadratic curve, `n` segments).
+ * Mock road route until a real directions API is wired in.
+ */
+export function curvePath(a: LatLng, b: LatLng, n = 40): LatLng[] {
+  const mid = lerp(a, b, 0.5)
+  const bend = 0.18
+  const control = {
+    latitude: mid.latitude - (b.longitude - a.longitude) * bend,
+    longitude: mid.longitude + (b.latitude - a.latitude) * bend,
+  }
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n
+    const u = 1 - t
+    return {
+      latitude:
+        u * u * a.latitude + 2 * u * t * control.latitude + t * t * b.latitude,
+      longitude:
+        u * u * a.longitude +
+        2 * u * t * control.longitude +
+        t * t * b.longitude,
+    }
+  })
+}
+
+/** Length of a path in km. */
+export const pathKm = (path: LatLng[]) =>
+  path.reduce((km, p, i) => (i ? km + distanceKm(path[i - 1]!, p) : km), 0)

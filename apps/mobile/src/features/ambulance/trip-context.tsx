@@ -65,7 +65,7 @@ type TripContextValue = ReturnType<typeof useMockDispatch> & {
 
 const TripContext = createContext<TripContextValue | null>(null)
 
-/** One pickup + one active trip shared by the Ambulance, Live Trip and SOS tabs. */
+/** One pickup + one active trip shared by the Ambulance and Live Trip tabs. */
 export function TripProvider({ children }: { children: ReactNode }) {
   const [pickup, setPickup] = useState<Pickup | null>(null)
   const [locating, setLocating] = useState(true)

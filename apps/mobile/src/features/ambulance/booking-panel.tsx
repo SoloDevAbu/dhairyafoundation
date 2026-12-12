@@ -1,4 +1,5 @@
-import { Check, Phone, Star } from "lucide-react-native"
+import { router } from "expo-router"
+import { Check, KeyRound, Phone, Route, Star } from "lucide-react-native"
 import { ActivityIndicator, Alert, Linking, Text, View } from "react-native"
 
 import { callSos, SOS_NUMBER } from "@/components/common"
@@ -152,6 +153,13 @@ export function Trip({
 
       <DriverCard driver={state.driver} />
 
+      <Button
+        label={`Trip OTP ${state.otp} · Details`}
+        variant="ghost"
+        icon={<KeyRound size={16} color={colors.primary} />}
+        onPress={() => router.push("/ambulance-assigned")}
+      />
+
       {arrived ? (
         <Button label="Done" onPress={onDone} />
       ) : (
@@ -226,6 +234,38 @@ function DriverCard({ driver }: { driver: Ambulance }) {
           <Text style={styles.small}>{driver.rating.toFixed(1)}</Text>
         </View>
       </View>
+    </View>
+  )
+}
+
+/* ---------------- OTP verified: heading to hospital ---------------- */
+
+export function EnRoute({
+  state,
+}: {
+  state: Extract<DispatchState, { status: "in_progress" }>
+}) {
+  const styles = useStyles()
+  const { colors } = useTheme()
+  const reached = state.remainingKm < 0.05
+  return (
+    <View style={styles.body}>
+      <View>
+        <Text style={styles.heading}>
+          {reached ? "Reached the hospital" : "On the way to the hospital"}
+        </Text>
+        <Text style={styles.muted}>
+          {reached
+            ? state.hospital.name
+            : `${etaMinutes(state.remainingKm)} min to ${state.hospital.name} · ${formatKm(state.remainingKm)} left`}
+        </Text>
+      </View>
+      <DriverCard driver={state.driver} />
+      <Button
+        label="Open Live Tracking"
+        icon={<Route size={18} color={colors.primaryForeground} />}
+        onPress={() => router.push("/trip-tracking")}
+      />
     </View>
   )
 }

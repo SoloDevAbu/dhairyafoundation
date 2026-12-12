@@ -1,8 +1,15 @@
 import { Tabs } from "expo-router"
-import { Ambulance, Droplet, Route, Settings, Siren } from "lucide-react-native"
+import {
+  Ambulance,
+  Droplet,
+  HandHeart,
+  Route,
+  Settings,
+} from "lucide-react-native"
 import { type ColorValue, View } from "react-native"
 
 import { useTrip } from "@/features/ambulance/trip-context"
+import { MOCK_DONOR_ALERTS } from "@/features/blood/mock-donor-alerts"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -53,21 +60,23 @@ export default function UserTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="donate"
+        options={{
+          title: "Donate",
+          tabBarIcon: ({ color, size }) => (
+            <HandHeart size={size} color={color} />
+          ),
+          tabBarBadge: MOCK_DONOR_ALERTS.length || undefined,
+          tabBarBadgeStyle: styles.badge,
+        }}
+      />
+      <Tabs.Screen
         name="trip"
         options={{
           title: "Live Trip",
           tabBarIcon: ({ color, size }) => (
             <TripIcon size={size} color={color} />
           ),
-        }}
-      />
-      <Tabs.Screen
-        name="sos"
-        options={{
-          title: "SOS",
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.primary,
-          tabBarIcon: ({ color, size }) => <Siren size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -89,6 +98,12 @@ const useStyles = makeStyles((colors) => ({
     borderTopColor: colors.border,
   },
   label: { fontFamily: fonts.bodySemi, fontSize: 12 },
+  badge: {
+    backgroundColor: colors.primary,
+    color: colors.primaryForeground,
+    fontFamily: fonts.bodySemi,
+    fontSize: 11,
+  },
   dot: {
     position: "absolute",
     top: -2,

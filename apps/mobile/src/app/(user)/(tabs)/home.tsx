@@ -16,6 +16,7 @@ import { PressableArea } from "@/components/ui"
 import { AmbulanceMarker } from "@/features/ambulance/ambulance-marker"
 import { DARK_MAP_STYLE } from "@/features/ambulance/map-style"
 import {
+  EnRoute,
   NoRider,
   Searching,
   Trip,
@@ -189,6 +190,7 @@ export default function UserHomeScreen() {
             state.status === "arrived_at_pickup") && (
             <Trip state={state} onCancel={confirmCancel} onDone={reset} />
           )}
+          {state.status === "in_progress" && <EnRoute state={state} />}
           {state.status === "no_rider_available" && (
             <NoRider onRetry={request} onClose={reset} />
           )}

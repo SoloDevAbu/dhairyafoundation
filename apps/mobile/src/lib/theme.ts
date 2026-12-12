@@ -15,8 +15,17 @@ export const lightColors = {
   border: "#f3d6d2",
   destructive: "#ba1a1a",
   success: "#16a34a",
+  /** Filled green buttons: white text needs this darker green for 4.5:1. */
+  successSolid: "#15803d",
+  /** Soft green surfaces (accepted banners/badges) and text on them. */
+  successSoft: "#ecfdf3",
+  successBorder: "#bbe5cb",
+  successText: "#15803d",
   warning: "#f59e0b",
   placeholder: "#9c8a87",
+  /** Dark surface (SMS bubble, live tracking bar) and text on it. */
+  inverse: "#231918",
+  inverseForeground: "#ffffff",
   /** Dim layer behind dialogs. */
   overlay: "rgba(0,0,0,0.4)",
   mapCircleStroke: "rgba(185,28,28,0.25)",
@@ -38,8 +47,14 @@ export const darkColors: Colors = {
   border: "rgba(255,255,255,0.12)",
   destructive: "#f14d4c",
   success: "#51b67a",
+  successSolid: "#15803d",
+  successSoft: "#14251b",
+  successBorder: "rgba(81,182,122,0.35)",
+  successText: "#51b67a",
   warning: "#f59e0b",
   placeholder: "#8a7877",
+  inverse: "#2d2020",
+  inverseForeground: "#f8f4f4",
   overlay: "rgba(0,0,0,0.6)",
   mapCircleStroke: "rgba(222,59,61,0.35)",
   mapCircleFill: "rgba(222,59,61,0.10)",

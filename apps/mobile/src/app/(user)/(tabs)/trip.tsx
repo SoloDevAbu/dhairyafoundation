@@ -9,7 +9,12 @@ import { ScreenContainer, TabHeader } from "@/components/common"
 import { Button, Card } from "@/components/ui"
 import { AmbulanceMarker } from "@/features/ambulance/ambulance-marker"
 import { DARK_MAP_STYLE } from "@/features/ambulance/map-style"
-import { NoRider, Searching, Trip } from "@/features/ambulance/booking-panel"
+import {
+  EnRoute,
+  NoRider,
+  Searching,
+  Trip,
+} from "@/features/ambulance/booking-panel"
 import { useTrip } from "@/features/ambulance/trip-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
@@ -163,6 +168,7 @@ export default function LiveTripScreen() {
         {onTrip && (
           <Trip state={state} onCancel={confirmCancel} onDone={reset} />
         )}
+        {state.status === "in_progress" && <EnRoute state={state} />}
         {state.status === "no_rider_available" && (
           <NoRider onRetry={request} onClose={reset} />
         )}

@@ -11,7 +11,8 @@ import { PressableArea } from "@/components/ui/pressable-area"
 import { type Colors, fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-type Variant = "primary" | "outline" | "secondary" | "ghost"
+type Variant =
+  "primary" | "success" | "soft" | "outline" | "secondary" | "ghost"
 
 type Props = {
   label: string
@@ -80,6 +81,19 @@ function variants(colors: Colors) {
       primary: {
         container: { backgroundColor: colors.primary },
         text: { color: colors.primaryForeground },
+      },
+      success: {
+        container: { backgroundColor: colors.successSolid },
+        text: { color: colors.primaryForeground },
+      },
+      // Light red: urgent but secondary (e.g. Emergency SOS next to Call).
+      soft: {
+        container: {
+          backgroundColor: colors.secondary,
+          borderWidth: 1,
+          borderColor: colors.border,
+        },
+        text: { color: colors.primary },
       },
       outline: {
         container: {

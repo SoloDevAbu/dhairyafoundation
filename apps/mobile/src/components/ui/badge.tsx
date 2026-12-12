@@ -3,11 +3,19 @@ import { Text, View } from "react-native"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles } from "@/lib/theme-provider"
 
-export function Badge({ label }: { label: string }) {
+/** Small pill label. `success` = green (accepted / done). */
+export function Badge({
+  label,
+  tone = "primary",
+}: {
+  label: string
+  tone?: "primary" | "success"
+}) {
   const styles = useStyles()
+  const success = tone === "success"
   return (
-    <View style={styles.badge}>
-      <Text style={styles.text}>{label}</Text>
+    <View style={[styles.badge, success && styles.successBadge]}>
+      <Text style={[styles.text, success && styles.successText]}>{label}</Text>
     </View>
   )
 }
@@ -21,4 +29,6 @@ const useStyles = makeStyles((colors) => ({
     paddingVertical: 4,
   },
   text: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.primary },
+  successBadge: { backgroundColor: colors.successSoft },
+  successText: { color: colors.successText },
 }))
