@@ -157,12 +157,14 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
 
     await t.step("Phone + OTP signup auto-provisions normalized profile", async () => {
       // Uses test_otp configured in supabase/config.toml ("919999999999" = "123456")
-      const { error: otpSendErr } = await anonClient.auth.signInWithOtp({
+      // Use a dedicated client so anonClient remains unauthenticated for later anon assertions.
+      const otpClient = createClient(env.apiUrl, env.anonKey, CLIENT_OPTIONS);
+      const { error: otpSendErr } = await otpClient.auth.signInWithOtp({
         phone: "+919999999999",
       });
       assertEquals(otpSendErr, null);
 
-      const { data: verifyData, error: verifyErr } = await anonClient.auth.verifyOtp({
+      const { data: verifyData, error: verifyErr } = await otpClient.auth.verifyOtp({
         phone: "+919999999999",
         token: "123456",
         type: "sms",
@@ -219,7 +221,10 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
           user_id: userA.id,
           approval_status: "approved",
           is_online: true,
-          subscription_status: "active",
+          unpaid_cash_rides_count: 2,
+          commission_due_paise: 450,
+          online_earnings_payable_paise: 9800,
+          is_dues_blocked: false,
           vehicle_number: `AS11P3${runSuffix.slice(0, 4).toUpperCase()}`,
           vehicle_type: "basic_life_support",
           driving_license_number: `DL-${runSuffix}`,
@@ -237,6 +242,11 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
       assertEquals(ctxWithRider.rider?.id, riderRow.id);
       assertEquals(ctxWithRider.rider?.approval_status, "approved");
       assertEquals(ctxWithRider.rider?.is_online, true);
+      assertEquals(ctxWithRider.rider?.unpaid_cash_rides_count, 2);
+      assertEquals(ctxWithRider.rider?.commission_due_paise, 450);
+      assertEquals(ctxWithRider.rider?.online_earnings_payable_paise, 9800);
+      assertEquals(ctxWithRider.rider?.is_dues_blocked, false);
+      assertEquals(ctxWithRider.rider?.last_commission_settled_at, null);
     });
 
     await t.step("Self-service profiles PATCH updates safe columns and blocks protected columns", async () => {
@@ -338,12 +348,21 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
       assertEquals(suspendedCtx.profile.status_reason, "Policy violation review");
       assertEquals(suspendedCtx.rider?.is_online, false);
 
-      // Suspended user cannot PATCH profiles
-      const { error: suspendedPatchErr } = await userA.client
+      // Suspended user cannot PATCH profiles (RLS USING filters out 0 rows)
+      const { data: suspendedPatchRows, error: suspendedPatchErr } = await userA.client
         .from("profiles")
         .update({ full_name: "Blocked Edit" })
-        .eq("id", userA.id);
-      assertExists(suspendedPatchErr);
+        .eq("id", userA.id)
+        .select("id");
+      assertEquals(suspendedPatchErr, null);
+      assertEquals(suspendedPatchRows?.length ?? 0, 0);
+
+      const { data: profileAfterBlockedPatch } = await adminClient
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userA.id)
+        .single();
+      assertEquals(profileAfterBlockedPatch?.full_name, "Updated User A");
 
       // Idempotent re-suspension returns updated: false without error
       const { data: idemRes, error: idemErr } = await adminUser.client.rpc(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   bloodGroupSchema,
+  commissionRateBpsSchema,
   coordinateSchema,
   donationAmountPaiseSchema,
   e164PhoneSchema,
@@ -71,6 +72,20 @@ describe("paiseSchema", () => {
   it("rejects negative values and decimals", () => {
     expect(paiseSchema.safeParse(-1).success).toBe(false)
     expect(paiseSchema.safeParse(99.5).success).toBe(false)
+  })
+})
+
+describe("commissionRateBpsSchema", () => {
+  it("accepts integer basis points from 0 to 5000", () => {
+    expect(commissionRateBpsSchema.parse(0)).toBe(0)
+    expect(commissionRateBpsSchema.parse(200)).toBe(200)
+    expect(commissionRateBpsSchema.parse(5000)).toBe(5000)
+  })
+
+  it("rejects out-of-range or decimal basis points", () => {
+    expect(commissionRateBpsSchema.safeParse(-1).success).toBe(false)
+    expect(commissionRateBpsSchema.safeParse(5001).success).toBe(false)
+    expect(commissionRateBpsSchema.safeParse(250.5).success).toBe(false)
   })
 })
 
