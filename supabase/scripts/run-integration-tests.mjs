@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   getSupabaseStatus,
+  isHostedSupabaseMode,
   killProcessTree,
+  loadSupabaseEnvFiles,
   resolveDenoBin,
   runStep,
   spawnBackground,
@@ -27,7 +29,7 @@ function stopEdgeRuntimeContainers() {
       execFileSync("docker", ["rm", "-f", ...names], { stdio: "ignore" });
     }
   } catch {
-    // Ignore cleanup errors when container is already stopped
+    // Ignore cleanup errors when container is already stopped or Docker is unused
   }
 }
 
@@ -62,7 +64,46 @@ async function waitForHealthEndpoint(
   throw new Error(`Timed out waiting for ${target} to become ready.`);
 }
 
-async function main() {
+async function runHostedIntegrationTests() {
+  loadSupabaseEnvFiles();
+  const apiUrl = process.env.SUPABASE_URL?.trim();
+  const functionsUrl =
+    process.env.SUPABASE_FUNCTIONS_URL?.trim() || `${apiUrl}/functions/v1`;
+  const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!apiUrl || !anonKey || !serviceRoleKey) {
+    throw new Error(
+      "Hosted integration tests require SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in supabase/.env.",
+    );
+  }
+
+  const denoBin = resolveDenoBin();
+  runStep(
+    "Deno integration tests against hosted Supabase (supabase/tests/integration/)",
+    denoBin,
+    [
+      "test",
+      "--allow-env",
+      "--allow-net",
+      "--allow-run",
+      "--config",
+      "supabase/functions/deno.json",
+      "supabase/tests/integration/",
+    ],
+    {
+      env: {
+        ...process.env,
+        SUPABASE_URL: apiUrl,
+        SUPABASE_FUNCTIONS_URL: functionsUrl,
+        SUPABASE_ANON_KEY: anonKey,
+        SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      },
+    },
+  );
+}
+
+async function runLocalIntegrationTests() {
   stopEdgeRuntimeContainers();
 
   const status = getSupabaseStatus();
@@ -149,6 +190,14 @@ async function main() {
     if (existsSync(TEMP_ENV_FILE)) {
       rmSync(TEMP_ENV_FILE, { force: true });
     }
+  }
+}
+
+async function main() {
+  if (isHostedSupabaseMode()) {
+    await runHostedIntegrationTests();
+  } else {
+    await runLocalIntegrationTests();
   }
 }
 

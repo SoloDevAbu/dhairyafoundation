@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { resolveDenoBin, runStep } from "./_utils.mjs";
+import {
+  collectEdgeFunctionNames,
+  getFunctionsVerifyJwtMap,
+  isHostedSupabaseMode,
+  loadSupabaseEnvFiles,
+  resolveDenoBin,
+  runStep,
+} from "./_utils.mjs";
 
 function collectEdgeFunctionTsFiles() {
   const functionsDir = join(process.cwd(), "supabase", "functions");
@@ -33,7 +40,7 @@ function collectEdgeFunctionTsFiles() {
   return files.sort();
 }
 
-function verifyPostgisAndHealthRpc() {
+function verifyLocalPostgisAndHealthRpc() {
   console.log("\n==> Verifying PostGIS extension and backend_health_check() RBAC");
   const dbContainer = execFileSync(
     "docker",
@@ -88,8 +95,75 @@ function verifyPostgisAndHealthRpc() {
   ]);
 }
 
-function main() {
-  const args = new Set(process.argv.slice(2));
+async function verifyHostedHealthAndRbac() {
+  console.log("\n==> Verifying hosted PostGIS health & backend_health_check() RBAC");
+  const apiUrl = process.env.SUPABASE_URL?.trim();
+  const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
+
+  if (!apiUrl || !anonKey) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_ANON_KEY in supabase/.env.");
+  }
+
+  const healthRes = await fetch(`${apiUrl}/functions/v1/health`, {
+    method: "GET",
+    headers: { Apikey: anonKey },
+  });
+  const healthJson = await healthRes.json();
+  if (
+    healthRes.status !== 200 ||
+    healthJson?.ok !== true ||
+    !healthJson?.data?.database?.postgis_version
+  ) {
+    throw new Error(
+      `Hosted health check failed (${healthRes.status}): ${JSON.stringify(healthJson)}`,
+    );
+  }
+
+  const rpcRes = await fetch(`${apiUrl}/rest/v1/rpc/backend_health_check`, {
+    method: "POST",
+    headers: {
+      Apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  await rpcRes.body?.cancel();
+  if (rpcRes.status === 200) {
+    throw new Error("SECURITY FAILURE: backend_health_check() must be denied for anon.");
+  }
+
+  console.log(
+    `Hosted PostGIS ${healthJson.data.database.postgis_version} verified; backend_health_check() RBAC verified.`,
+  );
+}
+
+function deployHostedEdgeFunctions() {
+  const verifyJwtMap = getFunctionsVerifyJwtMap();
+  const fnNames = collectEdgeFunctionNames();
+
+  for (const fnName of fnNames) {
+    const deployArgs = [
+      "exec",
+      "supabase",
+      "functions",
+      "deploy",
+      fnName,
+      "--use-api",
+      "--import-map",
+      "supabase/functions/deno.json",
+      "--yes",
+    ];
+    if (verifyJwtMap.get(fnName) === false) {
+      deployArgs.push("--no-verify-jwt");
+    }
+    runStep(`Deploy Edge Function: ${fnName}`, "pnpm", deployArgs);
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const args = new Set(argv);
   const denoBin = resolveDenoBin();
 
   if (args.has("--typecheck-only")) {
@@ -125,9 +199,29 @@ function main() {
     return;
   }
 
-  runStep("Reset local Supabase database", "pnpm", ["exec", "supabase", "db", "reset"]);
-  verifyPostgisAndHealthRpc();
-  runStep("Regenerate TypeScript database types", "pnpm", ["db:types"]);
+  const hosted = isHostedSupabaseMode(argv);
+  if (hosted) {
+    loadSupabaseEnvFiles();
+    runStep("Push pending migrations & seed to hosted Supabase", "pnpm", [
+      "exec",
+      "supabase",
+      "db",
+      "push",
+      "--remote",
+      "--include-seed",
+      "--yes",
+    ]);
+    deployHostedEdgeFunctions();
+    await verifyHostedHealthAndRbac();
+  } else {
+    runStep("Reset local Supabase database", "pnpm", ["exec", "supabase", "db", "reset"]);
+    verifyLocalPostgisAndHealthRpc();
+  }
+
+  runStep("Regenerate TypeScript database types", "node", [
+    "supabase/scripts/gen-db-types.mjs",
+    ...(hosted ? [] : ["--local"]),
+  ]);
   runStep("Lint @workspace/shared", "pnpm", ["--filter", "@workspace/shared", "lint"]);
   runStep("Typecheck @workspace/shared", "pnpm", [
     "--filter",
@@ -156,11 +250,17 @@ function main() {
     "supabase/functions/deno.json",
     "supabase/tests/unit/",
   ]);
-  runStep("Run local Edge Function integration tests", "node", [
+  runStep("Run Edge Function & DB integration tests", "node", [
     "supabase/scripts/run-integration-tests.mjs",
+    ...(hosted ? [] : ["--local"]),
   ]);
 
-  console.log("\nAll Phase 1 backend verification checks passed.");
+  console.log(
+    `\nAll backend verification checks passed (${hosted ? "hosted" : "local"} mode).`,
+  );
 }
 
-main();
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});
