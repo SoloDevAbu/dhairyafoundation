@@ -703,8 +703,14 @@ isOneToOne: false
 "estimate_ambulance_fare":
 { Args: { "p_destination_lat": number,"p_destination_lng": number,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
+"get_active_ride_tracking":
+{ Args: { "p_booking_id": string }; Returns: Json
+                           },
 "get_donation_receipt":
 { Args: { "p_donation_id": string,"p_razorpay_order_id": string }; Returns: Json
+                           },
+"get_my_ride_history":
+{ Args: { "p_mode"?: string,"p_page"?: number,"p_page_size"?: number,"p_status"?: Database["public"]['Enums']["booking_status"] }; Returns: Json
                            },
 "get_my_session_context":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -751,8 +757,14 @@ isOneToOne: false
 "submit_rider_application":
 { Args: { "p_city_area"?: string,"p_driving_license_number"?: string,"p_email"?: string,"p_emergency_contact_phone"?: string,"p_experience_years"?: number,"p_full_name": string,"p_notes"?: string,"p_phone": string,"p_vehicle_model"?: string,"p_vehicle_number"?: string,"p_vehicle_type"?: string }; Returns: Json
                            },
+"transition_ride_status":
+{ Args: { "p_booking_id": string,"p_next_status": Database["public"]['Enums']["booking_status"],"p_rider_reported_fare_paise"?: number }; Returns: Json
+                           },
 "update_my_rider_profile":
 { Args: { "p_driving_license_number"?: string,"p_emergency_contact_phone"?: string,"p_vehicle_model"?: string,"p_vehicle_number"?: string,"p_vehicle_type"?: string }; Returns: Json
+                           },
+"upsert_rider_location":
+{ Args: { "p_accuracy_meters"?: number,"p_heading"?: number,"p_lat": number,"p_lng": number,"p_speed_mps"?: number }; Returns: Json
                            },
 "write_audit_log":
 { Args: { "p_action": string,"p_actor_id": string,"p_actor_role": string,"p_after_state"?: Json,"p_before_state"?: Json,"p_entity_id"?: string,"p_entity_type": string,"p_reason"?: string,"p_request_id"?: string }; Returns: string
