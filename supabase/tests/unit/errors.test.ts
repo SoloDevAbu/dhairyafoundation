@@ -42,8 +42,14 @@ Deno.test("parsePgError maps standard PostgreSQL SQLSTATE codes", () => {
   assertEquals(parsePgError({ code: "23514" }).code, ERROR_CODES.VALIDATION_ERROR);
   assertEquals(parsePgError({ code: "23514" }).status, 400);
 
+  assertEquals(parsePgError({ code: "22003" }).code, ERROR_CODES.VALIDATION_ERROR);
+  assertEquals(parsePgError({ code: "22003" }).status, 400);
+
   assertEquals(parsePgError({ code: "42501" }).code, ERROR_CODES.FORBIDDEN);
   assertEquals(parsePgError({ code: "42501" }).status, 403);
+
+  assertEquals(parsePgError({ code: "40P01" }).code, ERROR_CODES.CONFLICT);
+  assertEquals(parsePgError({ code: "40P01" }).status, 409);
 });
 
 Deno.test("parsePgError maps generic Error safely to INTERNAL_ERROR", () => {

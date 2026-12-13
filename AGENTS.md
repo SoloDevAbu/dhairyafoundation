@@ -48,6 +48,7 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 7. **Icons**: Use only Tabler Icons (`@tabler/icons-react`) in web code. Follow `docs/icons.md`.
 8. **Verify before finishing**: Run `pnpm backend:verify` for backend tasks, and `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for any affected JS/TS packages before reporting completion.
 9. **Hosted Supabase Default**: This repo is linked to a **hosted Supabase** project (`supabase/.temp/project-ref`, with git-ignored `supabase/.env` and `supabase/.env.local`). `pnpm db:types`, `pnpm backend:test:integration`, and `pnpm backend:verify` automatically load those env files and run against the linked hosted project (`supabase db push --remote`, server-side `supabase functions deploy --use-api --import-map supabase/functions/deno.json`, and `--remote` typegen). **Never run `supabase db reset` on the hosted database.** Pass `--local` only when explicitly using local Docker.
+10. **Temporary Razorpay Demo Mode (`staging`):** Until real Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`) are provided, ignore missing Razorpay API keys in `staging` and run payment flows/tests in demo mode only (`RAZORPAY_DEMO_MODE=true`, with `RAZORPAY_WEBHOOK_SECRET` still enforced for HMAC webhook verification; `production` always requires real Razorpay credentials).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

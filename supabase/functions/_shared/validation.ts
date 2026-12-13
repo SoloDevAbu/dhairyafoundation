@@ -116,6 +116,255 @@ export const inAppRiderApplicationSchema = publicRiderApplicationSchema
   })
   .strict();
 
+export const uuidSchema = z.string().uuid("Must be a valid UUID");
+
+export const panSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(
+    /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/,
+    "PAN must be a valid 10-character Indian PAN (e.g., ABCDE1234F)",
+  );
+
+export const donationAmountPaiseSchema = z
+  .number()
+  .int()
+  .min(100, "Minimum donation amount is ₹1 (100 paise)")
+  .max(100_000_000, "Maximum single donation amount is ₹10,00,000");
+
+const optionalDonationEmailField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.string().email("Must be a valid email address")),
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const optionalDonationPhoneField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    normalizedPhoneField,
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const optionalPanField = z
+  .union([
+    z.string().trim().length(0).transform(() => null),
+    z.null(),
+    panSchema,
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+export const createRidePaymentOrderSchema = z
+  .object({
+    booking_id: uuidSchema,
+  })
+  .strict();
+
+export const createCommissionSettlementOrderSchema = z.object({}).strict();
+
+export const createDonationOrderSchema = z
+  .object({
+    amount_paise: donationAmountPaiseSchema,
+    requires_80g: z.boolean().default(false),
+    donor_name: optionalTrimmedString(120),
+    donor_email: optionalDonationEmailField,
+    donor_phone: optionalDonationPhoneField,
+    donor_pan: optionalPanField,
+    donor_address: optionalTrimmedString(500),
+    notes: optionalTrimmedString(500),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.requires_80g) {
+      if (!data.donor_name || data.donor_name.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_name"],
+          message:
+            "Donor legal name (at least 2 characters) is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_pan) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_pan"],
+          message:
+            "Valid 10-character Indian PAN is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_address || data.donor_address.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_address"],
+          message:
+            "Postal address (at least 5 characters) is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_email && !data.donor_phone) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_email"],
+          message:
+            "At least one contact method (email or phone) is required for Section 80G receipt",
+        });
+      }
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    donor_name:
+      data.donor_name && data.donor_name.trim().length > 0
+        ? data.donor_name.trim()
+        : "Anonymous Well-Wisher",
+    donor_email: data.donor_email ?? null,
+    donor_phone: data.donor_phone ?? null,
+    donor_pan: data.donor_pan ?? null,
+    donor_address: data.donor_address ?? null,
+    notes: data.notes ?? null,
+  }));
+
+export const reconcileRazorpayOrderSchema = z
+  .object({
+    entity_type: z.enum(["ride_payment", "commission_settlement", "donation"]),
+    razorpay_order_id: z
+      .string()
+      .trim()
+      .min(6, "Razorpay order ID is required")
+      .max(128, "Razorpay order ID is too long"),
+    mock_status: z.enum(["captured", "failed", "created"]).optional(),
+  })
+  .strict();
+
+export const coordinateSchema = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+});
+
+const optionalBookingPhoneField = z
+  .union([
+    z
+      .string()
+      .trim()
+      .length(0)
+      .transform(() => null),
+    z.null(),
+    normalizedPhoneField,
+  ])
+  .optional();
+
+export const createBookingSchema = z
+  .object({
+    pickup: coordinateSchema,
+    pickup_address: z
+      .string()
+      .trim()
+      .min(3, "Pickup address must be at least 3 characters")
+      .max(500, "Pickup address must be 500 characters or fewer"),
+    pickup_landmark: optionalTrimmedString(200),
+    destination: coordinateSchema,
+    destination_address: z
+      .string()
+      .trim()
+      .min(3, "Destination address must be at least 3 characters")
+      .max(500, "Destination address must be 500 characters or fewer"),
+    payment_method: z.enum(["cash", "online"]).default("cash"),
+    patient_name: optionalTrimmedString(120),
+    patient_phone: optionalBookingPhoneField,
+    emergency_notes: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const respondBookingOfferSchema = z
+  .object({
+    offer_id: uuidSchema,
+    action: z.enum(["accept", "reject"]),
+    reason: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const cancelBookingSchema = z
+  .object({
+    booking_id: uuidSchema,
+    reason: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const adminAssignRiderSchema = z
+  .object({
+    booking_id: uuidSchema,
+    rider_id: uuidSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Assignment reason must be at least 3 characters")
+      .max(500, "Assignment reason must be 500 characters or fewer"),
+  })
+  .strict();
+
+export const updateRideStatusSchema = z
+  .object({
+    booking_id: uuidSchema,
+    next_status: z.enum(["arrived_at_pickup", "in_progress", "completed"]),
+    rider_reported_fare_paise: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647, "Reported fare exceeds maximum supported integer")
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.next_status !== "completed" &&
+      data.rider_reported_fare_paise !== undefined &&
+      data.rider_reported_fare_paise !== null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["rider_reported_fare_paise"],
+        message:
+          "rider_reported_fare_paise can only be provided when next_status is 'completed'",
+      });
+    }
+  });
+
+export const requestFareChangeSchema = z
+  .object({
+    booking_id: uuidSchema,
+    proposed_fare_paise: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647, "Proposed fare exceeds maximum supported integer"),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Reason must be at least 3 characters")
+      .max(500, "Reason must be 500 characters or fewer"),
+  })
+  .strict();
+
+export const respondFareChangeSchema = z
+  .object({
+    request_id: uuidSchema,
+    decision: z.enum(["approved", "rejected"]),
+  })
+  .strict();
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.
