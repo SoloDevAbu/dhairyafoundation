@@ -649,7 +649,13 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admin_record_rider_commission_settlement":
+            "accept_booking_offer":
+{ Args: { "p_offer_id": string }; Returns: Json
+                           },
+"admin_assign_or_reassign_rider":
+{ Args: { "p_booking_id": string,"p_reason": string,"p_rider_id": string }; Returns: Json
+                           },
+"admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
                            },
 "admin_review_rider_application":
@@ -682,8 +688,20 @@ isOneToOne: false
 "backend_health_check":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"cancel_booking":
+{ Args: { "p_booking_id": string,"p_reason"?: string }; Returns: Json
+                           },
 "check_and_increment_rate_limit":
 { Args: { "p_bucket_key": string,"p_max_requests": number,"p_window_seconds": number }; Returns: Json
+                           },
+"create_booking_and_dispatch_wave":
+{ Args: { "p_destination_address": string,"p_destination_lat": number,"p_destination_lng": number,"p_emergency_notes"?: string,"p_patient_name"?: string,"p_patient_phone"?: string,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_pickup_address": string,"p_pickup_landmark"?: string,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
+                           },
+"dispatch_next_booking_wave":
+{ Args: { "p_booking_id": string }; Returns: Json
+                           },
+"estimate_ambulance_fare":
+{ Args: { "p_destination_lat": number,"p_destination_lng": number,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
 "get_donation_receipt":
 { Args: { "p_donation_id": string,"p_razorpay_order_id": string }; Returns: Json
@@ -694,11 +712,20 @@ isOneToOne: false
 "get_rider_eligibility_status":
 { Args: { "p_rider_id"?: string }; Returns: Json
                            },
+"is_point_in_service_area":
+{ Args: { "p_lat": number,"p_lng": number }; Returns: boolean
+                           },
 "is_rider_dispatch_eligible":
 { Args: { "p_rider_id": string }; Returns: boolean
                            },
+"process_expired_booking_offers":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "register_rider_document":
 { Args: { "p_document_type": Database["public"]['Enums']["rider_document_type"],"p_file_size_bytes": number,"p_mime_type": string,"p_storage_path": string }; Returns: Json
+                           },
+"reject_booking_offer":
+{ Args: { "p_offer_id": string,"p_reason"?: string }; Returns: Json
                            },
 "set_rider_online_status":
 { Args: { "p_is_online": boolean }; Returns: Json
