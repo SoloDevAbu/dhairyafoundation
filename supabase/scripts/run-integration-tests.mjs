@@ -125,6 +125,10 @@ async function runLocalIntegrationTests() {
       "APP_ENV=local",
       "ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000",
       "TURNSTILE_BYPASS=true",
+      "RAZORPAY_MOCK_MODE=true",
+      "RAZORPAY_KEY_ID=rzp_test_local",
+      "RAZORPAY_KEY_SECRET=local_test_secret",
+      "RAZORPAY_WEBHOOK_SECRET=local_test_webhook_secret",
     ].join("\n") + "\n",
     "utf8",
   );
@@ -172,6 +176,9 @@ async function runLocalIntegrationTests() {
       {
         env: {
           ...process.env,
+          APP_ENV: "local",
+          RAZORPAY_MOCK_MODE: "true",
+          RAZORPAY_WEBHOOK_SECRET: "local_test_webhook_secret",
           SUPABASE_URL: apiUrl,
           SUPABASE_FUNCTIONS_URL: functionsUrl,
           SUPABASE_ANON_KEY: anonKey,
