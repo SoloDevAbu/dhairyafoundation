@@ -3,19 +3,20 @@ import { Text, View } from "react-native"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles } from "@/lib/theme-provider"
 
-/** Small pill label. `success` = green (accepted / done). */
+type Tone = "primary" | "success" | "neutral" | "destructive"
+
+/** Small pill label. `success` = green (accepted / done), `neutral` = waiting, `destructive` = rejected. */
 export function Badge({
   label,
   tone = "primary",
 }: {
   label: string
-  tone?: "primary" | "success"
+  tone?: Tone
 }) {
   const styles = useStyles()
-  const success = tone === "success"
   return (
-    <View style={[styles.badge, success && styles.successBadge]}>
-      <Text style={[styles.text, success && styles.successText]}>{label}</Text>
+    <View style={[styles.badge, styles[`${tone}Badge`]]}>
+      <Text style={[styles.text, styles[`${tone}Text`]]}>{label}</Text>
     </View>
   )
 }
@@ -29,6 +30,16 @@ const useStyles = makeStyles((colors) => ({
     paddingVertical: 4,
   },
   text: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.primary },
+  primaryBadge: {},
+  primaryText: {},
   successBadge: { backgroundColor: colors.successSoft },
   successText: { color: colors.successText },
+  neutralBadge: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  neutralText: { color: colors.mutedForeground },
+  destructiveBadge: {},
+  destructiveText: { color: colors.destructive },
 }))

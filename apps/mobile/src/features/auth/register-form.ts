@@ -11,13 +11,6 @@ import type { Role } from "@/features/auth/role-picker"
 /** Single-city operation: city is pre-filled but editable. */
 export const DEFAULT_CITY = "Yavatmal"
 
-export {
-  AMBULANCE_TYPE_LABELS,
-  AMBULANCE_TYPES,
-  type AmbulanceType,
-} from "@/features/ambulance/ambulance-types"
-import type { AmbulanceType } from "@/features/ambulance/ambulance-types"
-
 export { BLOOD_GROUPS, type BloodGroup }
 
 export type RegisterValues = {
@@ -30,7 +23,6 @@ export type RegisterValues = {
   area: string
   bloodGroup?: BloodGroup
   vehicleNumber: string
-  vehicleType?: AmbulanceType
   licenceNumber: string
   terms: boolean
 }
@@ -63,7 +55,6 @@ export function validateRegister(v: RegisterValues): RegisterErrors {
   } else {
     if (!VEHICLE_RE.test(compact(v.vehicleNumber)))
       e.vehicleNumber = "Enter a valid vehicle number, e.g. MH29AB1234."
-    if (!v.vehicleType) e.vehicleType = "Please choose your ambulance type."
     if (!LICENCE_RE.test(compact(v.licenceNumber)))
       e.licenceNumber = "Enter your 15-character driving licence number."
   }

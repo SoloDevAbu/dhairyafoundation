@@ -15,6 +15,7 @@ import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
 
 import { ProfileProvider } from "@/features/profile/profile-context"
+import { RiderVerificationProvider } from "@/features/rider/verification-context"
 import { ThemeProvider, useTheme } from "@/lib/theme-provider"
 
 SplashScreen.preventAutoHideAsync()
@@ -38,7 +39,9 @@ export default function RootLayout() {
   return (
     <ProfileProvider>
       <ThemeProvider>
-        <AppStack />
+        <RiderVerificationProvider>
+          <AppStack />
+        </RiderVerificationProvider>
       </ThemeProvider>
     </ProfileProvider>
   )

@@ -14,8 +14,6 @@ import {
 } from "@/components/ui"
 import { JoinAsPicker } from "@/features/auth/join-as-picker"
 import {
-  AMBULANCE_TYPE_LABELS,
-  AMBULANCE_TYPES,
   BLOOD_GROUPS,
   compact,
   DEFAULT_CITY,
@@ -70,7 +68,7 @@ export default function RegisterScreen() {
       setLoading(false)
       router.push({
         pathname: "/otp",
-        params: { phone: values.phone, role: values.role },
+        params: { phone: values.phone, role: values.role, isNew: "1" },
       })
     }, 700)
   }
@@ -205,23 +203,6 @@ export default function RegisterScreen() {
             maxLength={13}
             error={errors.vehicleNumber}
           />
-          <View style={styles.group}>
-            <Text style={styles.label}>
-              Ambulance Type<Text style={styles.req}>*</Text>
-            </Text>
-            <ChipGroup
-              options={AMBULANCE_TYPES}
-              labels={AMBULANCE_TYPE_LABELS}
-              columns={1}
-              value={values.vehicleType}
-              onChange={(t) => set("vehicleType", t)}
-              error={!!errors.vehicleType}
-              accessibilityLabel="Ambulance type"
-            />
-            {errors.vehicleType && (
-              <Text style={styles.error}>{errors.vehicleType}</Text>
-            )}
-          </View>
           <Input
             label="Driving Licence Number"
             required

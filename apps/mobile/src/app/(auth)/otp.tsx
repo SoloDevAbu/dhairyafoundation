@@ -11,16 +11,24 @@ import { Alert, Text, View } from "react-native"
 import { ScreenContainer } from "@/components/common"
 import { Button, Card, PressableArea } from "@/components/ui"
 import { OtpCells } from "@/features/auth/otp-cells"
+import { useRiderVerification } from "@/features/rider/verification-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 export default function OtpScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { phone = "", role = "user" } = useLocalSearchParams<{
+  const {
+    phone = "",
+    role = "user",
+    isNew,
+  } = useLocalSearchParams<{
     phone: string
     role: string
+    /** "1" when coming from Create Account. */
+    isNew?: string
   }>()
+  const { startApplication } = useRiderVerification()
   const [code, setCode] = useState("")
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
@@ -42,7 +50,13 @@ export default function OtpScreen() {
     setLoading(true)
     setTimeout(() => {
       setLoading(false)
-      router.replace(role === "rider" ? "/duty" : "/home")
+      if (role === "rider" && isNew === "1") {
+        // New driver: upload documents for admin approval before any duty.
+        startApplication()
+        router.replace("/rider-documents")
+      } else {
+        router.replace(role === "rider" ? "/duty" : "/home")
+      }
     }, 700)
   }
 

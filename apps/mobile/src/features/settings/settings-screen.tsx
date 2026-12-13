@@ -9,6 +9,7 @@ import {
   MapPin,
   Moon,
   Phone,
+  ShieldCheck,
   Sun,
   SunMoon,
   Truck,
@@ -26,6 +27,7 @@ import {
 } from "@/features/profile/profile-context"
 import { MOCK_RIDER, SHORT_TYPE } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
+import { REQUIRED_DOCUMENTS } from "@/features/rider/documents"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
@@ -181,6 +183,20 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
           <ChevronRight size={18} color={colors.mutedForeground} />
         </PressableArea>
       </Section>
+
+      {rider && (
+        <Section title="Verification">
+          <View style={styles.card}>
+            <Row
+              first
+              Icon={ShieldCheck}
+              title="My Documents"
+              body={`All ${REQUIRED_DOCUMENTS.length} documents verified by admin`}
+              onPress={() => router.push("/rider-verification")}
+            />
+          </View>
+        </Section>
+      )}
 
       <Section
         title="Appearance"

@@ -47,7 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Dhairya Foundation uses your photos so you can set a profile picture."
+          "photosPermission": "Dhairya Foundation uses your photos so you can set a profile picture and upload driver documents.",
+          "cameraPermission": "Dhairya Foundation uses the camera so drivers can photograph their licence and vehicle documents."
         }
       ]
     ],

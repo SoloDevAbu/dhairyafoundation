@@ -12,17 +12,20 @@ export function ScreenHeader({
   title,
   subtitle,
   right,
+  onBack,
 }: {
   title: string
   subtitle?: string
   right?: ReactNode
+  /** Replaces the default `router.back()` (e.g. a screen opened with replace). */
+  onBack?: () => void
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
   return (
     <View style={styles.bar}>
       <PressableArea
-        onPress={() => router.back()}
+        onPress={onBack ?? (() => router.back())}
         style={styles.back}
         hitSlop={8}
         accessibilityRole="button"
