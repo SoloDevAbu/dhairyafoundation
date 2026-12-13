@@ -658,6 +658,9 @@ isOneToOne: false
 "admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
                            },
+"admin_resolve_fare_dispute":
+{ Args: { "p_booking_id": string,"p_notes": string,"p_status": Database["public"]['Enums']["fare_dispute_status"] }; Returns: Json
+                           },
 "admin_review_rider_application":
 { Args: { "p_application_id": string,"p_decision": Database["public"]['Enums']["rider_approval_status"],"p_linked_user_id"?: string,"p_reason"?: string }; Returns: Json
                            },
@@ -666,6 +669,9 @@ isOneToOne: false
                            },
 "admin_update_account_status":
 { Args: { "p_reason"?: string,"p_status": Database["public"]['Enums']["account_status"],"p_target_user_id": string }; Returns: Json
+                           },
+"admin_update_complaint":
+{ Args: { "p_complaint_id": string,"p_resolution_notes"?: string,"p_status": Database["public"]['Enums']["complaint_status"] }; Returns: Json
                            },
 "admin_verify_rider_document":
 { Args: { "p_document_id": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["document_verification_status"] }; Returns: Json
@@ -733,6 +739,12 @@ isOneToOne: false
 "reject_booking_offer":
 { Args: { "p_offer_id": string,"p_reason"?: string }; Returns: Json
                            },
+"request_fare_change":
+{ Args: { "p_booking_id": string,"p_proposed_fare_paise": number,"p_reason": string }; Returns: Json
+                           },
+"respond_fare_change":
+{ Args: { "p_decision": Database["public"]['Enums']["fare_change_status"],"p_request_id": string }; Returns: Json
+                           },
 "set_rider_online_status":
 { Args: { "p_is_online": boolean }; Returns: Json
                            },
@@ -754,8 +766,17 @@ isOneToOne: false
 "settle_ride_payment_failure":
 { Args: { "p_failure_reason"?: string,"p_raw_payload"?: Json,"p_razorpay_order_id": string,"p_razorpay_payment_id"?: string }; Returns: Json
                            },
+"submit_complaint":
+{ Args: { "p_booking_id"?: string,"p_category"?: string,"p_description"?: string }; Returns: Json
+                           },
+"submit_ride_feedback":
+{ Args: { "p_booking_id": string,"p_comment"?: string,"p_rating": number }; Returns: Json
+                           },
 "submit_rider_application":
 { Args: { "p_city_area"?: string,"p_driving_license_number"?: string,"p_email"?: string,"p_emergency_contact_phone"?: string,"p_experience_years"?: number,"p_full_name": string,"p_notes"?: string,"p_phone": string,"p_vehicle_model"?: string,"p_vehicle_number"?: string,"p_vehicle_type"?: string }; Returns: Json
+                           },
+"submit_user_fare_confirmation":
+{ Args: { "p_booking_id": string,"p_confirmed_fare_paise": number }; Returns: Json
                            },
 "transition_ride_status":
 { Args: { "p_booking_id": string,"p_next_status": Database["public"]['Enums']["booking_status"],"p_rider_reported_fare_paise"?: number }; Returns: Json

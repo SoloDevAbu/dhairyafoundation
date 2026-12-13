@@ -1,4 +1,5 @@
 export * from "./booking"
+export * from "./fare-feedback"
 export * from "./payment"
 export * from "./primitives"
 export * from "./profile"

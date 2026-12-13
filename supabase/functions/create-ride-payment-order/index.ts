@@ -189,7 +189,7 @@ Deno.serve(
               .from("bookings")
               .update({ ride_payment_status: "created" })
               .eq("id", booking.id)
-              .neq("ride_payment_status", "captured");
+              .or("ride_payment_status.is.null,ride_payment_status.neq.captured");
 
             if (updateBookingErr) {
               throw parsePgError(updateBookingErr);

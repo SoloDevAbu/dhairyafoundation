@@ -98,3 +98,9 @@ verify_jwt = false
 
 [functions.update-ride-status]
 verify_jwt = false
+
+[functions.request-fare-change]
+verify_jwt = false
+
+[functions.respond-fare-change]
+verify_jwt = false

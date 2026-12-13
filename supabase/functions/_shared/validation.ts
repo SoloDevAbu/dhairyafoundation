@@ -342,6 +342,29 @@ export const updateRideStatusSchema = z
     }
   });
 
+export const requestFareChangeSchema = z
+  .object({
+    booking_id: uuidSchema,
+    proposed_fare_paise: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647, "Proposed fare exceeds maximum supported integer"),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Reason must be at least 3 characters")
+      .max(500, "Reason must be 500 characters or fewer"),
+  })
+  .strict();
+
+export const respondFareChangeSchema = z
+  .object({
+    request_id: uuidSchema,
+    decision: z.enum(["approved", "rejected"]),
+  })
+  .strict();
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.
