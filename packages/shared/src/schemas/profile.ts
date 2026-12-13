@@ -2,7 +2,6 @@ import { z } from "zod"
 import {
   ACCOUNT_STATUSES,
   RIDER_APPROVAL_STATUSES,
-  SUBSCRIPTION_STATUSES,
   USER_ROLES,
 } from "../constants/domain"
 import { e164PhoneSchema, uuidSchema } from "./primitives"
@@ -100,8 +99,11 @@ export const sessionRiderSummarySchema = z.object({
   id: uuidSchema,
   approval_status: z.enum(RIDER_APPROVAL_STATUSES),
   is_online: z.boolean(),
-  subscription_status: z.enum(SUBSCRIPTION_STATUSES),
-  subscription_valid_until: z.string().nullable(),
+  unpaid_cash_rides_count: z.number().int().min(0),
+  commission_due_paise: z.number().int().min(0),
+  online_earnings_payable_paise: z.number().int().min(0),
+  is_dues_blocked: z.boolean(),
+  last_commission_settled_at: z.string().nullable(),
   vehicle_number: z.string(),
   vehicle_type: z.string(),
 })

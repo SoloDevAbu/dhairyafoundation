@@ -47,6 +47,7 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 6. **Public SEO**: Any work on `apps/web/app/(public)/` must maintain proper SEO (metadata, semantic HTML, structured data) per the `seo` skill.
 7. **Icons**: Use only Tabler Icons (`@tabler/icons-react`) in web code. Follow `docs/icons.md`.
 8. **Verify before finishing**: Run `pnpm backend:verify` for backend tasks, and `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for any affected JS/TS packages before reporting completion.
+9. **Hosted Supabase Default**: This repo is linked to a **hosted Supabase** project (`supabase/.temp/project-ref`, with git-ignored `supabase/.env` and `supabase/.env.local`). `pnpm db:types`, `pnpm backend:test:integration`, and `pnpm backend:verify` automatically load those env files and run against the linked hosted project (`supabase db push --remote`, server-side `supabase functions deploy --use-api --import-map supabase/functions/deno.json`, and `--remote` typegen). **Never run `supabase db reset` on the hosted database.** Pass `--local` only when explicitly using local Docker.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

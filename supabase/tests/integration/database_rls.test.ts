@@ -288,7 +288,6 @@ Deno.test("Phase 2 DB & RLS Security Suite", async (t) => {
         vehicle_number: `AS11CD${runSuffix.slice(0, 4).toUpperCase()}`,
         vehicle_type: "basic_life_support",
         driving_license_number: `DL-${runSuffix}-2`,
-        subscription_status: "active",
       })
       .select("id")
       .single();
@@ -312,25 +311,32 @@ Deno.test("Phase 2 DB & RLS Security Suite", async (t) => {
     if (loc2Err) throw new Error(`Failed inserting rider2 location: ${loc2Err.message}`);
 
     await t.step("2. Rider privilege guard & live location privacy lifecycle", async () => {
-      // Unapproved riderUser cannot self-approve or activate subscription
+      // Unapproved riderUser cannot self-approve or tamper with commission dues columns
       const { error: selfApproveErr } = await riderUser.client
         .from("riders")
         .update({ approval_status: "approved" })
         .eq("id", rider1.id);
       assertExists(selfApproveErr);
 
-      const { error: selfSubErr } = await riderUser.client
-        .from("riders")
-        .update({ subscription_status: "active" })
-        .eq("id", rider1.id);
-      assertExists(selfSubErr);
+      const forbiddenRiderPatches: Record<string, unknown>[] = [
+        { commission_due_paise: 500 },
+        { unpaid_cash_rides_count: 99 },
+        { is_dues_blocked: true },
+        { online_earnings_payable_paise: 999999 },
+      ];
+      for (const forbiddenRiderPatch of forbiddenRiderPatches) {
+        const guardRes: { error: unknown } = await riderUser.client
+          .from("riders")
+          .update(forbiddenRiderPatch)
+          .eq("id", rider1.id);
+        assertExists(guardRes.error);
+      }
 
       // Approve rider1 via service role for booking tests
       const { error: approveErr } = await adminClient
         .from("riders")
         .update({
           approval_status: "approved",
-          subscription_status: "active",
         })
         .eq("id", rider1.id);
       assertEquals(approveErr, null);
@@ -657,13 +663,18 @@ Deno.test("Phase 2 DB & RLS Security Suite", async (t) => {
       assertExists(anonDon);
       createdDonationIds.push(anonDon.id);
 
-      // anon can read public_service_settings view
+      // anon can read public_service_settings view (including per-km pricing fields)
       const { data: pubSettings, error: pubSettingsErr } = await anonClient
         .from("public_service_settings")
-        .select("city_name, emergency_phone, donation_preset_amounts_paise")
+        .select(
+          "city_name, emergency_phone, per_km_rate_paise, base_fare_paise, minimum_fare_paise, road_distance_multiplier, donation_preset_amounts_paise",
+        )
         .single();
       assertEquals(pubSettingsErr, null);
       assertEquals(pubSettings?.city_name, "Silchar");
+      assertEquals(pubSettings?.per_km_rate_paise, 1000);
+      assertEquals(pubSettings?.base_fare_paise, 0);
+      assertEquals(pubSettings?.minimum_fare_paise, 0);
 
       // anon cannot read private tables or insert into them
       for (const table of [
@@ -783,6 +794,139 @@ Deno.test("Phase 2 DB & RLS Security Suite", async (t) => {
       assertExists(adminDownload);
       assertNotEquals(await adminDownload.text(), "");
     });
+
+    await t.step("6. Commission ledger immutability & Phase 3b payment/settlement RLS isolation", async () => {
+      const { data: paymentBooking, error: pbErr } = await adminClient
+        .from("bookings")
+        .insert({
+          booking_code: `DF-TST-${runSuffix}-PAY`,
+          user_id: userA.id,
+          assigned_rider_id: rider1.id,
+          status: "completed",
+          payment_method: "online",
+          pickup_lat: 24.8333,
+          pickup_lng: 92.7789,
+          pickup_location: "POINT(92.7789 24.8333)",
+          pickup_address: "Pickup Pay",
+          destination_lat: 24.825,
+          destination_lng: 92.79,
+          destination_location: "POINT(92.79 24.825)",
+          destination_address: "Drop Pay",
+          agreed_fare_paise: 10000,
+          commission_rate_bps_snapshot: 200,
+          commission_amount_paise: 200,
+        })
+        .select("id")
+        .single();
+      assertEquals(pbErr, null);
+      assertExists(paymentBooking);
+      createdBookingIds.push(paymentBooking.id);
+
+      const { data: ridePayment, error: rpErr } = await adminClient
+        .from("ride_payments")
+        .insert({
+          booking_id: paymentBooking.id,
+          user_id: userA.id,
+          rider_id: rider1.id,
+          razorpay_order_id: `order_ride_${runSuffix}`,
+          gross_amount_paise: 10000,
+          commission_rate_bps: 200,
+          commission_amount_paise: 200,
+          rider_net_amount_paise: 9800,
+          status: "captured",
+        })
+        .select("id")
+        .single();
+      assertEquals(rpErr, null);
+      assertExists(ridePayment);
+
+      const { data: settlement, error: settErr } = await adminClient
+        .from("rider_commission_settlements")
+        .insert({
+          rider_id: rider1.id,
+          settlement_method: "admin_manual",
+          amount_paise: 200,
+          rides_covered_count: 1,
+          status: "captured",
+          recorded_by_admin_id: adminUser.id,
+        })
+        .select("id")
+        .single();
+      assertEquals(settErr, null);
+      assertExists(settlement);
+
+      const ledgerUser = await createTestUserSession(env, adminClient, {
+        email: `ledger.rider.${runSuffix}@example.test`,
+        fullName: "Ledger Rider",
+      });
+      const { data: ledgerRider, error: lrErr } = await adminClient
+        .from("riders")
+        .insert({
+          user_id: ledgerUser.id,
+          approval_status: "approved",
+          vehicle_number: `AS11LG${runSuffix.slice(0, 4).toUpperCase()}`,
+          vehicle_type: "basic_life_support",
+          driving_license_number: `DL-${runSuffix}-LG`,
+        })
+        .select("id")
+        .single();
+      assertEquals(lrErr, null);
+      assertExists(ledgerRider);
+
+      const { data: ledgerRow, error: ledgerErr } = await adminClient
+        .from("rider_commission_ledger")
+        .insert({
+          rider_id: ledgerRider.id,
+          entry_type: "admin_adjustment",
+          commission_delta_paise: 200,
+          rider_net_earnings_delta_paise: 0,
+          unpaid_cash_rides_delta: 1,
+          commission_due_after_paise: 200,
+          unpaid_cash_rides_after: 1,
+          notes: "Phase 3b immutability & RLS test",
+        })
+        .select("id")
+        .single();
+      assertEquals(ledgerErr, null);
+      assertExists(ledgerRow);
+
+      // userA & rider1 can read their own ride_payment; userB & rider2 cannot
+      assertEquals((await userA.client.from("ride_payments").select("id").eq("id", ridePayment.id)).data?.length, 1);
+      assertEquals((await riderUser.client.from("ride_payments").select("id").eq("id", ridePayment.id)).data?.length, 1);
+      assertEquals((await userB.client.from("ride_payments").select("id").eq("id", ridePayment.id)).data?.length ?? 0, 0);
+      assertEquals((await otherRiderUser.client.from("ride_payments").select("id").eq("id", ridePayment.id)).data?.length ?? 0, 0);
+      assertEquals((await adminUser.client.from("ride_payments").select("id").eq("id", ridePayment.id)).data?.length, 1);
+
+      // rider1 & admin can read rider_commission_settlements; rider2 & userA cannot
+      assertEquals((await riderUser.client.from("rider_commission_settlements").select("id").eq("id", settlement.id)).data?.length, 1);
+      assertEquals((await otherRiderUser.client.from("rider_commission_settlements").select("id").eq("id", settlement.id)).data?.length ?? 0, 0);
+      assertEquals((await userA.client.from("rider_commission_settlements").select("id").eq("id", settlement.id)).data?.length ?? 0, 0);
+      assertEquals((await adminUser.client.from("rider_commission_settlements").select("id").eq("id", settlement.id)).data?.length, 1);
+
+      // ledgerRider & admin can read ledgerRow; otherRiderUser & userA cannot
+      assertEquals((await ledgerUser.client.from("rider_commission_ledger").select("id").eq("id", ledgerRow.id)).data?.length, 1);
+      assertEquals((await otherRiderUser.client.from("rider_commission_ledger").select("id").eq("id", ledgerRow.id)).data?.length ?? 0, 0);
+      assertEquals((await userA.client.from("rider_commission_ledger").select("id").eq("id", ledgerRow.id)).data?.length ?? 0, 0);
+      assertEquals((await adminUser.client.from("rider_commission_ledger").select("id").eq("id", ledgerRow.id)).data?.length, 1);
+
+      // rider_commission_ledger rejects UPDATE and DELETE even via service_role
+      const { error: updLedgerErr } = await adminClient
+        .from("rider_commission_ledger")
+        .update({ notes: "tamper" })
+        .eq("id", ledgerRow.id);
+      assertExists(updLedgerErr);
+      assertMatch(updLedgerErr.message, /immutable/);
+
+      const { error: delLedgerErr } = await adminClient
+        .from("rider_commission_ledger")
+        .delete()
+        .eq("id", ledgerRow.id);
+      assertExists(delLedgerErr);
+      assertMatch(delLedgerErr.message, /immutable/);
+
+      // Clean up FK-restricted test rows before finally block deletes riders/bookings
+      await adminClient.from("ride_payments").delete().eq("id", ridePayment.id);
+    });
   } finally {
     if (createdStoragePaths.length > 0) {
       await adminClient.storage.from("rider-documents").remove(createdStoragePaths);
@@ -791,6 +935,7 @@ Deno.test("Phase 2 DB & RLS Security Suite", async (t) => {
       await adminClient.from("bookings").delete().in("id", createdBookingIds);
     }
     if (createdRiderIds.length > 0) {
+      await adminClient.from("rider_commission_settlements").delete().in("rider_id", createdRiderIds);
       await adminClient.from("riders").delete().in("id", createdRiderIds);
     }
     if (createdDonationIds.length > 0) {

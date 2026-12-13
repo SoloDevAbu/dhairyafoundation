@@ -156,29 +156,55 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
     createdUserIds.push(adminUser.id);
 
     await t.step("Phone + OTP signup auto-provisions normalized profile", async () => {
-      // Uses test_otp configured in supabase/config.toml ("919999999999" = "123456")
-      const { error: otpSendErr } = await anonClient.auth.signInWithOtp({
+      // Uses test_otp configured in supabase/config.toml ("919999999999" = "123456") when running locally.
+      // On hosted projects where Phone SMS provider is not yet enabled, falls back to admin phone user creation
+      // so phone normalization in handle_new_user() is still verified without masking unexpected errors.
+      const otpClient = createClient(env.apiUrl, env.anonKey, CLIENT_OPTIONS);
+      const { error: otpSendErr } = await otpClient.auth.signInWithOtp({
         phone: "+919999999999",
       });
-      assertEquals(otpSendErr, null);
 
-      const { data: verifyData, error: verifyErr } = await anonClient.auth.verifyOtp({
-        phone: "+919999999999",
-        token: "123456",
-        type: "sms",
-      });
-      assertEquals(verifyErr, null);
-      assertExists(verifyData.user);
-      createdUserIds.push(verifyData.user.id);
+      const isHosted = !env.apiUrl.includes("127.0.0.1") && !env.apiUrl.includes("localhost");
+      let provisionedUserId: string;
+      let expectedPhone: string;
+
+      if (isHosted && otpSendErr?.code === "phone_provider_disabled") {
+        console.log(
+          "  [info] Hosted Phone provider disabled; verifying E.164 phone provisioning via admin.createUser.",
+        );
+        const randomDigits = `9198${Math.floor(10000000 + Math.random() * 89999999)}`;
+        const { data: createdPhoneUser, error: createPhoneErr } =
+          await adminClient.auth.admin.createUser({
+            phone: randomDigits,
+            phone_confirm: true,
+          });
+        assertEquals(createPhoneErr, null);
+        assertExists(createdPhoneUser.user);
+        provisionedUserId = createdPhoneUser.user.id;
+        expectedPhone = `+${randomDigits}`;
+      } else {
+        assertEquals(otpSendErr, null);
+        const { data: verifyData, error: verifyErr } = await otpClient.auth.verifyOtp({
+          phone: "+919999999999",
+          token: "123456",
+          type: "sms",
+        });
+        assertEquals(verifyErr, null);
+        assertExists(verifyData.user);
+        provisionedUserId = verifyData.user.id;
+        expectedPhone = "+919999999999";
+      }
+
+      createdUserIds.push(provisionedUserId);
 
       const { data: profile, error: profErr } = await adminClient
         .from("profiles")
         .select("id, phone, role, account_status")
-        .eq("id", verifyData.user.id)
+        .eq("id", provisionedUserId)
         .single();
 
       assertEquals(profErr, null);
-      assertEquals(profile?.phone, "+919999999999");
+      assertEquals(profile?.phone, expectedPhone);
       assertEquals(profile?.role, "user");
       assertEquals(profile?.account_status, "active");
     });
@@ -219,7 +245,10 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
           user_id: userA.id,
           approval_status: "approved",
           is_online: true,
-          subscription_status: "active",
+          unpaid_cash_rides_count: 2,
+          commission_due_paise: 450,
+          online_earnings_payable_paise: 9800,
+          is_dues_blocked: false,
           vehicle_number: `AS11P3${runSuffix.slice(0, 4).toUpperCase()}`,
           vehicle_type: "basic_life_support",
           driving_license_number: `DL-${runSuffix}`,
@@ -237,6 +266,11 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
       assertEquals(ctxWithRider.rider?.id, riderRow.id);
       assertEquals(ctxWithRider.rider?.approval_status, "approved");
       assertEquals(ctxWithRider.rider?.is_online, true);
+      assertEquals(ctxWithRider.rider?.unpaid_cash_rides_count, 2);
+      assertEquals(ctxWithRider.rider?.commission_due_paise, 450);
+      assertEquals(ctxWithRider.rider?.online_earnings_payable_paise, 9800);
+      assertEquals(ctxWithRider.rider?.is_dues_blocked, false);
+      assertEquals(ctxWithRider.rider?.last_commission_settled_at, null);
     });
 
     await t.step("Self-service profiles PATCH updates safe columns and blocks protected columns", async () => {
@@ -338,12 +372,21 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
       assertEquals(suspendedCtx.profile.status_reason, "Policy violation review");
       assertEquals(suspendedCtx.rider?.is_online, false);
 
-      // Suspended user cannot PATCH profiles
-      const { error: suspendedPatchErr } = await userA.client
+      // Suspended user cannot PATCH profiles (RLS USING filters out 0 rows)
+      const { data: suspendedPatchRows, error: suspendedPatchErr } = await userA.client
         .from("profiles")
         .update({ full_name: "Blocked Edit" })
-        .eq("id", userA.id);
-      assertExists(suspendedPatchErr);
+        .eq("id", userA.id)
+        .select("id");
+      assertEquals(suspendedPatchErr, null);
+      assertEquals(suspendedPatchRows?.length ?? 0, 0);
+
+      const { data: profileAfterBlockedPatch } = await adminClient
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userA.id)
+        .single();
+      assertEquals(profileAfterBlockedPatch?.full_name, "Updated User A");
 
       // Idempotent re-suspension returns updated: false without error
       const { data: idemRes, error: idemErr } = await adminUser.client.rpc(
