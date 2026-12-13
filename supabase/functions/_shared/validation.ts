@@ -318,7 +318,13 @@ export const updateRideStatusSchema = z
   .object({
     booking_id: uuidSchema,
     next_status: z.enum(["arrived_at_pickup", "in_progress", "completed"]),
-    rider_reported_fare_paise: z.number().int().min(0).nullable().optional(),
+    rider_reported_fare_paise: z
+      .number()
+      .int()
+      .min(0)
+      .max(2_147_483_647, "Reported fare exceeds maximum supported integer")
+      .nullable()
+      .optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

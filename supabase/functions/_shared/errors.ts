@@ -102,6 +102,14 @@ export function parsePgError(err: unknown): AppError {
         undefined,
         err
       )
+    case "22003":
+      return new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        "Numeric input value is out of allowed range.",
+        400,
+        undefined,
+        err
+      )
     case "40P01":
       return new AppError(
         ERROR_CODES.CONFLICT,
