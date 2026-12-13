@@ -95,3 +95,6 @@ verify_jwt = false
 
 [functions.admin-assign-rider]
 verify_jwt = false
+
+[functions.update-ride-status]
+verify_jwt = false

@@ -314,6 +314,28 @@ export const adminAssignRiderSchema = z
   })
   .strict();
 
+export const updateRideStatusSchema = z
+  .object({
+    booking_id: uuidSchema,
+    next_status: z.enum(["arrived_at_pickup", "in_progress", "completed"]),
+    rider_reported_fare_paise: z.number().int().min(0).nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.next_status !== "completed" &&
+      data.rider_reported_fare_paise !== undefined &&
+      data.rider_reported_fare_paise !== null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["rider_reported_fare_paise"],
+        message:
+          "rider_reported_fare_paise can only be provided when next_status is 'completed'",
+      });
+    }
+  });
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.
