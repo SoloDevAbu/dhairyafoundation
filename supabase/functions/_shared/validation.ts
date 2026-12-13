@@ -116,6 +116,138 @@ export const inAppRiderApplicationSchema = publicRiderApplicationSchema
   })
   .strict();
 
+export const uuidSchema = z.string().uuid("Must be a valid UUID");
+
+export const panSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(
+    /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/,
+    "PAN must be a valid 10-character Indian PAN (e.g., ABCDE1234F)",
+  );
+
+export const donationAmountPaiseSchema = z
+  .number()
+  .int()
+  .min(100, "Minimum donation amount is ₹1 (100 paise)")
+  .max(100_000_000, "Maximum single donation amount is ₹10,00,000");
+
+const optionalDonationEmailField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.string().email("Must be a valid email address")),
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const optionalDonationPhoneField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    normalizedPhoneField,
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const optionalPanField = z
+  .union([
+    z.string().trim().length(0).transform(() => null),
+    z.null(),
+    panSchema,
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+export const createRidePaymentOrderSchema = z
+  .object({
+    booking_id: uuidSchema,
+  })
+  .strict();
+
+export const createCommissionSettlementOrderSchema = z.object({}).strict();
+
+export const createDonationOrderSchema = z
+  .object({
+    amount_paise: donationAmountPaiseSchema,
+    requires_80g: z.boolean().default(false),
+    donor_name: optionalTrimmedString(120),
+    donor_email: optionalDonationEmailField,
+    donor_phone: optionalDonationPhoneField,
+    donor_pan: optionalPanField,
+    donor_address: optionalTrimmedString(500),
+    notes: optionalTrimmedString(500),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.requires_80g) {
+      if (!data.donor_name || data.donor_name.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_name"],
+          message:
+            "Donor legal name (at least 2 characters) is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_pan) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_pan"],
+          message:
+            "Valid 10-character Indian PAN is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_address || data.donor_address.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_address"],
+          message:
+            "Postal address (at least 5 characters) is required for Section 80G receipt",
+        });
+      }
+
+      if (!data.donor_email && !data.donor_phone) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["donor_email"],
+          message:
+            "At least one contact method (email or phone) is required for Section 80G receipt",
+        });
+      }
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    donor_name:
+      data.donor_name && data.donor_name.trim().length > 0
+        ? data.donor_name.trim()
+        : "Anonymous Well-Wisher",
+    donor_email: data.donor_email ?? null,
+    donor_phone: data.donor_phone ?? null,
+    donor_pan: data.donor_pan ?? null,
+    donor_address: data.donor_address ?? null,
+    notes: data.notes ?? null,
+  }));
+
+export const reconcileRazorpayOrderSchema = z
+  .object({
+    entity_type: z.enum(["ride_payment", "commission_settlement", "donation"]),
+    razorpay_order_id: z
+      .string()
+      .trim()
+      .min(6, "Razorpay order ID is required")
+      .max(128, "Razorpay order ID is too long"),
+    mock_status: z.enum(["captured", "failed", "created"]).optional(),
+  })
+  .strict();
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.
