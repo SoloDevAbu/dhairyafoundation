@@ -1,11 +1,17 @@
-import { router, useLocalSearchParams } from "expo-router"
-import { CircleCheck, Star } from "lucide-react-native"
+import { router, useLocalSearchParams, usePreventRemove } from "expo-router"
+import { CircleAlert, CircleCheck, Star, Wallet } from "lucide-react-native"
 import { useState } from "react"
 import { Alert, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card, Input, PressableArea } from "@/components/ui"
 import { useTrip } from "@/features/ambulance/trip-context"
+import {
+  METHOD_LABELS,
+  type RidePaymentResult,
+  ridePaymentAmountSchema,
+} from "@/features/payment/mock-gateway"
+import { PaymentSheet } from "@/features/payment/payment-sheet"
 import { formatPhone, useProfile } from "@/features/profile/profile-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
@@ -31,11 +37,19 @@ const inr = (n: number) =>
     .toString()
     .replace(/\B(?=(\d{2})+(\d)(?!\d))/g, ",")}`
 
+/** Finite number ≥ 0 from a route param, else null (missing / "abc" / -5). */
+const nonNegative = (v: string | undefined) => {
+  if (v === undefined || v.trim() === "") return null
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
 const RATING_LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
 
 /**
  * Trip Completed: drop-off summary, payment receipt and driver rating.
- * Opened by "Complete Trip & View Receipt". Mock payment (no gateway yet).
+ * Opened by "Complete Trip & View Receipt". Starts unpaid: Pay Now opens the
+ * checkout (UPI / Card / Net Banking via mock Razorpay, or cash to the driver).
  */
 export default function TripCompletedScreen() {
   const styles = useStyles()
@@ -44,10 +58,54 @@ export default function TripCompletedScreen() {
   const { profile } = useProfile()
   const { request } = useTrip()
 
-  const km = Number(p.km) || 0
-  const base = Number(p.base) || 0
-  const distance = Math.round((Number(p.perKm) || 0) * km)
+  const bookingId = p.bookingId?.trim() ?? ""
+  const kmParam = nonNegative(p.km)
+  const baseParam = nonNegative(p.base)
+  const perKmParam = nonNegative(p.perKm)
+  const km = kmParam ?? 0
+  const base = baseParam ?? 0
+  const distance = Math.round((perKmParam ?? 0) * km)
   const total = base + distance
+  const amountPaise = Math.round(total * 100)
+  // A bad or missing fare must never turn into a ₹0 / wrong "Pay Now".
+  const fareValid =
+    bookingId !== "" &&
+    kmParam !== null &&
+    baseParam !== null &&
+    perKmParam !== null &&
+    ridePaymentAmountSchema.safeParse(amountPaise).success
+
+  const [payOpen, setPayOpen] = useState(false)
+  const [payment, setPayment] = useState<RidePaymentResult | null>(null)
+  const paid = payment !== null
+  const mustPay = fareValid && !paid
+
+  const [leaving, setLeaving] = useState(false)
+
+  // Header back, Android back and swipe: warn before leaving an unpaid trip
+  // (the trip is already cleared, so this screen is the only way to pay).
+  usePreventRemove(mustPay && !leaving, ({ repeat }) =>
+    Alert.alert(
+      "Payment pending",
+      `${inr(total)} for this trip is still unpaid. Pay now before leaving.`,
+      [
+        { text: "Pay Now", onPress: () => setPayOpen(true) },
+        {
+          text: "Leave",
+          style: "destructive",
+          onPress: () => {
+            setLeaving(true)
+            repeat()
+          },
+        },
+      ]
+    )
+  )
+
+  const onPaid = (result: RidePaymentResult) => {
+    setPayment(result)
+    setPayOpen(false)
+  }
 
   const bookAnother = () =>
     Alert.alert(
@@ -71,26 +129,32 @@ export default function TripCompletedScreen() {
         <ScreenHeader
           title="Trip Completed"
           right={
-            p.bookingId ? (
-              <Text style={styles.id}>#{p.bookingId}</Text>
-            ) : undefined
+            bookingId ? <Text style={styles.id}>#{bookingId}</Text> : undefined
           }
         />
       }
       footer={
-        <View style={styles.row}>
+        mustPay ? (
           <Button
-            label="Back to Home"
-            variant="secondary"
-            onPress={() => router.replace("/home")}
-            style={styles.flex}
+            label={`Pay ${inr(total)} Now`}
+            icon={<Wallet size={20} color={colors.primaryForeground} />}
+            onPress={() => setPayOpen(true)}
           />
-          <Button
-            label="Book Another"
-            onPress={bookAnother}
-            style={styles.flex}
-          />
-        </View>
+        ) : (
+          <View style={styles.row}>
+            <Button
+              label="Back to Home"
+              variant="secondary"
+              onPress={() => router.replace("/home")}
+              style={styles.flex}
+            />
+            <Button
+              label="Book Another"
+              onPress={bookAnother}
+              style={styles.flex}
+            />
+          </View>
+        )
       }
     >
       <View style={styles.hero}>
@@ -109,7 +173,20 @@ export default function TripCompletedScreen() {
       <Card>
         <View style={styles.between}>
           <Text style={styles.cardTitle}>Payment Receipt</Text>
-          <Badge tone="success" label="Paid via UPI" />
+          {!fareValid ? (
+            <Badge tone="destructive" label="Fare unavailable" />
+          ) : payment ? (
+            <Badge
+              tone="success"
+              label={
+                payment.method === "cash"
+                  ? "Paid to driver"
+                  : `Paid via ${METHOD_LABELS[payment.method]}`
+              }
+            />
+          ) : (
+            <Badge tone="primary" label="Payment due" />
+          )}
         </View>
         <View style={styles.lines}>
           <View style={styles.between}>
@@ -124,13 +201,46 @@ export default function TripCompletedScreen() {
           </View>
         </View>
         <View style={[styles.between, styles.totalRow]}>
-          <Text style={styles.cardTitle}>Total Paid</Text>
+          <Text style={styles.cardTitle}>
+            {paid ? "Total Paid" : "Amount Due"}
+          </Text>
           <Text style={styles.total}>{inr(total)}</Text>
         </View>
-        <Text style={styles.small}>
-          Receipt sent to +91 {formatPhone(profile.phone)} via SMS.
-        </Text>
+        {!fareValid ? (
+          <View style={styles.errorRow}>
+            <CircleAlert size={16} color={colors.destructive} />
+            <Text style={[styles.small, styles.flex]}>
+              We could not load this trip's fare, so online payment is off. Pay
+              the driver directly or call the helpline to get your bill.
+            </Text>
+          </View>
+        ) : payment ? (
+          <View style={styles.lines}>
+            {payment.paymentId && (
+              <View style={styles.between}>
+                <Text style={styles.lineLabel}>Payment ID</Text>
+                <Text style={styles.mono}>{payment.paymentId}</Text>
+              </View>
+            )}
+            <Text style={styles.small}>
+              Receipt sent to +91 {formatPhone(profile.phone)} via SMS.
+            </Text>
+          </View>
+        ) : (
+          <Text style={styles.small}>
+            Pay online with UPI, card or net banking, or pay the driver in cash.
+          </Text>
+        )}
       </Card>
+
+      <PaymentSheet
+        visible={payOpen && mustPay}
+        bookingId={bookingId}
+        amountPaise={amountPaise}
+        amountLabel={inr(total)}
+        onClose={() => setPayOpen(false)}
+        onPaid={onPaid}
+      />
 
       <Rating driver={p.driver} vehicle={p.vehicle} role={p.role} />
     </ScreenContainer>
@@ -268,6 +378,8 @@ const useStyles = makeStyles((colors) => ({
     color: colors.mutedForeground,
   },
   amount: { fontFamily: fonts.mono, fontSize: 14, color: colors.foreground },
+  errorRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  mono: { fontFamily: fonts.mono, fontSize: 13, color: colors.foreground },
   totalRow: {
     paddingTop: 12,
     borderTopWidth: 1,
