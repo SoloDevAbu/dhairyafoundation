@@ -1225,6 +1225,513 @@ Deno.test("Phase 6 E2E: Per-KM Fare Estimation, Atomic Dispatch, Concurrent Acce
       );
       assertExists(authDispErr);
     });
+
+    await t.step("8. Hardening: concurrent Idempotency-Key create-booking, cancelled offer INVALID_STATE_TRANSITION, self-dispatch guard, expiry concurrency & SQL bounds", async () => {
+      // Free Rider 1 and Rider 3 from Step 6 active bookings
+      await adminClient
+        .from("bookings")
+        .update({ status: "cancelled_by_admin", cancellation_reason: "Step 8 reset" })
+        .in("id", createdBookingIds)
+        .in("status", ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress"]);
+
+      // Refresh Rider 1, 2, 3 locations
+      const nowIso = new Date().toISOString();
+      await adminClient
+        .from("rider_locations")
+        .update({ updated_at: nowIso })
+        .in("rider_id", [rider1Id, rider2Id, rider3Id]);
+
+      // 8a. Concurrent Promise.all create-booking with identical Idempotency-Key (with eligible riders)
+      const concKey = `p6-conc-create-${runSuffix}`;
+      const concPayload = {
+        pickup: PICKUP,
+        pickup_address: "Silchar Concurrent Gate",
+        destination: DEST,
+        destination_address: "Civil Hospital",
+        payment_method: "cash",
+      };
+      const [cRes1, cRes2] = await Promise.all([
+        fetch(`${env.functionsUrl}/create-booking`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${userA.accessToken}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": concKey,
+          },
+          body: JSON.stringify(concPayload),
+        }),
+        fetch(`${env.functionsUrl}/create-booking`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${userA.accessToken}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": concKey,
+          },
+          body: JSON.stringify(concPayload),
+        }),
+      ]);
+      const cBody1 = await cRes1.json();
+      const cBody2 = await cRes2.json();
+      assertEquals(cRes1.status, 201, JSON.stringify(cBody1));
+      assertEquals(cRes2.status, 201, JSON.stringify(cBody2));
+      assertEquals(cBody1.data.booking.id, cBody2.data.booking.id);
+      const concCreatedBookingId = cBody1.data.booking.id as string;
+      createdBookingIds.push(concCreatedBookingId);
+
+      // 8b. Cancelled booking offer responses return 409 INVALID_STATE_TRANSITION (not BOOKING_ALREADY_ASSIGNED)
+      const concOffer = (cBody1.data.offers as Array<{ id: string; rider_id: string }>)[0]!;
+      const concOfferRiderUser = concOffer.rider_id === rider1Id
+        ? rider1User
+        : concOffer.rider_id === rider2Id
+        ? rider2User
+        : rider3User;
+
+      const cancelBeforeRespond = await fetch(`${env.functionsUrl}/cancel-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${userA.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ booking_id: concCreatedBookingId, reason: "Cancel before rider response" }),
+      });
+      assertEquals(cancelBeforeRespond.status, 200);
+
+      const resAcceptCancelled = await fetch(`${env.functionsUrl}/respond-booking-offer`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${concOfferRiderUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ offer_id: concOffer.id, action: "accept" }),
+      });
+      assertEquals(resAcceptCancelled.status, 409);
+      const bodyAcceptCancelled = await resAcceptCancelled.json();
+      assertEquals(bodyAcceptCancelled.error.code, "INVALID_STATE_TRANSITION");
+
+      const resRejectCancelled = await fetch(`${env.functionsUrl}/respond-booking-offer`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${concOfferRiderUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ offer_id: concOffer.id, action: "reject", reason: "Late" }),
+      });
+      assertEquals(resRejectCancelled.status, 409);
+      const bodyRejectCancelled = await resRejectCancelled.json();
+      assertEquals(bodyRejectCancelled.error.code, "INVALID_STATE_TRANSITION");
+
+      // 8c. Self-dispatch & self-assignment prevention when a rider requests an ambulance
+      const resSelfBook = await fetch(`${env.functionsUrl}/create-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${rider1User.accessToken}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `p6-selfbook-${runSuffix}`,
+        },
+        body: JSON.stringify({
+          pickup: PICKUP,
+          pickup_address: "Silchar Rider 1 Pickup",
+          destination: DEST,
+          destination_address: "Civil Hospital",
+        }),
+      });
+      assertEquals(resSelfBook.status, 201);
+      const bodySelfBook = await resSelfBook.json();
+      const selfBookingId = bodySelfBook.data.booking.id as string;
+      createdBookingIds.push(selfBookingId);
+      const selfOffers = bodySelfBook.data.offers as Array<{ id: string; rider_id: string }>;
+      assertEquals(selfOffers.some((o) => o.rider_id === rider1Id), false);
+
+      // Admin cannot manually assign Rider 1 to Rider 1's own booking
+      const resSelfAssign = await fetch(`${env.functionsUrl}/admin-assign-rider`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${adminUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: selfBookingId,
+          rider_id: rider1Id,
+          reason: "Should fail self assignment",
+        }),
+      });
+      assertEquals(resSelfAssign.status, 400);
+      const bodySelfAssign = await resSelfAssign.json();
+      assertEquals(bodySelfAssign.error.code, "VALIDATION_ERROR");
+
+      await adminClient
+        .from("bookings")
+        .update({ status: "cancelled_by_admin", cancellation_reason: "Cleanup self booking" })
+        .eq("id", selfBookingId);
+
+      // 8d. Concurrent process_expired_booking_offers() + respond-booking-offer without deadlock
+      const resExpConcBook = await fetch(`${env.functionsUrl}/create-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${userB.accessToken}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `p6-expconc-${runSuffix}`,
+        },
+        body: JSON.stringify({
+          pickup: PICKUP,
+          pickup_address: "Silchar Expiry Race",
+          destination: DEST,
+          destination_address: "Civil Hospital",
+        }),
+      });
+      assertEquals(resExpConcBook.status, 201);
+      const bodyExpConc = await resExpConcBook.json();
+      const expConcBookingId = bodyExpConc.data.booking.id as string;
+      createdBookingIds.push(expConcBookingId);
+      const expConcOffer = (bodyExpConc.data.offers as Array<{ id: string; rider_id: string }>)[0]!;
+      const expConcRiderUser = expConcOffer.rider_id === rider1Id ? rider1User : rider2User;
+
+      await adminClient
+        .from("booking_offers")
+        .update({ expires_at: new Date(Date.now() - 5_000).toISOString() })
+        .eq("booking_id", expConcBookingId);
+
+      const [cronRaceRes, acceptRaceRes] = await Promise.all([
+        adminClient.rpc("process_expired_booking_offers"),
+        fetch(`${env.functionsUrl}/respond-booking-offer`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${expConcRiderUser.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ offer_id: expConcOffer.id, action: "accept" }),
+        }),
+      ]);
+      assertEquals(cronRaceRes.error, null);
+      assertEquals(acceptRaceRes.status, 409);
+      const acceptRaceBody = await acceptRaceRes.json();
+      assertEquals(
+        ["OFFER_EXPIRED", "INVALID_STATE_TRANSITION"].includes(acceptRaceBody.error.code),
+        true,
+      );
+
+      // 8e. Direct RPC bounds checks (bypassing Edge Function Zod)
+      const { error: shortAdminReasonErr } = await adminUser.client.rpc(
+        "admin_assign_or_reassign_rider",
+        {
+          p_booking_id: expConcBookingId,
+          p_rider_id: rider1Id,
+          p_reason: "ab",
+        },
+      );
+      assertExists(shortAdminReasonErr);
+      assertStringIncludes(shortAdminReasonErr.message, "[VALIDATION_ERROR]");
+
+      const { error: longAddrErr } = await userA.client.rpc(
+        "create_booking_and_dispatch_wave",
+        {
+          p_pickup_lat: PICKUP.lat,
+          p_pickup_lng: PICKUP.lng,
+          p_pickup_address: "X".repeat(501),
+          p_destination_lat: DEST.lat,
+          p_destination_lng: DEST.lng,
+          p_destination_address: "Civil Hospital",
+        },
+      );
+      assertExists(longAddrErr);
+      assertStringIncludes(longAddrErr.message, "[VALIDATION_ERROR]");
+    });
+
+    await t.step("9. Hardening: online payment capture/reassignment/cancellation ledger reconciliation & ACTIVE_BOOKING_EXISTS on admin assign", async () => {
+      // Take all shared test riders offline briefly to test no_rider_available concurrent Idempotency-Key
+      await adminClient
+        .from("riders")
+        .update({ is_online: false })
+        .in("id", [rider1Id, rider2Id, rider3Id, riderBlockedId, riderStaleId]);
+
+      const noRiderKey = `p6-norider-conc-${runSuffix}`;
+      const [nrRes1, nrRes2] = await Promise.all([
+        fetch(`${env.functionsUrl}/create-booking`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${userC.accessToken}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": noRiderKey,
+          },
+          body: JSON.stringify({
+            pickup: PICKUP,
+            pickup_address: "Silchar No Rider Conc",
+            destination: DEST,
+            destination_address: "Civil Hospital",
+          }),
+        }),
+        fetch(`${env.functionsUrl}/create-booking`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${userC.accessToken}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": noRiderKey,
+          },
+          body: JSON.stringify({
+            pickup: PICKUP,
+            pickup_address: "Silchar No Rider Conc",
+            destination: DEST,
+            destination_address: "Civil Hospital",
+          }),
+        }),
+      ]);
+      const nrBody1 = await nrRes1.json();
+      const nrBody2 = await nrRes2.json();
+      assertEquals(nrRes1.status, 201);
+      assertEquals(nrRes2.status, 201);
+      assertEquals(nrBody1.data.booking.id, nrBody2.data.booking.id);
+      assertEquals(nrBody1.data.booking.status, "no_rider_available");
+      const noRiderBookingId = nrBody1.data.booking.id as string;
+      createdBookingIds.push(noRiderBookingId);
+
+      // Verify strictly 1 booking row exists for that booking_code/user from the race
+      const { data: userCBooks } = await adminClient
+        .from("bookings")
+        .select("id")
+        .eq("user_id", userC.id)
+        .eq("pickup_address", "Silchar No Rider Conc");
+      assertEquals(userCBooks?.length, 1);
+
+      // User C creates a second booking while noRiderBookingId is in no_rider_available;
+      // admin assigning noRiderBookingId must fail with 409 ACTIVE_BOOKING_EXISTS.
+      const resSecondC = await fetch(`${env.functionsUrl}/create-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${userC.accessToken}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `p6-c-second-${runSuffix}`,
+        },
+        body: JSON.stringify({
+          pickup: PICKUP,
+          pickup_address: "Silchar C Active",
+          destination: DEST,
+          destination_address: "Civil Hospital",
+        }),
+      });
+      assertEquals(resSecondC.status, 201);
+      const bodySecondC = await resSecondC.json();
+      // Even if no_rider_available, test with an offering/accepted booking: force secondC to offering
+      const secondCId = bodySecondC.data.booking.id as string;
+      createdBookingIds.push(secondCId);
+      await adminClient
+        .from("bookings")
+        .update({ status: "offering" })
+        .eq("id", secondCId);
+
+      const resAdminActiveConflict = await fetch(`${env.functionsUrl}/admin-assign-rider`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${adminUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: noRiderBookingId,
+          rider_id: rider1Id,
+          reason: "Should fail because userC has another active booking",
+        }),
+      });
+      assertEquals(resAdminActiveConflict.status, 409);
+      const bodyAdminActiveConflict = await resAdminActiveConflict.json();
+      assertEquals(bodyAdminActiveConflict.error.code, "ACTIVE_BOOKING_EXISTS");
+
+      // Dedicated online payment riders (kept offline so immutable ledger rows never affect dispatch)
+      const payUser = await createUserSession(env, adminClient, {
+        email: `p6-payuser-${runSuffix}@example.test`,
+        fullName: "Phase6 Pay User",
+      });
+      const payRiderAUser = await createUserSession(env, adminClient, {
+        email: `p6-payra-${runSuffix}@example.test`,
+        fullName: "Phase6 Pay Rider A",
+      });
+      const payRiderBUser = await createUserSession(env, adminClient, {
+        email: `p6-payrb-${runSuffix}@example.test`,
+        fullName: "Phase6 Pay Rider B",
+      });
+
+      const payRA = await createApprovedRiderWithLocation(adminClient, {
+        userId: payRiderAUser.id,
+        fullName: "Phase6 Pay Rider A",
+        vehicleSuffix: `PA${runSuffix.slice(0, 5)}`,
+        lat: PICKUP.lat,
+        lng: PICKUP.lng,
+        isOnline: false,
+      });
+      const payRB = await createApprovedRiderWithLocation(adminClient, {
+        userId: payRiderBUser.id,
+        fullName: "Phase6 Pay Rider B",
+        vehicleSuffix: `PB${runSuffix.slice(0, 5)}`,
+        lat: PICKUP.lat,
+        lng: PICKUP.lng,
+        isOnline: false,
+      });
+
+      const { data: payBooking, error: payBookErr } = await adminClient
+        .from("bookings")
+        .insert({
+          booking_code: `DF-PAY-${runSuffix}`,
+          user_id: payUser.id,
+          assigned_rider_id: payRA.riderId,
+          status: "accepted",
+          dispatch_mode: "manual_admin",
+          payment_method: "online",
+          pickup_location: `POINT(${PICKUP.lng} ${PICKUP.lat})`,
+          pickup_lat: PICKUP.lat,
+          pickup_lng: PICKUP.lng,
+          pickup_address: "Silchar Pay Pickup",
+          destination_location: `POINT(${DEST.lng} ${DEST.lat})`,
+          destination_lat: DEST.lat,
+          destination_lng: DEST.lng,
+          destination_address: "Silchar Pay Dest",
+          estimated_distance_meters: 5000,
+          per_km_rate_paise_snapshot: 1000,
+          base_fare_paise_snapshot: 0,
+          estimated_fare_paise: 10000,
+          agreed_fare_paise: 10000,
+          commission_rate_bps_snapshot: 200,
+          commission_amount_paise: 200,
+        })
+        .select("id")
+        .single();
+      assertEquals(payBookErr, null);
+      const payBookingId = payBooking!.id as string;
+
+      // Seed in-flight ride_payments ('created') pinned to payRA, then reassign to payRB, then capture:
+      // payRB must receive the net earnings (9800), NOT payRA!
+      const inflightOrderId = `order_p6_inflight_${runSuffix}`;
+      await adminClient.from("ride_payments").insert({
+        booking_id: payBookingId,
+        user_id: payUser.id,
+        rider_id: payRA.riderId,
+        razorpay_order_id: inflightOrderId,
+        gross_amount_paise: 10000,
+        commission_rate_bps: 200,
+        commission_amount_paise: 200,
+        rider_net_amount_paise: 9800,
+        status: "created",
+      });
+      await adminClient
+        .from("bookings")
+        .update({ ride_payment_status: "created" })
+        .eq("id", payBookingId);
+
+      // Reassign from payRA -> payRB while order is still 'created'
+      const resReassignInflight = await fetch(`${env.functionsUrl}/admin-assign-rider`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${adminUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: payBookingId,
+          rider_id: payRB.riderId,
+          reason: "Reassign before Razorpay capture",
+        }),
+      });
+      assertEquals(resReassignInflight.status, 200);
+
+      // Now webhook captures the order -> must credit payRB (9800), leaving payRA at 0
+      const { error: capErr } = await adminClient.rpc("settle_ride_payment_capture", {
+        p_razorpay_order_id: inflightOrderId,
+        p_razorpay_payment_id: `pay_p6_${runSuffix}`,
+        p_amount_paise: 10000,
+      });
+      assertEquals(capErr, null);
+
+      const { data: raAfterCap } = await adminClient
+        .from("riders")
+        .select("online_earnings_payable_paise")
+        .eq("id", payRA.riderId)
+        .single();
+      const { data: rbAfterCap } = await adminClient
+        .from("riders")
+        .select("online_earnings_payable_paise")
+        .eq("id", payRB.riderId)
+        .single();
+      assertEquals(raAfterCap?.online_earnings_payable_paise, 0);
+      assertEquals(rbAfterCap?.online_earnings_payable_paise, 9800);
+
+      // User cannot cancel after capture -> 409 INVALID_STATE_TRANSITION
+      const resUserCancelPaid = await fetch(`${env.functionsUrl}/cancel-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${payUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ booking_id: payBookingId, reason: "Cancel after pay" }),
+      });
+      assertEquals(resUserCancelPaid.status, 409);
+      const bodyUserCancelPaid = await resUserCancelPaid.json();
+      assertEquals(bodyUserCancelPaid.error.code, "INVALID_STATE_TRANSITION");
+
+      // Admin reassigns captured ride from payRB -> payRA: net earnings transfer cleanly (payRB -> 0, payRA -> 9800)
+      const resReassignCaptured = await fetch(`${env.functionsUrl}/admin-assign-rider`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${adminUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: payBookingId,
+          rider_id: payRA.riderId,
+          reason: "Reassign after payment capture",
+        }),
+      });
+      assertEquals(resReassignCaptured.status, 200);
+
+      const { data: raAfterReassign } = await adminClient
+        .from("riders")
+        .select("online_earnings_payable_paise")
+        .eq("id", payRA.riderId)
+        .single();
+      const { data: rbAfterReassign } = await adminClient
+        .from("riders")
+        .select("online_earnings_payable_paise")
+        .eq("id", payRB.riderId)
+        .single();
+      assertEquals(raAfterReassign?.online_earnings_payable_paise, 9800);
+      assertEquals(rbAfterReassign?.online_earnings_payable_paise, 0);
+
+      // Admin cancels captured ride -> reverses payRA online_earnings_payable_paise back to 0
+      const resAdminCancelPaid = await fetch(`${env.functionsUrl}/cancel-booking`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${adminUser.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: payBookingId,
+          reason: "Admin cancel with refund reversal",
+        }),
+      });
+      assertEquals(resAdminCancelPaid.status, 200);
+      const bodyAdminCancelPaid = await resAdminCancelPaid.json();
+      assertEquals(bodyAdminCancelPaid.data.booking.status, "cancelled_by_admin");
+      assertEquals(bodyAdminCancelPaid.data.booking.commission_settled, false);
+
+      const { data: raAfterCancel } = await adminClient
+        .from("riders")
+        .select("online_earnings_payable_paise")
+        .eq("id", payRA.riderId)
+        .single();
+      assertEquals(raAfterCancel?.online_earnings_payable_paise, 0);
+    });
   } finally {
     // Restore original service_settings pricing and staleness
     await adminClient
@@ -1238,7 +1745,18 @@ Deno.test("Phase 6 E2E: Per-KM Fare Estimation, Atomic Dispatch, Concurrent Acce
       })
       .eq("id", 1);
 
+    if (createdRiderIds.length > 0) {
+      await adminClient
+        .from("riders")
+        .update({ is_online: false })
+        .in("id", createdRiderIds);
+    }
+
     if (createdBookingIds.length > 0) {
+      await adminClient
+        .from("ride_payments")
+        .delete()
+        .in("booking_id", createdBookingIds);
       await adminClient
         .from("booking_events")
         .delete()
@@ -1279,7 +1797,7 @@ Deno.test("Phase 6 E2E: Per-KM Fare Estimation, Atomic Dispatch, Concurrent Acce
     }
 
     for (const uid of createdUserIds) {
-      await adminClient.auth.admin.deleteUser(uid);
+      await adminClient.auth.admin.deleteUser(uid).catch(() => {});
     }
   }
 });

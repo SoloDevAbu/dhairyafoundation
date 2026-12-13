@@ -284,7 +284,7 @@ Deno.test("withIdempotency replays identical payloads and rejects mismatched pay
     scope: string;
     idempotency_key: string;
     request_hash: string;
-    response_status: number;
+    response_status: number | null;
     response_body: unknown;
     expires_at: string;
   }
@@ -315,22 +315,36 @@ Deno.test("withIdempotency replays identical payloads and rejects mismatched pay
         };
         return builder;
       },
-      insert: (payload: Omit<MemRow, "id">) => {
-        const dup = rows.find(
-          (r) =>
-            r.scope === payload.scope &&
-            r.idempotency_key === payload.idempotency_key &&
-            r.actor_id === payload.actor_id,
-        );
-        if (dup) {
-          return Promise.resolve({
-            data: null,
-            error: { code: "23505", message: "duplicate key" },
-          });
-        }
-        rows.push({ id: crypto.randomUUID(), ...payload });
-        return Promise.resolve({ data: null, error: null });
-      },
+      insert: (payload: Omit<MemRow, "id">) => ({
+        select: () => ({
+          single: () => {
+            const dup = rows.find(
+              (r) =>
+                r.scope === payload.scope &&
+                r.idempotency_key === payload.idempotency_key &&
+                r.actor_id === payload.actor_id,
+            );
+            if (dup) {
+              return Promise.resolve({
+                data: null,
+                error: { code: "23505", message: "duplicate key" },
+              });
+            }
+            const created = { id: crypto.randomUUID(), ...payload };
+            rows.push(created);
+            return Promise.resolve({ data: { id: created.id }, error: null });
+          },
+        }),
+      }),
+      update: (fields: Partial<MemRow>) => ({
+        eq: (_col: string, id: string) => {
+          const row = rows.find((r) => r.id === id);
+          if (row) {
+            Object.assign(row, fields);
+          }
+          return Promise.resolve({ error: null });
+        },
+      }),
       delete: () => ({
         eq: (_col: string, id: string) => {
           const idx = rows.findIndex((r) => r.id === id);
@@ -383,4 +397,57 @@ Deno.test("withIdempotency replays identical payloads and rejects mismatched pay
   );
   assertEquals(conflictErr.code, ERROR_CODES.IDEMPOTENCY_CONFLICT);
   assertEquals(conflictErr.status, 409);
+
+  // Concurrent identical retries execute strictly once and replay cleanly
+  let concurrentExecs = 0;
+  const [concA, concB] = await Promise.all([
+    withIdempotency(mockClient, {
+      actorId: "11111111-1111-4111-8111-111111111111",
+      scope: "create_booking",
+      key: "conc-key-123456",
+      payload: { dest: "hospital" },
+      execute: async () => {
+        concurrentExecs++;
+        await new Promise((r) => setTimeout(r, 150));
+        return { status: 201, data: { booking_id: "b-1" } };
+      },
+    }),
+    withIdempotency(mockClient, {
+      actorId: "11111111-1111-4111-8111-111111111111",
+      scope: "create_booking",
+      key: "conc-key-123456",
+      payload: { dest: "hospital" },
+      execute: async () => {
+        concurrentExecs++;
+        await new Promise((r) => setTimeout(r, 150));
+        return { status: 201, data: { booking_id: "b-2" } };
+      },
+    }),
+  ]);
+  assertEquals(concurrentExecs, 1);
+  assertEquals(concA.data.booking_id, concB.data.booking_id);
+  assertEquals(["b-1", "b-2"].includes(concA.data.booking_id), true);
+  assertEquals([concA.replayed, concB.replayed].sort(), [false, true]);
+
+  // Failed execution releases the reservation so a retry can succeed
+  await assertRejects(
+    () =>
+      withIdempotency(mockClient, {
+        actorId: "11111111-1111-4111-8111-111111111111",
+        scope: "create_booking",
+        key: "retry-after-fail-123",
+        payload: { dest: "clinic" },
+        execute: () => Promise.reject(new AppError(ERROR_CODES.INTERNAL_ERROR, "boom", 500)),
+      }),
+    AppError,
+  );
+  const retried = await withIdempotency(mockClient, {
+    actorId: "11111111-1111-4111-8111-111111111111",
+    scope: "create_booking",
+    key: "retry-after-fail-123",
+    payload: { dest: "clinic" },
+    execute: () => Promise.resolve({ status: 201, data: { booking_id: "b-retried" } }),
+  });
+  assertEquals(retried.replayed, false);
+  assertEquals(retried.data.booking_id, "b-retried");
 });
