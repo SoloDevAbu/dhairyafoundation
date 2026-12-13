@@ -248,6 +248,72 @@ export const reconcileRazorpayOrderSchema = z
   })
   .strict();
 
+export const coordinateSchema = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+});
+
+const optionalBookingPhoneField = z
+  .union([
+    z
+      .string()
+      .trim()
+      .length(0)
+      .transform(() => null),
+    z.null(),
+    normalizedPhoneField,
+  ])
+  .optional();
+
+export const createBookingSchema = z
+  .object({
+    pickup: coordinateSchema,
+    pickup_address: z
+      .string()
+      .trim()
+      .min(3, "Pickup address must be at least 3 characters")
+      .max(500, "Pickup address must be 500 characters or fewer"),
+    pickup_landmark: optionalTrimmedString(200),
+    destination: coordinateSchema,
+    destination_address: z
+      .string()
+      .trim()
+      .min(3, "Destination address must be at least 3 characters")
+      .max(500, "Destination address must be 500 characters or fewer"),
+    payment_method: z.enum(["cash", "online"]).default("cash"),
+    patient_name: optionalTrimmedString(120),
+    patient_phone: optionalBookingPhoneField,
+    emergency_notes: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const respondBookingOfferSchema = z
+  .object({
+    offer_id: uuidSchema,
+    action: z.enum(["accept", "reject"]),
+    reason: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const cancelBookingSchema = z
+  .object({
+    booking_id: uuidSchema,
+    reason: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const adminAssignRiderSchema = z
+  .object({
+    booking_id: uuidSchema,
+    rider_id: uuidSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Assignment reason must be at least 3 characters")
+      .max(500, "Assignment reason must be 500 characters or fewer"),
+  })
+  .strict();
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.

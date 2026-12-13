@@ -83,3 +83,15 @@ verify_jwt = false
 
 [functions.reconcile-razorpay-order]
 verify_jwt = false
+
+[functions.create-booking]
+verify_jwt = false
+
+[functions.respond-booking-offer]
+verify_jwt = false
+
+[functions.cancel-booking]
+verify_jwt = false
+
+[functions.admin-assign-rider]
+verify_jwt = false
