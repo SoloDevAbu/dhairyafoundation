@@ -102,6 +102,14 @@ export function parsePgError(err: unknown): AppError {
         undefined,
         err
       )
+    case "40P01":
+      return new AppError(
+        ERROR_CODES.CONFLICT,
+        "Request conflicted with a concurrent update. Please retry.",
+        409,
+        undefined,
+        err
+      )
     case "42501":
       return new AppError(
         ERROR_CODES.FORBIDDEN,

@@ -24,6 +24,14 @@ interface StoredIdempotencyRow {
   expires_at: string;
 }
 
+const IN_FLIGHT_POLL_ATTEMPTS = 25;
+const IN_FLIGHT_POLL_INTERVAL_MS = 100;
+const MAX_RESERVATION_ATTEMPTS = 5;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Extracts and validates the required `Idempotency-Key` request header (8..128 chars).
  */
@@ -108,25 +116,127 @@ async function lookupIdempotencyRow(
 }
 
 /**
- * Enforces idempotent execution backed by `public.idempotency_keys`.
- * Supports both authenticated users (`actorId = uuid`) and anonymous callers (`actorId = null`).
+ * Enforces race-safe idempotent execution backed by `public.idempotency_keys`.
+ * Reserves the `(actor_id, scope, idempotency_key)` slot BEFORE executing side
+ * effects so concurrent retries cannot execute duplicate mutations.
  */
 export async function withIdempotency<T>(
   serviceClient: SupabaseClient,
   options: IdempotencyOptions<T>,
 ): Promise<IdempotencyResult<T>> {
   const requestHash = await computeRequestHash(options.payload);
-  const existing = await lookupIdempotencyRow(
-    serviceClient,
-    options.actorId,
-    options.scope,
-    options.key,
-  );
 
-  if (existing) {
-    const isExpired = new Date(existing.expires_at).getTime() <= Date.now();
-    if (!isExpired) {
-      if (existing.request_hash !== requestHash) {
+  for (let attempt = 0; attempt < MAX_RESERVATION_ATTEMPTS; attempt++) {
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: inserted, error: insertErr } = await serviceClient
+      .from("idempotency_keys")
+      .insert({
+        actor_id: options.actorId,
+        scope: options.scope,
+        idempotency_key: options.key,
+        request_hash: requestHash,
+        response_status: null,
+        response_body: null,
+        expires_at: expiresAt,
+      })
+      .select("id")
+      .single();
+
+    if (!insertErr && inserted) {
+      const reservationId = (inserted as { id: string }).id;
+      let executed: { status: number; data: T };
+
+      try {
+        executed = await options.execute();
+      } catch (err) {
+        await serviceClient
+          .from("idempotency_keys")
+          .delete()
+          .eq("id", reservationId);
+        throw err;
+      }
+
+      const { error: updateErr } = await serviceClient
+        .from("idempotency_keys")
+        .update({
+          response_status: executed.status,
+          response_body: executed.data,
+        })
+        .eq("id", reservationId);
+
+      if (updateErr) {
+        throw parsePgError(updateErr);
+      }
+
+      return {
+        replayed: false,
+        status: executed.status,
+        data: executed.data,
+      };
+    }
+
+    if ((insertErr as { code?: string } | null)?.code !== "23505") {
+      throw parsePgError(insertErr);
+    }
+
+    const existing = await lookupIdempotencyRow(
+      serviceClient,
+      options.actorId,
+      options.scope,
+      options.key,
+    );
+
+    if (!existing) {
+      continue;
+    }
+
+    if (new Date(existing.expires_at).getTime() <= Date.now()) {
+      const { error: deleteErr } = await serviceClient
+        .from("idempotency_keys")
+        .delete()
+        .eq("id", existing.id);
+
+      if (deleteErr) {
+        throw parsePgError(deleteErr);
+      }
+      continue;
+    }
+
+    if (existing.request_hash !== requestHash) {
+      throw new AppError(
+        ERROR_CODES.IDEMPOTENCY_CONFLICT,
+        "Idempotency-Key was already used with a different request payload.",
+        409,
+      );
+    }
+
+    if (existing.response_status !== null) {
+      return {
+        replayed: true,
+        status: existing.response_status,
+        data: existing.response_body as T,
+      };
+    }
+
+    // Another identical request is currently executing; wait briefly for completion.
+    let shouldRetryReservation = false;
+    for (let poll = 0; poll < IN_FLIGHT_POLL_ATTEMPTS; poll++) {
+      await sleep(IN_FLIGHT_POLL_INTERVAL_MS);
+
+      const current = await lookupIdempotencyRow(
+        serviceClient,
+        options.actorId,
+        options.scope,
+        options.key,
+      );
+
+      if (!current) {
+        shouldRetryReservation = true;
+        break;
+      }
+
+      if (current.request_hash !== requestHash) {
         throw new AppError(
           ERROR_CODES.IDEMPOTENCY_CONFLICT,
           "Idempotency-Key was already used with a different request payload.",
@@ -134,69 +244,27 @@ export async function withIdempotency<T>(
         );
       }
 
-      return {
-        replayed: true,
-        status: existing.response_status ?? 200,
-        data: existing.response_body as T,
-      };
-    }
-
-    const { error: deleteErr } = await serviceClient
-      .from("idempotency_keys")
-      .delete()
-      .eq("id", existing.id);
-
-    if (deleteErr) {
-      throw parsePgError(deleteErr);
-    }
-  }
-
-  const executed = await options.execute();
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-  const { error: insertErr } = await serviceClient
-    .from("idempotency_keys")
-    .insert({
-      actor_id: options.actorId,
-      scope: options.scope,
-      idempotency_key: options.key,
-      request_hash: requestHash,
-      response_status: executed.status,
-      response_body: executed.data,
-      expires_at: expiresAt,
-    });
-
-  if (insertErr) {
-    if ((insertErr as { code?: string }).code === "23505") {
-      const raced = await lookupIdempotencyRow(
-        serviceClient,
-        options.actorId,
-        options.scope,
-        options.key,
-      );
-      if (raced) {
-        if (raced.request_hash !== requestHash) {
-          throw new AppError(
-            ERROR_CODES.IDEMPOTENCY_CONFLICT,
-            "Idempotency-Key was already used with a different request payload.",
-            409,
-          );
-        }
-
+      if (current.response_status !== null) {
         return {
           replayed: true,
-          status: raced.response_status ?? executed.status,
-          data: raced.response_body as T,
+          status: current.response_status,
+          data: current.response_body as T,
         };
       }
     }
 
-    throw parsePgError(insertErr);
+    if (!shouldRetryReservation) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        "A request with this Idempotency-Key is already in progress. Please retry shortly.",
+        409,
+      );
+    }
   }
 
-  return {
-    replayed: false,
-    status: executed.status,
-    data: executed.data,
-  };
+  throw new AppError(
+    ERROR_CODES.CONFLICT,
+    "Unable to acquire idempotency reservation due to concurrent retries. Please retry.",
+    409,
+  );
 }
