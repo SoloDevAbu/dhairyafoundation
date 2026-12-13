@@ -28,6 +28,7 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 - **Monorepo & tasks**: `turborepo`
 - **Web (Next.js / React / SEO)**: `vercel-react-best-practices`, and **`seo` (mandatory when working on `(public)` pages)**
 - **Mobile (Expo / React Native)**: `expo-project-structure`, `expo-router`, `vercel-react-native-skills`
+- **Mobile UI**: `docs/mobile-ui.md` (mandatory before any `apps/mobile` screen work: website brand tokens, React Native Reusables + NativeWind, Lucide, mock data)
 - **Backend / Database**: `supabase`, `supabase-postgres-best-practices`
 
 ## Architecture & Security Guardrails
@@ -45,9 +46,10 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 4. **Avoid unnecessary dependencies**: Do not add duplicate or speculative packages. Keep `pnpm-lock.yaml` clean.
 5. **Keep changes minimal**: Scope edits strictly to the requested task.
 6. **Public SEO**: Any work on `apps/web/app/(public)/` must maintain proper SEO (metadata, semantic HTML, structured data) per the `seo` skill.
-7. **Verify before finishing**: Run `pnpm backend:verify` for backend tasks, and `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for any affected JS/TS packages before reporting completion.
-8. **Hosted Supabase Default**: This repo is linked to a **hosted Supabase** project (`supabase/.temp/project-ref`, with git-ignored `supabase/.env` and `supabase/.env.local`). `pnpm db:types`, `pnpm backend:test:integration`, and `pnpm backend:verify` automatically load those env files and run against the linked hosted project (`supabase db push --remote`, server-side `supabase functions deploy --use-api --import-map supabase/functions/deno.json`, and `--remote` typegen). **Never run `supabase db reset` on the hosted database.** Pass `--local` only when explicitly using local Docker.
-9. **Temporary Razorpay Demo Mode (`staging`):** Until real Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`) are provided, ignore missing Razorpay API keys in `staging` and run payment flows/tests in demo mode only (`RAZORPAY_DEMO_MODE=true`, with `RAZORPAY_WEBHOOK_SECRET` still enforced for HMAC webhook verification; `production` always requires real Razorpay credentials).
+7. **Icons**: Use only Tabler Icons (`@tabler/icons-react`) in web code. Follow `docs/icons.md`. In mobile code use only `lucide-react-native`.
+8. **Verify before finishing**: Run `pnpm backend:verify` for backend tasks, and `typecheck`, `lint`, and `build` (via `pnpm` / `turbo`) for any affected JS/TS packages before reporting completion.
+9. **Hosted Supabase Default**: This repo is linked to a **hosted Supabase** project (`supabase/.temp/project-ref`, with git-ignored `supabase/.env` and `supabase/.env.local`). `pnpm db:types`, `pnpm backend:test:integration`, and `pnpm backend:verify` automatically load those env files and run against the linked hosted project (`supabase db push --remote`, server-side `supabase functions deploy --use-api --import-map supabase/functions/deno.json`, and `--remote` typegen). **Never run `supabase db reset` on the hosted database.** Pass `--local` only when explicitly using local Docker.
+10. **Temporary Razorpay Demo Mode (`staging`):** Until real Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`) are provided, ignore missing Razorpay API keys in `staging` and run payment flows/tests in demo mode only (`RAZORPAY_DEMO_MODE=true`, with `RAZORPAY_WEBHOOK_SECRET` still enforced for HMAC webhook verification; `production` always requires real Razorpay credentials).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
