@@ -316,6 +316,23 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
       assertExists(badSpeedErr);
       assertStringIncludes(badSpeedErr.message, "VALIDATION_ERROR");
 
+      // Non-finite telemetry ('Infinity', 'NaN') must be rejected at SQL layer
+      for (const nonFinite of ["Infinity", "NaN"]) {
+        const { error: infSpeedErr } = await rider1User.client.rpc(
+          "upsert_rider_location",
+          { p_lat: 24.8333, p_lng: 92.7789, p_speed_mps: nonFinite },
+        );
+        assertExists(infSpeedErr);
+        assertStringIncludes(infSpeedErr.message, "VALIDATION_ERROR");
+
+        const { error: infAccErr } = await rider1User.client.rpc(
+          "upsert_rider_location",
+          { p_lat: 24.8333, p_lng: 92.7789, p_accuracy_meters: nonFinite },
+        );
+        assertExists(infAccErr);
+        assertStringIncludes(infAccErr.message, "VALIDATION_ERROR");
+      }
+
       // Push 3 consecutive updates for rider1 (2 inside service area, 1 outside then back inside)
       const { data: ping1, error: ping1Err } = await rider1User.client.rpc(
         "upsert_rider_location",
@@ -562,6 +579,44 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
       );
       assertEquals(otherRiderRes.status, 403);
       assertEquals((await otherRiderRes.json()).error.code, "FORBIDDEN");
+
+      // Non-rider probing existing vs non-existent booking UUIDs receives uniform RIDER_NOT_APPROVED (no UUID existence oracle)
+      for (const probeBookingId of [cashBooking.id, crypto.randomUUID()]) {
+        const probeRes = await fetch(`${env.functionsUrl}/update-ride-status`, {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${userB.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            booking_id: probeBookingId,
+            next_status: "arrived_at_pickup",
+          }),
+        });
+        assertEquals(probeRes.status, 403);
+        assertEquals((await probeRes.json()).error.code, "RIDER_NOT_APPROVED");
+      }
+
+      // Over-int4 rider_reported_fare_paise -> 400 VALIDATION_ERROR (not 500 INTERNAL_ERROR)
+      const overMaxFareRes = await fetch(
+        `${env.functionsUrl}/update-ride-status`,
+        {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${rider1User.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            booking_id: cashBooking.id,
+            next_status: "completed",
+            rider_reported_fare_paise: 3_000_000_000,
+          }),
+        },
+      );
+      assertEquals(overMaxFareRes.status, 400);
+      assertEquals((await overMaxFareRes.json()).error.code, "VALIDATION_ERROR");
 
       // Invalid transition skips: accepted -> in_progress & accepted -> completed -> 409 INVALID_STATE_TRANSITION
       const skip1Res = await fetch(`${env.functionsUrl}/update-ride-status`, {
@@ -1034,6 +1089,93 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
       );
       assertEquals(r2HistErr, null);
       assertEquals(rider2Hist.pagination.total, 0);
+
+      // Large p_page that would overflow int4 (21474837 * 100) must succeed cleanly
+      const { data: hugePageHist, error: hugePageErr } = await userA.client.rpc(
+        "get_my_ride_history",
+        {
+          p_mode: "user",
+          p_page: 21474838,
+          p_page_size: 100,
+        },
+      );
+      assertEquals(hugePageErr, null);
+      assertEquals(hugePageHist.items.length, 0);
+      assertEquals(hugePageHist.pagination.page, 21474838);
+    });
+
+    await t.step("6. Already-blocked rider completing a cash ride below cap preserves is_dues_blocked = true", async () => {
+      // Simulate a rider already dues-blocked with unpaid_cash_rides_count below max_unpaid_cash_rides
+      const { error: seedBlockedErr } = await adminClient
+        .from("riders")
+        .update({
+          unpaid_cash_rides_count: 1,
+          commission_due_paise: 200,
+          is_dues_blocked: true,
+          is_online: false,
+        })
+        .eq("id", rider1.riderId);
+      if (seedBlockedErr) {
+        throw new Error(`Failed to seed blocked rider1: ${seedBlockedErr.message}`);
+      }
+
+      const { data: blockedBooking, error: bbErr } = await adminClient
+        .from("bookings")
+        .insert({
+          booking_code: `DF-P7-${runSuffix}-04`,
+          user_id: userA.id,
+          assigned_rider_id: rider1.riderId,
+          status: "in_progress",
+          dispatch_mode: "manual_admin",
+          payment_method: "cash",
+          pickup_lat: 24.8333,
+          pickup_lng: 92.7789,
+          pickup_address: "Tarapur Silchar",
+          destination_lat: 24.845,
+          destination_lng: 92.79,
+          destination_address: "District Hospital",
+          estimated_distance_meters: 10000,
+          per_km_rate_paise_snapshot: 1000,
+          base_fare_paise_snapshot: 0,
+          estimated_fare_paise: 10000,
+          agreed_fare_paise: 10000,
+          commission_rate_bps_snapshot: settings.commission_rate_bps,
+          accepted_at: new Date().toISOString(),
+          arrived_at: new Date().toISOString(),
+          started_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+      if (bbErr || !blockedBooking) {
+        throw new Error(`Failed to create blocked rider booking: ${bbErr?.message}`);
+      }
+      createdBookingIds.push(blockedBooking.id);
+
+      const res = await fetch(`${env.functionsUrl}/update-ride-status`, {
+        method: "POST",
+        headers: {
+          Apikey: env.anonKey,
+          Authorization: `Bearer ${rider1User.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          booking_id: blockedBooking.id,
+          next_status: "completed",
+          rider_reported_fare_paise: 10000,
+        }),
+      });
+      assertEquals(res.status, 200);
+      const body = await res.json();
+      assertEquals(body.data.commission_posted.is_dues_blocked, true);
+      assertEquals(body.data.commission_posted.unpaid_cash_rides_count, 2);
+
+      const { data: stillBlocked } = await adminClient
+        .from("riders")
+        .select("is_dues_blocked, unpaid_cash_rides_count")
+        .eq("id", rider1.riderId)
+        .single();
+      assertEquals(stillBlocked?.is_dues_blocked, true);
+      assertEquals(stillBlocked?.unpaid_cash_rides_count, 2);
     });
   } finally {
     if (createdWebhookEventIds.length > 0) {
@@ -1067,18 +1209,20 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
         .from("rider_locations")
         .delete()
         .in("rider_id", createdRiderIds);
-      // Riders with immutable ledger entries remain restricted; ignore FK delete errors.
+    }
+    for (const riderId of createdRiderIds) {
+      // Delete individually so riders without ledger entries (pendingRider, rider2) clean up cleanly
       await adminClient
         .from("riders")
         .delete()
-        .in("id", createdRiderIds)
+        .eq("id", riderId)
         .then(() => undefined, () => undefined);
     }
-    if (createdApplicationIds.length > 0) {
+    for (const appId of createdApplicationIds) {
       await adminClient
         .from("rider_applications")
         .delete()
-        .in("id", createdApplicationIds)
+        .eq("id", appId)
         .then(() => undefined, () => undefined);
     }
     for (const userId of createdUserIds) {

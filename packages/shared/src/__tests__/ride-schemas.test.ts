@@ -167,6 +167,14 @@ describe("updateRideStatusSchema", () => {
 
     expect(
       updateRideStatusSchema.safeParse({
+        booking_id: VALID_UUID_1,
+        next_status: "completed",
+        rider_reported_fare_paise: 2_147_483_648,
+      }).success,
+    ).toBe(false)
+
+    expect(
+      updateRideStatusSchema.safeParse({
         booking_id: "invalid-uuid",
         next_status: "completed",
       }).success,
