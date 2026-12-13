@@ -68,3 +68,39 @@ verify_jwt = false
 
 [functions.rider-apply]
 verify_jwt = false
+
+[functions.create-ride-payment-order]
+verify_jwt = false
+
+[functions.create-commission-settlement-order]
+verify_jwt = false
+
+[functions.create-donation-order]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.reconcile-razorpay-order]
+verify_jwt = false
+
+[functions.create-booking]
+verify_jwt = false
+
+[functions.respond-booking-offer]
+verify_jwt = false
+
+[functions.cancel-booking]
+verify_jwt = false
+
+[functions.admin-assign-rider]
+verify_jwt = false
+
+[functions.update-ride-status]
+verify_jwt = false
+
+[functions.request-fare-change]
+verify_jwt = false
+
+[functions.respond-fare-change]
+verify_jwt = false
