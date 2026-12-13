@@ -143,7 +143,7 @@ Rules:
 ## 7. Consistent TypeScript Types & Validation
 
 - Define Zod schemas in `packages/shared/src/schemas/` and infer TypeScript types with `z.infer<typeof Schema>` where appropriate so runtime validation and static types cannot drift.
-- Generate PostgreSQL types automatically into `packages/shared/src/types/database.types.ts` via `pnpm db:types` — never hand-edit generated DB types.
+- Generate PostgreSQL types automatically into `packages/shared/src/types/database.types.ts` via `pnpm db:types` (auto-targets the linked hosted schema, or `--local` when using Docker) — never hand-edit generated DB types.
 - Keep `strict: true` enabled across all `tsconfig.json` files.
 - Re-export new types, constants, and schemas from their respective `packages/shared/src/{types,constants,schemas}/index.ts` and `packages/shared/src/index.ts`.
 
@@ -160,7 +160,10 @@ Rules:
 Run checks scoped to affected packages (and `pnpm backend:verify` for all backend phases):
 
 ```sh
-# Backend verification pipeline (migrations reset, db:types, shared+Deno typecheck, unit/parity & integration tests)
+# Backend verification pipeline:
+# - Hosted mode (default when linked via supabase/.temp/project-ref & supabase/.env):
+#   db push --remote, functions deploy (--use-api), db:types (--remote), lint, typecheck, unit & hosted integration tests
+# - Local Docker mode: pass `-- --local` (`node supabase/scripts/verify-backend.mjs --local`)
 pnpm backend:verify
 
 # Workspace-wide via Turborepo (or pnpm -r if turbo is unavailable in environment)

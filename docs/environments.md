@@ -1,72 +1,102 @@
 # Dhairya Foundation — Environments, Secrets & Migration Workflow
 
-This guide defines how the unified Supabase backend operates across **`local`**, **`staging`**, and **`production`**.
+This guide defines how the unified Supabase backend operates across **Hosted Development/Staging (Active Default)**, **Production**, and optional **Local Docker** environments.
 
 ---
 
 ## 1. Environment Matrix
 
-| Concern | `local` | `staging` | `production` |
+| Concern | Hosted Dev/Staging (Active Default) | Production | Local Docker (Optional Fallback) |
 | :--- | :--- | :--- | :--- |
-| **Supabase Stack** | Local Docker stack (`pnpm supabase:start`) | Hosted Supabase Staging project | Hosted Supabase Production project |
-| **`APP_ENV`** | `local` | `staging` | `production` |
-| **Turnstile Anti-Bot** | `TURNSTILE_BYPASS=true` permitted **only** here | Enforced (`TURNSTILE_BYPASS` ignored/denied) | Enforced (`TURNSTILE_BYPASS` ignored/denied) |
-| **Razorpay Mode** | Test Mode / Mock payloads | Razorpay **Test Mode** (`rzp_test_*`) | Razorpay **Live Mode** (`rzp_live_*`) |
-| **Firebase (FCM)** | Local/dev project or mock | Staging Firebase project | Production Firebase project |
-| **Database Backups** | Ephemeral local Docker volume | Automated Supabase backups | Daily backups + PITR |
+| **Supabase Stack** | Linked Hosted Supabase project (`supabase/.temp/project-ref`) | Hosted Supabase Production project | Local Docker stack (`pnpm supabase:start`) |
+| **`APP_ENV`** | `staging` | `production` | `local` |
+| **Turnstile Anti-Bot** | Enforced (`1x0000000000000000000000000000000AA` test key during staging, or real Turnstile key) | Enforced (Real Cloudflare Turnstile secret key) | `TURNSTILE_BYPASS=true` permitted **only** here |
+| **Razorpay Mode** | Razorpay **Test Mode** (`rzp_test_*`) | Razorpay **Live Mode** (`rzp_live_*`) | Test Mode / Mock payloads |
+| **Firebase (FCM)** | Staging Firebase project | Production Firebase project | Local/dev project or mock |
+| **Database Backups** | Automated Supabase backups | Daily backups + PITR | Ephemeral local Docker volume |
 
 ---
 
-## 2. Managing Secrets
+## 2. Managing Secrets & Credentials (Git-Ignored)
 
-1. **Local Development:**
-   - Copy `supabase/.env.example` to `supabase/.env` (git-ignored) and populate values from `pnpm exec supabase status`.
-   - `supabase/.env` is passed to Edge Functions during local serving (`supabase functions serve --env-file supabase/.env`).
-2. **Staging & Production:**
-   - Never store staging or production secrets in `.env` files committed to git.
-   - Link the target project and push secrets via the Supabase CLI:
-     ```sh
-     supabase link --project-ref <staging-or-prod-ref>
-     supabase secrets set --env-file /secure/path/to/.env.<env>
-     ```
-   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by Supabase Edge Runtime in hosted environments.
-3. **Zero-Leakage Rules:**
-   - Never expose `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, or `FCM_PRIVATE_KEY` in `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*` client variables, migrations, or seed files.
+Never commit real secrets, access tokens, or `.env*` files to git (`.gitignore` already ignores `.env*`, `supabase/.env`, `supabase/.env.*`, and `supabase/.temp/`).
 
----
+### A. Hosted Project Credentials (`supabase/.env` & `supabase/.env.local`)
 
-## 3. Forward-Only Database Migration Workflow
+1. **`supabase/.env`** (copied from `supabase/.env.example`, used by integration tests & `supabase secrets set`):
+   - `APP_ENV=staging` (or `production`)
+   - `SUPABASE_URL=https://<project-ref>.supabase.co`
+   - `SUPABASE_ANON_KEY=<project-anon-key>`
+   - `SUPABASE_SERVICE_ROLE_KEY=<project-service-role-key>`
+   - `ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,...`
+   - `TURNSTILE_SECRET_KEY=<cloudflare-turnstile-secret-or-1x000...AA-test-key>`
+2. **`supabase/.env.local`** (used by Supabase CLI & `supabase/scripts/*.mjs` for remote migrations, typegen, secrets, and function deploys):
+   - `SUPABASE_ACCESS_TOKEN=<project-scoped-sbp-token>`
+   - `SUPABASE_DB_PASSWORD=<project-database-password>`
 
-All schema changes flow strictly through timestamped SQL migrations in `supabase/migrations/`. Manual schema edits in the hosted Supabase Dashboard are **forbidden**.
+> **Note:** Backend scripts (`pnpm db:types`, `pnpm backend:test:integration`, and `pnpm backend:verify`) automatically load both `supabase/.env` and `supabase/.env.local` via `supabase/scripts/_utils.mjs`.
 
-### Creating a New Migration (Local)
+### B. Pushing Edge Function Secrets to Hosted Supabase
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by the hosted Supabase Edge Runtime. Push application secrets (`APP_ENV`, `ALLOWED_ORIGINS`, `TURNSTILE_SECRET_KEY`, and later Razorpay/FCM keys) with:
 
 ```sh
+pnpm exec supabase secrets set --env-file supabase/.env --yes
+```
+
+### C. Zero-Leakage Rules
+
+- Never expose `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, or `FCM_PRIVATE_KEY` in `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*` client variables, migrations, seed files, logs, or git-tracked files.
+- Prefer **project-scoped** Supabase Personal Access Tokens (`SUPABASE_ACCESS_TOKEN`) so CLI commands inside this repository can target only the linked project.
+
+---
+
+## 3. Forward-Only Database Migration & Verification Workflow
+
+All schema changes flow strictly through timestamped forward-only SQL migrations in `supabase/migrations/`. Manual schema edits in the hosted Supabase Dashboard are **forbidden**.
+
+### Never Run `db reset` on Hosted Supabase
+
+- **Never** run `pnpm supabase:reset` (`supabase db reset`) against a hosted Supabase database.
+- Use `pnpm exec supabase db push --remote --dry-run` followed by `pnpm exec supabase db push --remote --include-seed --yes` (note `supabase/seed.sql` is idempotent with `ON CONFLICT DO NOTHING`).
+
+### Daily Hosted Workflow
+
+```sh
+# 1. Create a new forward-only migration file
 pnpm exec supabase migration new <descriptive_snake_case_name>
+
+# 2. Preview pending migrations against the linked hosted DB
+pnpm exec supabase db push --remote --include-seed --dry-run
+
+# 3. Apply migrations + idempotent seed, deploy Edge Functions, regenerate DB types,
+#    and run lint + typecheck + unit tests + hosted integration tests
+pnpm backend:verify
 ```
 
-### Applying & Resetting Locally
+### Standalone Hosted Commands
 
 ```sh
-# Rebuild local DB from scratch (migrations + seed.sql)
-pnpm supabase:reset
+# Push migrations + seed only
+pnpm exec supabase db push --remote --include-seed --yes
 
-# Regenerate @workspace/shared database.types.ts immediately after schema changes
+# Regenerate @workspace/shared database.types.ts from the hosted schema
 pnpm db:types
+
+# Deploy an Edge Function server-side without Docker
+pnpm exec supabase functions deploy <function-name> --use-api --no-verify-jwt --import-map supabase/functions/deno.json --yes
+
+# Run integration tests directly against the hosted project (reads supabase/.env)
+pnpm backend:test:integration
 ```
 
-### Deploying to Staging / Production
+### Optional Local Docker Mode
+
+If local Docker is running and you explicitly want to test against local containers instead of the linked hosted project, pass `--local` to the verification scripts:
 
 ```sh
-# Link target environment
-pnpm exec supabase link --project-ref <project-ref>
-
-# Preview pending migrations before applying
-pnpm exec supabase db push --dry-run
-
-# Apply forward-only migrations
-pnpm exec supabase db push
-
-# Deploy Edge Functions
-pnpm exec supabase functions deploy --project-ref <project-ref>
+pnpm supabase:start
+pnpm supabase:reset
+node supabase/scripts/gen-db-types.mjs --local
+node supabase/scripts/verify-backend.mjs --local
 ```

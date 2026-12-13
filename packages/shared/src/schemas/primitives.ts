@@ -57,6 +57,11 @@ export type Coordinate = z.infer<typeof coordinateSchema>
 export const paiseSchema = z.number().int().min(0)
 
 /**
+ * Commission rate in basis points (0..5000, where 100 bps = 1.00%).
+ */
+export const commissionRateBpsSchema = z.number().int().min(0).max(5000)
+
+/**
  * Validated Indian Income Tax PAN (uppercase 10-character alphanumeric format).
  */
 export const panSchema = z

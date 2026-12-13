@@ -17,6 +17,13 @@ export const RIDER_APPROVAL_STATUSES = [
 ] as const
 export type RiderApprovalStatus = (typeof RIDER_APPROVAL_STATUSES)[number]
 
+export const RIDER_VEHICLE_TYPES = [
+  "basic_life_support",
+  "advanced_life_support",
+  "patient_transport",
+] as const
+export type RiderVehicleType = (typeof RIDER_VEHICLE_TYPES)[number]
+
 export const RIDER_DOCUMENT_TYPES = [
   "driving_license",
   "aadhaar_or_id",
@@ -35,18 +42,24 @@ export const DOCUMENT_VERIFICATION_STATUSES = [
 export type DocumentVerificationStatus =
   (typeof DOCUMENT_VERIFICATION_STATUSES)[number]
 
-export const SUBSCRIPTION_STATUSES = [
-  "none",
-  "created",
-  "authenticated",
-  "active",
-  "pending",
-  "halted",
-  "cancelled",
-  "completed",
-  "expired",
+export const RIDE_PAYMENT_METHODS = ["cash", "online"] as const
+export type RidePaymentMethod = (typeof RIDE_PAYMENT_METHODS)[number]
+
+export const COMMISSION_LEDGER_ENTRY_TYPES = [
+  "cash_ride_commission",
+  "online_ride_commission",
+  "settlement_payment",
+  "admin_adjustment",
 ] as const
-export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number]
+export type CommissionLedgerEntryType =
+  (typeof COMMISSION_LEDGER_ENTRY_TYPES)[number]
+
+export const COMMISSION_SETTLEMENT_METHODS = [
+  "razorpay_online",
+  "admin_manual",
+] as const
+export type CommissionSettlementMethod =
+  (typeof COMMISSION_SETTLEMENT_METHODS)[number]
 
 export const PAYMENT_STATUSES = [
   "created",
@@ -205,6 +218,9 @@ export const DEFAULT_OPERATIONAL_CONFIG = {
   MAX_PAGE_SIZE: 100,
   MAX_DOCUMENT_BYTES: 5 * 1024 * 1024,
   BLOOD_DONATION_COOLDOWN_DAYS,
+  DEFAULT_COMMISSION_RATE_BPS: 200,
+  DEFAULT_MAX_UNPAID_CASH_RIDES: 5,
+  DEFAULT_PER_KM_RATE_PAISE: 1000,
 } as const
 
 /**

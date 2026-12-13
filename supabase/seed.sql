@@ -19,7 +19,12 @@ INSERT INTO public.service_settings (
   idle_location_interval_seconds,
   active_ride_location_interval_seconds,
   emergency_phone,
-  monthly_subscription_amount_paise,
+  commission_rate_bps,
+  max_unpaid_cash_rides,
+  per_km_rate_paise,
+  base_fare_paise,
+  minimum_fare_paise,
+  road_distance_multiplier,
   donation_preset_amounts_paise,
   auto_broadcast_blood_requests
 )
@@ -37,7 +42,12 @@ VALUES (
   20,
   10,
   '+918850448915',
-  50000,
+  200,
+  5,
+  1000,
+  0,
+  0,
+  1.0,
   ARRAY[50000, 100000, 250000, 500000],
   true
 )
