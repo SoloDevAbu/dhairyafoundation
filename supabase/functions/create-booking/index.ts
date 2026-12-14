@@ -5,6 +5,7 @@ import {
   withIdempotency,
 } from "../_shared/idempotency.ts";
 import { safeSendUserNotification } from "../_shared/notifications.ts";
+import { enforceAuthMutationRateLimit } from "../_shared/rate-limit.ts";
 import { jsonSuccess } from "../_shared/response.ts";
 import {
   createServiceClient,
@@ -30,9 +31,14 @@ Deno.serve(
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
       const { user, client: userClient } = await requireAuthenticatedUser(req);
+      const serviceClient = createServiceClient();
+      await enforceAuthMutationRateLimit(
+        serviceClient,
+        "create_booking:user",
+        user.id,
+      );
       const idempotencyKey = requireIdempotencyKey(req);
       const input = await parseJsonBody(req, createBookingSchema);
-      const serviceClient = createServiceClient();
 
       const result = await withIdempotency<BookingDispatchResult>(
         serviceClient,

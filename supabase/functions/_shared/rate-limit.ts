@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getOptionalEnv } from "./env.ts";
 import { ERROR_CODES } from "./error-codes.ts";
 import { AppError, parsePgError } from "./errors.ts";
 
@@ -97,4 +98,26 @@ export async function enforceRateLimit(
   }
 
   return result;
+}
+
+/**
+ * Enforces a per-user PostgreSQL rate limit on authenticated mutation Edge
+ * Functions (600s window, default max 30, overridable via `AUTH_MUTATION_RATE_LIMIT_MAX`).
+ */
+export async function enforceAuthMutationRateLimit(
+  serviceClient: SupabaseClient,
+  scope: string,
+  userId: string,
+): Promise<RateLimitCheckResult> {
+  const parsedMax = Number(getOptionalEnv("AUTH_MUTATION_RATE_LIMIT_MAX", "30"));
+  const maxRequests = Number.isFinite(parsedMax) && parsedMax > 0
+    ? Math.floor(parsedMax)
+    : 30;
+
+  return await enforceRateLimit(serviceClient, {
+    scope,
+    identifier: userId,
+    maxRequests,
+    windowSeconds: 600,
+  });
 }
