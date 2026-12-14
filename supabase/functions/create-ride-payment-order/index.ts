@@ -9,6 +9,7 @@ import {
   createRazorpayOrder,
   getRazorpayPublicKeyId,
 } from "../_shared/razorpay.ts";
+import { enforceAuthMutationRateLimit } from "../_shared/rate-limit.ts";
 import { jsonSuccess } from "../_shared/response.ts";
 import {
   createServiceClient,
@@ -31,9 +32,14 @@ Deno.serve(
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
       const { user } = await requireAuthenticatedUser(req);
+      const serviceClient = createServiceClient();
+      await enforceAuthMutationRateLimit(
+        serviceClient,
+        "create_ride_payment_order:user",
+        user.id,
+      );
       const idempotencyKey = requireIdempotencyKey(req);
       const input = await parseJsonBody(req, createRidePaymentOrderSchema);
-      const serviceClient = createServiceClient();
 
       const result = await withIdempotency(serviceClient, {
         actorId: user.id,

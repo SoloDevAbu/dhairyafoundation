@@ -365,6 +365,242 @@ export const respondFareChangeSchema = z
   })
   .strict();
 
+const BLOOD_GROUPS = [
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-",
+] as const;
+
+const BLOOD_REQUEST_URGENCIES = ["normal", "urgent", "critical"] as const;
+
+// deno-lint-ignore no-control-regex
+const CONTROL_CHARS_REGEX = /[\u0000-\u001f\u007f]/;
+const URL_OR_DOMAIN_REGEX =
+  /(https?:\/\/|www\.|\b[a-z0-9-]{2,}\.(?:com|in|org|net|io|co|xyz|info|biz|link|ly|me|app)\b)/i;
+
+const safeBroadcastTextField = (
+  minLen: number,
+  maxLen: number,
+  label: string,
+) =>
+  z
+    .string()
+    .trim()
+    .min(minLen, `${label} must be at least ${minLen} characters`)
+    .max(maxLen, `${label} must be ${maxLen} characters or fewer`)
+    .refine(
+      (value) => !CONTROL_CHARS_REGEX.test(value),
+      `${label} cannot contain line breaks or control characters`,
+    )
+    .refine(
+      (value) => !URL_OR_DOMAIN_REGEX.test(value),
+      `${label} cannot contain URLs or website links`,
+    )
+    .transform((value) => value.replace(/\s+/g, " "));
+
+function isValidIsoCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [yearStr, monthStr, dayStr] = value.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+const optionalPastOrTodayDateField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .refine(isValidIsoCalendarDate, "Date must be a valid YYYY-MM-DD calendar date")
+      .refine(
+        (value) => value <= new Date().toISOString().slice(0, 10),
+        "Date cannot be in the future",
+      ),
+  ])
+  .optional();
+
+const optionalIsoTimestampField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .refine(
+        (value) => !Number.isNaN(Date.parse(value)),
+        "Timestamp must be a valid ISO-8601 date-time",
+      )
+      .transform((value) => new Date(value).toISOString()),
+  ])
+  .optional();
+
+const optionalContactEmailField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.string().email("Must be a valid email address")),
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+const optionalContactPhoneField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    normalizedPhoneField,
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+export const publicBloodDonorRegisterSchema = z
+  .object({
+    full_name: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters")
+      .max(120, "Full name must be 120 characters or fewer"),
+    phone: normalizedPhoneField,
+    email: optionalContactEmailField,
+    blood_group: z.enum(BLOOD_GROUPS),
+    age: z
+      .union([
+        z.null(),
+        z.coerce
+          .number()
+          .int("Age must be a whole number")
+          .min(18, "Donor age must be at least 18")
+          .max(65, "Donor age must be 65 or younger"),
+      ])
+      .optional(),
+    city_area: z
+      .string()
+      .trim()
+      .min(2, "City area must be at least 2 characters")
+      .max(120, "City area must be 120 characters or fewer"),
+    last_donated_on: optionalPastOrTodayDateField,
+    is_available: z.boolean().default(true),
+    notes: optionalTrimmedString(500),
+  })
+  .strict();
+
+export const publicBloodRequestSchema = z
+  .object({
+    requester_name: safeBroadcastTextField(2, 120, "Requester name"),
+    requester_phone: normalizedPhoneField,
+    patient_name: safeBroadcastTextField(2, 120, "Patient name"),
+    blood_group: z.enum(BLOOD_GROUPS),
+    units_required: z
+      .number()
+      .int("Units required must be a whole number")
+      .min(1, "At least 1 unit is required")
+      .max(20, "Maximum 20 units per request")
+      .default(1),
+    urgency: z.enum(BLOOD_REQUEST_URGENCIES).default("normal"),
+    hospital_name: safeBroadcastTextField(2, 200, "Hospital name"),
+    hospital_address: z
+      .string()
+      .trim()
+      .min(5, "Hospital address must be at least 5 characters")
+      .max(500, "Hospital address must be 500 characters or fewer"),
+    needed_by: optionalIsoTimestampField,
+  })
+  .strict();
+
+export const adminBroadcastBloodRequestSchema = z
+  .object({
+    request_id: uuidSchema,
+    force_rebroadcast: z.boolean().default(false),
+    include_general_app_users: z.boolean().default(true),
+    reason: optionalTrimmedString(500),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.force_rebroadcast &&
+      (!data.reason || data.reason.trim().length < 3)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message:
+          "A reason (at least 3 characters) is required when force_rebroadcast is true",
+      });
+    }
+  });
+
+export const publicContactEnquirySchema = z
+  .object({
+    full_name: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters")
+      .max(120, "Full name must be 120 characters or fewer"),
+    phone: optionalContactPhoneField,
+    email: optionalContactEmailField,
+    subject: z
+      .string()
+      .trim()
+      .min(2, "Subject must be at least 2 characters")
+      .max(200, "Subject must be 200 characters or fewer"),
+    message: z
+      .string()
+      .trim()
+      .min(10, "Message must be at least 10 characters")
+      .max(2000, "Message must be 2000 characters or fewer"),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.phone && !data.email) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["phone"],
+        message: "At least one contact method (phone or email) is required",
+      });
+    }
+  });
+
+export const dispatchNotificationSchema = z
+  .object({
+    user_id: uuidSchema,
+    type: z
+      .string()
+      .trim()
+      .min(2, "Notification type must be at least 2 characters")
+      .max(100, "Notification type must be 100 characters or fewer"),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Notification title is required")
+      .max(200, "Notification title must be 200 characters or fewer"),
+    body: z
+      .string()
+      .trim()
+      .min(1, "Notification body is required")
+      .max(1000, "Notification body must be 1000 characters or fewer"),
+    data: z.record(z.string(), z.unknown()).optional(),
+    send_sms: z.boolean().default(false),
+  })
+  .strict();
+
 /**
  * Parses and validates a JSON request body against a Zod schema.
  * Rejects malformed JSON with `INVALID_JSON` and schema failures with `VALIDATION_ERROR`.

@@ -655,6 +655,21 @@ isOneToOne: false
 "admin_assign_or_reassign_rider":
 { Args: { "p_booking_id": string,"p_reason": string,"p_rider_id": string }; Returns: Json
                            },
+"admin_get_dashboard_stats":
+{ Args: { "p_from_date"?: string,"p_to_date"?: string }; Returns: Json
+                           },
+"admin_list_bookings":
+{ Args: { "p_fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"p_from_date"?: string,"p_only_fare_mismatch"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string,"p_status"?: Database["public"]['Enums']["booking_status"],"p_to_date"?: string }; Returns: Json
+                           },
+"admin_list_financial_records":
+{ Args: { "p_from_date"?: string,"p_page"?: number,"p_page_size"?: number,"p_record_type": string,"p_requires_80g"?: boolean,"p_rider_id"?: string,"p_sort_dir"?: string,"p_status"?: string,"p_to_date"?: string }; Returns: Json
+                           },
+"admin_list_operations_queue":
+{ Args: { "p_blood_group"?: Database["public"]['Enums']["blood_group"],"p_from_date"?: string,"p_page"?: number,"p_page_size"?: number,"p_queue_type": string,"p_sort_dir"?: string,"p_status"?: string,"p_to_date"?: string }; Returns: Json
+                           },
+"admin_list_riders":
+{ Args: { "p_approval_status"?: Database["public"]['Enums']["rider_approval_status"],"p_is_dues_blocked"?: boolean,"p_is_online"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: Json
+                           },
 "admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
                            },
@@ -664,14 +679,29 @@ isOneToOne: false
 "admin_review_rider_application":
 { Args: { "p_application_id": string,"p_decision": Database["public"]['Enums']["rider_approval_status"],"p_linked_user_id"?: string,"p_reason"?: string }; Returns: Json
                            },
+"admin_search_blood_donors":
+{ Args: { "p_blood_group"?: Database["public"]['Enums']["blood_group"],"p_city_area"?: string,"p_only_available"?: boolean,"p_only_eligible_cooldown"?: boolean,"p_only_verified"?: boolean,"p_page"?: number,"p_page_size"?: number }; Returns: Json
+                           },
 "admin_set_rider_status":
 { Args: { "p_approval_status": Database["public"]['Enums']["rider_approval_status"],"p_reason"?: string,"p_rider_id": string }; Returns: Json
                            },
 "admin_update_account_status":
 { Args: { "p_reason"?: string,"p_status": Database["public"]['Enums']["account_status"],"p_target_user_id": string }; Returns: Json
                            },
+"admin_update_blood_donor":
+{ Args: { "p_donor_id": string,"p_is_available"?: boolean,"p_is_verified"?: boolean,"p_last_donated_on"?: string,"p_notes"?: string }; Returns: Json
+                           },
+"admin_update_blood_request":
+{ Args: { "p_admin_notes"?: string,"p_request_id": string,"p_status": Database["public"]['Enums']["blood_request_status"] }; Returns: Json
+                           },
 "admin_update_complaint":
 { Args: { "p_complaint_id": string,"p_resolution_notes"?: string,"p_status": Database["public"]['Enums']["complaint_status"] }; Returns: Json
+                           },
+"admin_update_contact_enquiry":
+{ Args: { "p_enquiry_id": string,"p_status": string }; Returns: Json
+                           },
+"admin_update_service_settings":
+{ Args: { "p_payload": Json }; Returns: Json
                            },
 "admin_verify_rider_document":
 { Args: { "p_document_id": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["document_verification_status"] }; Returns: Json
@@ -694,14 +724,26 @@ isOneToOne: false
 "backend_health_check":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"backend_security_audit_snapshot":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "cancel_booking":
 { Args: { "p_booking_id": string,"p_reason"?: string }; Returns: Json
                            },
 "check_and_increment_rate_limit":
 { Args: { "p_bucket_key": string,"p_max_requests": number,"p_window_seconds": number }; Returns: Json
                            },
+"claim_blood_request_broadcast":
+{ Args: { "p_force_rebroadcast"?: boolean,"p_request_id": string }; Returns: Json
+                           },
+"cleanup_expired_backend_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "create_booking_and_dispatch_wave":
 { Args: { "p_destination_address": string,"p_destination_lat": number,"p_destination_lng": number,"p_emergency_notes"?: string,"p_patient_name"?: string,"p_patient_phone"?: string,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_pickup_address": string,"p_pickup_landmark"?: string,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
+                           },
+"deactivate_device_token":
+{ Args: { "p_fcm_token": string }; Returns: Json
                            },
 "dispatch_next_booking_wave":
 { Args: { "p_booking_id": string }; Returns: Json
@@ -730,8 +772,14 @@ isOneToOne: false
 "is_rider_dispatch_eligible":
 { Args: { "p_rider_id": string }; Returns: boolean
                            },
+"mark_notifications_read":
+{ Args: { "p_notification_ids"?: (string)[] }; Returns: Json
+                           },
 "process_expired_booking_offers":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"register_device_token":
+{ Args: { "p_device_id"?: string,"p_fcm_token": string,"p_platform": Database["public"]['Enums']["device_platform"] }; Returns: Json
                            },
 "register_rider_document":
 { Args: { "p_document_type": Database["public"]['Enums']["rider_document_type"],"p_file_size_bytes": number,"p_mime_type": string,"p_storage_path": string }; Returns: Json
@@ -741,6 +789,9 @@ isOneToOne: false
                            },
 "request_fare_change":
 { Args: { "p_booking_id": string,"p_proposed_fare_paise": number,"p_reason": string }; Returns: Json
+                           },
+"resolve_blood_request_alert_recipients":
+{ Args: { "p_include_general_app_users"?: boolean,"p_limit"?: number,"p_request_id": string }; Returns: Json
                            },
 "respond_fare_change":
 { Args: { "p_decision": Database["public"]['Enums']["fare_change_status"],"p_request_id": string }; Returns: Json

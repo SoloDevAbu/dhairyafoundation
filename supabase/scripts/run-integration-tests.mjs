@@ -129,6 +129,8 @@ async function runLocalIntegrationTests() {
       "RAZORPAY_KEY_ID=rzp_test_local",
       "RAZORPAY_KEY_SECRET=local_test_secret",
       "RAZORPAY_WEBHOOK_SECRET=local_test_webhook_secret",
+      "FCM_MOCK_MODE=true",
+      "SMS_MOCK_MODE=true",
     ].join("\n") + "\n",
     "utf8",
   );
@@ -179,6 +181,8 @@ async function runLocalIntegrationTests() {
           APP_ENV: "local",
           RAZORPAY_MOCK_MODE: "true",
           RAZORPAY_WEBHOOK_SECRET: "local_test_webhook_secret",
+          FCM_MOCK_MODE: "true",
+          SMS_MOCK_MODE: "true",
           SUPABASE_URL: apiUrl,
           SUPABASE_FUNCTIONS_URL: functionsUrl,
           SUPABASE_ANON_KEY: anonKey,

@@ -83,3 +83,27 @@ export function isRazorpayDemoModeEnabled(): boolean {
   }
   return getOptionalEnv("RAZORPAY_DEMO_MODE", "false").toLowerCase() === "true";
 }
+
+/**
+ * FCM mock mode is permitted ONLY when `APP_ENV=local` AND
+ * `FCM_MOCK_MODE=true`. Staging and production ALWAYS return `false`.
+ */
+export function isFcmMockModeEnabled(): boolean {
+  const appEnv = getAppEnv();
+  if (appEnv !== "local") {
+    return false;
+  }
+  return getOptionalEnv("FCM_MOCK_MODE", "false").toLowerCase() === "true";
+}
+
+/**
+ * Emergency SMS mock mode is permitted ONLY when `APP_ENV=local` AND
+ * `SMS_MOCK_MODE=true`. Staging and production ALWAYS return `false`.
+ */
+export function isSmsMockModeEnabled(): boolean {
+  const appEnv = getAppEnv();
+  if (appEnv !== "local") {
+    return false;
+  }
+  return getOptionalEnv("SMS_MOCK_MODE", "false").toLowerCase() === "true";
+}

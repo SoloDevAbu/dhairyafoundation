@@ -104,3 +104,18 @@ verify_jwt = false
 
 [functions.respond-fare-change]
 verify_jwt = false
+
+[functions.public-blood-donor-register]
+verify_jwt = false
+
+[functions.public-blood-request]
+verify_jwt = false
+
+[functions.admin-broadcast-blood-request]
+verify_jwt = false
+
+[functions.public-contact-enquiry]
+verify_jwt = false
+
+[functions.dispatch-notification]
+verify_jwt = false

@@ -4,6 +4,8 @@ import {
   requireIdempotencyKey,
   withIdempotency,
 } from "../_shared/idempotency.ts";
+import { safeSendUserNotification } from "../_shared/notifications.ts";
+import { enforceAuthMutationRateLimit } from "../_shared/rate-limit.ts";
 import { jsonSuccess } from "../_shared/response.ts";
 import {
   createServiceClient,
@@ -29,9 +31,14 @@ Deno.serve(
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
       const { user, client: userClient } = await requireAuthenticatedUser(req);
+      const serviceClient = createServiceClient();
+      await enforceAuthMutationRateLimit(
+        serviceClient,
+        "create_booking:user",
+        user.id,
+      );
       const idempotencyKey = requireIdempotencyKey(req);
       const input = await parseJsonBody(req, createBookingSchema);
-      const serviceClient = createServiceClient();
 
       const result = await withIdempotency<BookingDispatchResult>(
         serviceClient,
@@ -91,6 +98,30 @@ Deno.serve(
           user_id: user.id,
           booking_id: result.data.booking?.id,
         });
+      } else {
+        const riderUserIds = Array.isArray(result.data.offered_rider_user_ids)
+          ? result.data.offered_rider_user_ids
+          : [];
+        const fareRupees = Math.round(
+          (result.data.booking?.estimated_fare_paise ?? 0) / 100,
+        );
+        for (const riderUserId of riderUserIds) {
+          await safeSendUserNotification(
+            serviceClient,
+            {
+              userId: riderUserId,
+              type: "booking_offer",
+              title: "New Ambulance Ride Offer",
+              body: `New ambulance request (${result.data.booking.booking_code}). Est. fare ₹${fareRupees}.`,
+              data: {
+                type: "booking_offer",
+                booking_id: result.data.booking.id,
+                booking_code: result.data.booking.booking_code,
+              },
+            },
+            log,
+          );
+        }
       }
 
       return jsonSuccess(req, result.data, {

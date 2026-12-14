@@ -1,0 +1,378 @@
+import { z } from "zod"
+import {
+  BOOKING_STATUSES,
+  DEFAULT_OPERATIONAL_CONFIG,
+  FARE_DISPUTE_STATUSES,
+  RIDER_APPROVAL_STATUSES,
+  RIDE_PAYMENT_METHODS,
+} from "../constants/domain"
+import {
+  bloodGroupSchema,
+  commissionRateBpsSchema,
+  donationAmountPaiseSchema,
+  e164PhoneSchema,
+  panSchema,
+  uuidSchema,
+} from "./primitives"
+
+export const ADMIN_RIDER_SORT_FIELDS = [
+  "created_at",
+  "commission_due_paise",
+  "unpaid_cash_rides_count",
+  "last_online_at",
+] as const
+export type AdminRiderSortField = (typeof ADMIN_RIDER_SORT_FIELDS)[number]
+
+export const ADMIN_BOOKING_SORT_FIELDS = [
+  "created_at",
+  "agreed_fare_paise",
+  "completed_at",
+  "status",
+] as const
+export type AdminBookingSortField = (typeof ADMIN_BOOKING_SORT_FIELDS)[number]
+
+export const ADMIN_FINANCIAL_RECORD_TYPES = [
+  "ride_payments",
+  "commission_settlements",
+  "commission_ledger",
+  "donations",
+] as const
+export type AdminFinancialRecordType =
+  (typeof ADMIN_FINANCIAL_RECORD_TYPES)[number]
+
+export const ADMIN_OPERATIONS_QUEUE_TYPES = [
+  "rider_applications",
+  "blood_requests",
+  "complaints",
+  "contact_enquiries",
+  "audit_logs",
+] as const
+export type AdminOperationsQueueType =
+  (typeof ADMIN_OPERATIONS_QUEUE_TYPES)[number]
+
+const MAX_ANALYTICS_RANGE_MS = 366 * 24 * 60 * 60 * 1000
+
+const optionalIsoTimestampField = z
+  .union([
+    z.literal("").transform(() => null),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .refine(
+        (value) => !Number.isNaN(Date.parse(value)),
+        "Timestamp must be a valid ISO-8601 date-time",
+      )
+      .transform((value) => new Date(value).toISOString()),
+  ])
+  .optional()
+
+const optionalSearchField = (maxLen = 120) =>
+  z
+    .union([
+      z.null(),
+      z
+        .string()
+        .trim()
+        .max(maxLen, `Search query must be ${maxLen} characters or fewer`)
+        .transform((value) => (value.length === 0 ? null : value)),
+    ])
+    .optional()
+
+const optionalStatusFilterField = (maxLen = 80) =>
+  z
+    .union([
+      z.null(),
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(maxLen, `Status filter must be ${maxLen} characters or fewer`)
+        .transform((value) => (value.length === 0 ? null : value)),
+    ])
+    .optional()
+
+function validateDateRange(
+  fromDate: string | null | undefined,
+  toDate: string | null | undefined,
+  ctx: z.RefinementCtx,
+  enforceMaxDays = false,
+): void {
+  if (!fromDate || !toDate) {
+    return
+  }
+  const fromMs = Date.parse(fromDate)
+  const toMs = Date.parse(toDate)
+  if (fromMs > toMs) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["from_date"],
+      message: "from_date must be less than or equal to to_date",
+    })
+    return
+  }
+  if (enforceMaxDays && toMs - fromMs > MAX_ANALYTICS_RANGE_MS) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["to_date"],
+      message: "Date range cannot exceed 366 days",
+    })
+  }
+}
+
+/**
+ * Query schema for `admin_get_dashboard_stats` RPC.
+ */
+export const adminDashboardStatsQuerySchema = z
+  .object({
+    from_date: optionalIsoTimestampField,
+    to_date: optionalIsoTimestampField,
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    validateDateRange(data.from_date, data.to_date, ctx, true)
+  })
+export type AdminDashboardStatsQuery = z.infer<
+  typeof adminDashboardStatsQuerySchema
+>
+
+/**
+ * Strict payload schema for `admin_update_service_settings` RPC.
+ * Rejects unknown keys and enforces bounds + cross-field invariants.
+ */
+export const adminUpdateServiceSettingsSchema = z
+  .object({
+    city_name: z
+      .string()
+      .trim()
+      .min(2, "City name must be at least 2 characters")
+      .max(100, "City name must be 100 characters or fewer")
+      .optional(),
+    service_radius_meters: z.number().int().min(1000).max(200000).optional(),
+    initial_matching_radius_meters: z
+      .number()
+      .int()
+      .min(500)
+      .max(200000)
+      .optional(),
+    max_matching_radius_meters: z
+      .number()
+      .int()
+      .min(500)
+      .max(200000)
+      .optional(),
+    offer_batch_size: z.number().int().min(1).max(20).optional(),
+    max_offer_waves: z.number().int().min(1).max(10).optional(),
+    offer_timeout_seconds: z.number().int().min(15).max(300).optional(),
+    location_stale_seconds: z.number().int().min(20).max(300).optional(),
+    idle_location_interval_seconds: z.number().int().min(5).max(120).optional(),
+    active_ride_location_interval_seconds: z
+      .number()
+      .int()
+      .min(3)
+      .max(60)
+      .optional(),
+    emergency_phone: z.string().trim().pipe(e164PhoneSchema).optional(),
+    commission_rate_bps: commissionRateBpsSchema.optional(),
+    max_unpaid_cash_rides: z.number().int().min(1).max(100).optional(),
+    per_km_rate_paise: z.number().int().min(0).max(1000000).optional(),
+    base_fare_paise: z.number().int().min(0).max(1000000).optional(),
+    minimum_fare_paise: z.number().int().min(0).max(1000000).optional(),
+    road_distance_multiplier: z.number().finite().min(1.0).max(3.0).optional(),
+    donation_preset_amounts_paise: z
+      .array(donationAmountPaiseSchema)
+      .min(1, "Provide at least 1 preset donation amount")
+      .max(10, "Maximum 10 preset donation amounts allowed")
+      .optional(),
+    ngo_80g_registration_number: z
+      .union([
+        z.null(),
+        z
+          .string()
+          .trim()
+          .max(100, "80G registration number must be 100 characters or fewer")
+          .transform((value) => (value.length === 0 ? null : value)),
+      ])
+      .optional(),
+    ngo_pan: z
+      .union([
+        z.null(),
+        z.literal("").transform(() => null),
+        panSchema,
+      ])
+      .optional(),
+    auto_broadcast_blood_requests: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasUpdate = Object.values(data).some((value) => value !== undefined)
+    if (!hasUpdate) {
+      ctx.addIssue({
+        code: "custom",
+        path: [],
+        message: "At least one service setting field must be provided",
+      })
+      return
+    }
+
+    if (
+      data.initial_matching_radius_meters !== undefined &&
+      data.max_matching_radius_meters !== undefined &&
+      data.initial_matching_radius_meters > data.max_matching_radius_meters
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["initial_matching_radius_meters"],
+        message:
+          "initial_matching_radius_meters cannot exceed max_matching_radius_meters",
+      })
+    }
+
+    if (
+      data.max_matching_radius_meters !== undefined &&
+      data.service_radius_meters !== undefined &&
+      data.max_matching_radius_meters > data.service_radius_meters
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["max_matching_radius_meters"],
+        message:
+          "max_matching_radius_meters cannot exceed service_radius_meters",
+      })
+    }
+
+    if (
+      data.initial_matching_radius_meters !== undefined &&
+      data.service_radius_meters !== undefined &&
+      data.initial_matching_radius_meters > data.service_radius_meters
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["initial_matching_radius_meters"],
+        message:
+          "initial_matching_radius_meters cannot exceed service_radius_meters",
+      })
+    }
+
+    if (
+      data.active_ride_location_interval_seconds !== undefined &&
+      data.idle_location_interval_seconds !== undefined &&
+      data.active_ride_location_interval_seconds >
+        data.idle_location_interval_seconds
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["active_ride_location_interval_seconds"],
+        message:
+          "active_ride_location_interval_seconds cannot exceed idle_location_interval_seconds",
+      })
+    }
+  })
+export type AdminUpdateServiceSettingsInput = z.infer<
+  typeof adminUpdateServiceSettingsSchema
+>
+
+/**
+ * Query schema for `admin_list_riders` RPC.
+ */
+export const adminListRidersSchema = z
+  .object({
+    approval_status: z.enum(RIDER_APPROVAL_STATUSES).nullable().optional(),
+    is_online: z.boolean().nullable().optional(),
+    is_dues_blocked: z.boolean().nullable().optional(),
+    search: optionalSearchField(120),
+    sort_by: z.enum(ADMIN_RIDER_SORT_FIELDS).default("created_at"),
+    sort_dir: z.enum(["asc", "desc"]).default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(DEFAULT_OPERATIONAL_CONFIG.MAX_PAGE_SIZE)
+      .default(DEFAULT_OPERATIONAL_CONFIG.DEFAULT_PAGE_SIZE),
+  })
+  .strict()
+export type AdminListRidersInput = z.infer<typeof adminListRidersSchema>
+
+/**
+ * Query schema for `admin_list_bookings` RPC.
+ */
+export const adminListBookingsSchema = z
+  .object({
+    status: z.enum(BOOKING_STATUSES).nullable().optional(),
+    payment_method: z.enum(RIDE_PAYMENT_METHODS).nullable().optional(),
+    fare_dispute_status: z.enum(FARE_DISPUTE_STATUSES).nullable().optional(),
+    only_fare_mismatch: z.boolean().default(false),
+    from_date: optionalIsoTimestampField,
+    to_date: optionalIsoTimestampField,
+    search: optionalSearchField(120),
+    sort_by: z.enum(ADMIN_BOOKING_SORT_FIELDS).default("created_at"),
+    sort_dir: z.enum(["asc", "desc"]).default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(DEFAULT_OPERATIONAL_CONFIG.MAX_PAGE_SIZE)
+      .default(DEFAULT_OPERATIONAL_CONFIG.DEFAULT_PAGE_SIZE),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    validateDateRange(data.from_date, data.to_date, ctx, false)
+  })
+export type AdminListBookingsInput = z.infer<typeof adminListBookingsSchema>
+
+/**
+ * Query schema for `admin_list_financial_records` RPC.
+ */
+export const adminListFinancialRecordsSchema = z
+  .object({
+    record_type: z.enum(ADMIN_FINANCIAL_RECORD_TYPES),
+    status: optionalStatusFilterField(50),
+    rider_id: uuidSchema.nullable().optional(),
+    requires_80g: z.boolean().nullable().optional(),
+    from_date: optionalIsoTimestampField,
+    to_date: optionalIsoTimestampField,
+    sort_dir: z.enum(["asc", "desc"]).default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(DEFAULT_OPERATIONAL_CONFIG.MAX_PAGE_SIZE)
+      .default(DEFAULT_OPERATIONAL_CONFIG.DEFAULT_PAGE_SIZE),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    validateDateRange(data.from_date, data.to_date, ctx, false)
+  })
+export type AdminListFinancialRecordsInput = z.infer<
+  typeof adminListFinancialRecordsSchema
+>
+
+/**
+ * Query schema for `admin_list_operations_queue` RPC.
+ */
+export const adminListOperationsQueueSchema = z
+  .object({
+    queue_type: z.enum(ADMIN_OPERATIONS_QUEUE_TYPES),
+    status: optionalStatusFilterField(80),
+    blood_group: bloodGroupSchema.nullable().optional(),
+    from_date: optionalIsoTimestampField,
+    to_date: optionalIsoTimestampField,
+    sort_dir: z.enum(["asc", "desc"]).default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(DEFAULT_OPERATIONAL_CONFIG.MAX_PAGE_SIZE)
+      .default(DEFAULT_OPERATIONAL_CONFIG.DEFAULT_PAGE_SIZE),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    validateDateRange(data.from_date, data.to_date, ctx, false)
+  })
+export type AdminListOperationsQueueInput = z.infer<
+  typeof adminListOperationsQueueSchema
+>
