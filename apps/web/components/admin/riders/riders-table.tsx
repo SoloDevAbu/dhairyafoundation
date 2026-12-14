@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { IconChevronRight, IconStarFilled } from "@tabler/icons-react"
+import { IconChevronRight } from "@tabler/icons-react"
 
+import { Button } from "@workspace/ui/components/button"
 import {
   TableBody,
   TableCell,
@@ -11,109 +12,120 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { cn } from "@workspace/ui/lib/utils"
 
-import { APPROVAL_META, type Rider } from "@/lib/admin-riders-content"
+import {
+  formatPaise,
+  formatPhone,
+  RIDER_STATUS_META,
+  timeAgo,
+  vehicleTypeLabel,
+} from "@/lib/admin/rider-meta"
+import type { RiderRow } from "@/lib/admin/riders"
 
 import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
 import { TonePill } from "../tone-pill"
 import { RiderAvatar } from "./rider-avatar"
 
-const COLUMNS = [
-  "Driver",
-  "Vehicle Type",
-  "City",
-  "Rating",
-  "Availability",
-  "Approval",
-]
-
-const riderHref = (id: string) => `/admin/riders/${id}`
-
-export function RidersTable({ items }: { items: Rider[] }) {
+/** Riders; the arrow (or the row) opens the rider's profile. */
+export function RidersTable({ items }: { items: RiderRow[] }) {
   const router = useRouter()
 
   return (
-    <AdminTableCard minWidth="52rem">
+    <AdminTableCard minWidth="54rem">
       <TableHeader>
         <TableRow>
-          {COLUMNS.map((c) => (
-            <TableHead key={c} className={ADMIN_TH}>
-              {c}
-            </TableHead>
-          ))}
-          <TableHead className="w-10">
+          <TableHead className={ADMIN_TH}>Rider</TableHead>
+          <TableHead className={ADMIN_TH}>Vehicle</TableHead>
+          <TableHead className={ADMIN_TH}>Status</TableHead>
+          <TableHead className={ADMIN_TH}>Availability</TableHead>
+          <TableHead className={ADMIN_TH}>Dues</TableHead>
+          <TableHead className={cn(ADMIN_TH, "w-12")}>
             <span className="sr-only">Open</span>
           </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {items.length === 0 ? (
-          <TableRow className="hover:bg-transparent">
-            <TableCell
-              colSpan={COLUMNS.length + 1}
-              className="py-10 text-center text-muted-foreground"
-            >
-              No riders match this search.
-            </TableCell>
-          </TableRow>
-        ) : (
-          items.map((r) => (
+        {items.map((r) => {
+          const status = RIDER_STATUS_META[r.approvalStatus]
+          const href = `/admin/riders/${r.id}`
+          return (
             <TableRow
               key={r.id}
               className="group cursor-pointer"
-              // The name link is the accessible target; the row is a
-              // larger mouse target for the same page.
-              onClick={() => router.push(riderHref(r.id))}
+              // Mouse convenience; keyboard users tab to the arrow link.
+              onClick={() => router.push(href)}
             >
               <TableCell className="py-3">
-                <div className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-3">
                   <RiderAvatar name={r.name} />
-                  <span className="grid gap-0.5">
-                    <Link
-                      href={riderHref(r.id)}
-                      className="font-semibold underline-offset-4 hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {r.name}
-                    </Link>
+                  <span className="grid min-w-0">
+                    <span className="truncate font-semibold">{r.name}</span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      {r.phone}
+                      {formatPhone(r.phone)}
                     </span>
                   </span>
-                </div>
+                </span>
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {r.vehicleType} · {r.registration}
-              </TableCell>
-              <TableCell>{r.city}</TableCell>
-              <TableCell className="font-mono whitespace-nowrap tabular-nums">
-                <span className="inline-flex items-center gap-1">
-                  {r.rating.toFixed(1)}
-                  <IconStarFilled
-                    className="size-3.5 text-warning"
-                    aria-label="stars"
-                  />
+                <span className="grid">
+                  <span className="font-mono text-sm">{r.vehicleNumber}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {vehicleTypeLabel(r.vehicleType)}
+                  </span>
                 </span>
               </TableCell>
               <TableCell>
-                <TonePill size="sm" tone={r.online ? "success" : "primary"}>
-                  {r.online ? "Online" : "Offline"}
+                <TonePill size="sm" tone={status.tone}>
+                  {status.label}
                 </TonePill>
               </TableCell>
-              <TableCell>
-                <TonePill size="sm" tone={APPROVAL_META[r.approval].tone}>
-                  {APPROVAL_META[r.approval].label}
-                </TonePill>
+              <TableCell className="whitespace-nowrap">
+                <span className="grid justify-items-start gap-0.5">
+                  <TonePill size="sm" tone={r.isOnline ? "success" : "neutral"}>
+                    {r.isOnline ? "Online" : "Offline"}
+                  </TonePill>
+                  <span className="text-xs text-muted-foreground">
+                    Location {timeAgo(r.lastLocationAt)}
+                  </span>
+                </span>
               </TableCell>
-              <TableCell>
-                <IconChevronRight
-                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                  aria-hidden
-                />
+              <TableCell className="whitespace-nowrap">
+                <span className="grid justify-items-start gap-0.5">
+                  <span className="text-sm tabular-nums">
+                    {formatPaise(r.commissionDuePaise)}
+                  </span>
+                  {r.isDuesBlocked ? (
+                    <TonePill size="sm" tone="primary">
+                      Blocked for dues
+                    </TonePill>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {r.unpaidCashRides} unpaid cash ride
+                      {r.unpaidCashRides === 1 ? "" : "s"}
+                    </span>
+                  )}
+                </span>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground group-hover:bg-secondary group-hover:text-primary"
+                >
+                  <Link
+                    href={href}
+                    aria-label={`Open profile of ${r.name}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconChevronRight aria-hidden />
+                  </Link>
+                </Button>
               </TableCell>
             </TableRow>
-          ))
-        )}
+          )
+        })}
       </TableBody>
     </AdminTableCard>
   )

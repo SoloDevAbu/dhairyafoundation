@@ -1,33 +1,58 @@
 import type { Metadata } from "next"
+import { IconAlertTriangle } from "@tabler/icons-react"
 
-import { EligibleDonorSearch } from "@/components/admin/donor-outreach/eligible-donor-search"
-import { OutreachLogTable } from "@/components/admin/donor-outreach/outreach-log-table"
-import { SectionHeader } from "@/components/admin/section-header"
-import {
-  DONORS_CONTACTED_TODAY,
-  MATCH_DONORS,
-  OUTREACH_LOG,
-} from "@/lib/admin-donor-outreach-content"
+import { Alert, AlertDescription } from "@workspace/ui/components/alert"
+
+import { DonorMatchingWorkspace } from "@/components/admin/blood/donor-matching-workspace"
+import { parseBloodGroup, searchMatchingDonors } from "@/lib/admin/blood"
+import { getErrorMessage } from "@/lib/api/error-messages"
+import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
-  title: "Donor Matching & Outreach",
+  title: "Donor Matching",
   description:
-    "Find eligible blood donors by city and group, and track outreach calls and messages.",
+    "Find blood donors who can give now, by blood group and area, and call them.",
 }
 
-export default function DonorMatchingPage() {
+const one = (value: string | string[] | undefined) =>
+  typeof value === "string" ? value : undefined
+
+export default async function DonorMatchingPage({
+  searchParams,
+}: PageProps<"/admin/donor-matching">) {
+  const check = await requireAdmin()
+  if (!check.ok) return null
+
+  const params = await searchParams
+  const area = one(params.q)?.trim() ?? ""
+  const page = Number(one(params.page) ?? 1) || 1
+  const bloodGroup = parseBloodGroup(one(params.group))
+  const verifiedOnly = one(params.verified) === "1"
+
+  const data = await searchMatchingDonors({
+    bloodGroup,
+    area,
+    onlyVerified: verifiedOnly,
+    page,
+  })
+
   return (
     <main className="mx-auto grid w-full max-w-[90rem] grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
-      <SectionHeader as="page" title="Donor Matching & Outreach" />
-      <EligibleDonorSearch
-        donors={MATCH_DONORS}
-        defaultQuery={{ city: "Yavatmal", group: "O-" }}
-      />
-      <OutreachLogTable
-        title="Outreach Calls & Messages Log"
-        summary={`Today: ${DONORS_CONTACTED_TODAY} Donors Contacted`}
-        items={OUTREACH_LOG}
-      />
+      {"error" in data ? (
+        <Alert variant="destructive">
+          <IconAlertTriangle aria-hidden />
+          <AlertDescription>
+            {getErrorMessage("INTERNAL_ERROR")}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <DonorMatchingWorkspace
+          data={data}
+          area={area}
+          bloodGroup={bloodGroup}
+          verifiedOnly={verifiedOnly}
+        />
+      )}
     </main>
   )
 }

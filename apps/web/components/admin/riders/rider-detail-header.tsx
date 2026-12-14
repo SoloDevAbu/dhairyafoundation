@@ -1,6 +1,5 @@
 "use client"
 
-import * as React from "react"
 import Link from "next/link"
 import {
   IconArrowLeft,
@@ -8,47 +7,34 @@ import {
   IconPhone,
   IconRefresh,
 } from "@tabler/icons-react"
-import { toast } from "sonner"
 
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@workspace/ui/components/alert-dialog"
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
 
 import {
-  APPROVAL_META,
-  formatJoined,
-  riderStatus,
-  type Rider,
-} from "@/lib/admin-riders-content"
+  formatDay,
+  RIDER_STATUS_META,
+  vehicleTypeLabel,
+} from "@/lib/admin/rider-meta"
+import type { RiderDetail } from "@/lib/admin/riders"
+import { setRiderStatus } from "@/lib/admin/riders-actions"
+import { initials } from "@/lib/profile-content"
 
+import { ReasonDialog } from "../reason-dialog"
 import { TonePill } from "../tone-pill"
-import { RiderAvatar } from "./rider-avatar"
 
-export function RiderDetailHeader({ rider: r }: { rider: Rider }) {
-  // TODO(data): persist suspension in Supabase and force the rider offline.
-  const [suspended, setSuspended] = React.useState(false)
-  const status = suspended
-    ? { label: "Suspended", tone: "primary" as const }
-    : riderStatus(r)
-  const approval = APPROVAL_META[r.approval]
-
-  const toggleSuspend = () => {
-    setSuspended((s) => !s)
-    toast.success(suspended ? `${r.name} reinstated` : `${r.name} suspended`, {
-      description: suspended
-        ? "They can go online and take bookings again."
-        : "They are taken offline and cannot accept bookings.",
-    })
-  }
+export function RiderDetailHeader({
+  rider: r,
+  avatarUrl,
+}: {
+  rider: RiderDetail
+  avatarUrl: string | null
+}) {
+  const status = RIDER_STATUS_META[r.approvalStatus]
 
   return (
     <header className="grid gap-4 border-b pb-5">
@@ -63,70 +49,112 @@ export function RiderDetailHeader({ rider: r }: { rider: Rider }) {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <RiderAvatar name={r.name} className="size-14 text-base" />
+          <Avatar className="size-16">
+            {avatarUrl ? <AvatarImage src={avatarUrl} alt="" /> : null}
+            <AvatarFallback className="bg-primary-container text-lg font-semibold text-primary">
+              {initials(r.name)}
+            </AvatarFallback>
+          </Avatar>
           <div className="grid min-w-0 gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{r.name}</h1>
-              <span className="font-mono text-sm text-muted-foreground">
-                {r.id}
-              </span>
-            </div>
+            <h1 className="truncate text-2xl font-bold tracking-tight">
+              {r.name}
+            </h1>
             <p className="text-sm text-muted-foreground">
-              {r.vehicleClass} · {r.zone} · Joined {formatJoined(r.joined)}
+              <span className="font-mono">{r.vehicleNumber}</span> ·{" "}
+              {vehicleTypeLabel(r.vehicleType)} · Rider since{" "}
+              {formatDay(r.approvedAt ?? r.createdAt)}
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               <TonePill size="sm" tone={status.tone}>
                 {status.label}
               </TonePill>
-              <TonePill size="sm" tone={approval.tone}>
-                {approval.label}
+              <TonePill size="sm" tone={r.isOnline ? "success" : "neutral"}>
+                {r.isOnline ? "Online" : "Offline"}
               </TonePill>
+              {r.isDuesBlocked ? (
+                <TonePill size="sm" tone="primary">
+                  Blocked for dues
+                </TonePill>
+              ) : null}
+              {r.accountStatus && r.accountStatus !== "active" ? (
+                <TonePill size="sm" tone="primary">
+                  Account {r.accountStatus}
+                </TonePill>
+              ) : null}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="lg" asChild>
-            <a href={`tel:${r.phone.replace(/\s/g, "")}`}>
-              <IconPhone data-icon="inline-start" aria-hidden />
-              Call Driver
-            </a>
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant={suspended ? "outline" : "destructive"} size="lg">
-                {suspended ? (
-                  <IconRefresh data-icon="inline-start" aria-hidden />
-                ) : (
+          {r.phone ? (
+            <Button variant="outline" size="lg" asChild>
+              <a href={`tel:${r.phone}`}>
+                <IconPhone data-icon="inline-start" aria-hidden />
+                Call Rider
+              </a>
+            </Button>
+          ) : null}
+
+          {r.approvalStatus === "approved" ? (
+            <ReasonDialog
+              trigger={
+                <Button type="button" variant="destructive" size="lg">
                   <IconBan data-icon="inline-start" aria-hidden />
-                )}
-                {suspended ? "Reinstate Rider" : "Suspend Rider"}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  {suspended ? `Reinstate ${r.name}?` : `Suspend ${r.name}?`}
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  {suspended
-                    ? "They will be able to go online and accept bookings again."
-                    : "They will be taken offline and cannot accept bookings until reinstated. Any trip in progress should be reassigned first."}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant={suspended ? "default" : "destructive"}
-                  onClick={toggleSuspend}
-                >
-                  {suspended ? "Reinstate" : "Suspend"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+                  Suspend Rider
+                </Button>
+              }
+              title={`Suspend ${r.name}?`}
+              description="They are taken offline at once and cannot accept bookings until reactivated. Reassign any ride in progress first."
+              confirmLabel="Suspend"
+              destructive
+              reasonHint="Saved in the audit log and shown to the rider."
+              successMessage={`${r.name} suspended`}
+              onConfirm={(reason) =>
+                setRiderStatus({
+                  rider_id: r.id,
+                  approval_status: "suspended",
+                  reason,
+                })
+              }
+            />
+          ) : r.approvalStatus === "suspended" ? (
+            <ReasonDialog
+              trigger={
+                <Button type="button" size="lg">
+                  <IconRefresh data-icon="inline-start" aria-hidden />
+                  Reactivate Rider
+                </Button>
+              }
+              title={`Reactivate ${r.name}?`}
+              description="They can go online and accept bookings again."
+              confirmLabel="Reactivate"
+              reason="optional"
+              reasonHint="Saved in the audit log."
+              successMessage={`${r.name} reactivated`}
+              onConfirm={(reason) =>
+                setRiderStatus({
+                  rider_id: r.id,
+                  approval_status: "approved",
+                  reason: reason || undefined,
+                })
+              }
+            />
+          ) : r.applicationId ? (
+            <Button asChild size="lg">
+              <Link href={`/admin/rider-approvals/${r.applicationId}`}>
+                Review application
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </div>
+
+      {r.approvalStatus === "suspended" && r.suspensionReason ? (
+        <p className="rounded-lg bg-primary/5 px-3 py-2.5 text-sm">
+          <span className="font-semibold">Suspended: </span>
+          {r.suspensionReason}
+        </p>
+      ) : null}
     </header>
   )
 }

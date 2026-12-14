@@ -1,5 +1,11 @@
-import { IconCheck } from "@tabler/icons-react"
+"use client"
 
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { IconChevronRight } from "@tabler/icons-react"
+
+import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
+import { Button } from "@workspace/ui/components/button"
 import {
   TableBody,
   TableCell,
@@ -9,108 +15,103 @@ import {
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 
-import {
-  USER_STATUS_META,
-  type RegisteredUser,
-} from "@/lib/admin-users-content"
+import type { AdminUserRow } from "@/lib/admin/users"
+import { initials } from "@/lib/profile-content"
 
 import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
 import { TonePill } from "../tone-pill"
-import { UserStatusButton } from "./user-status-button"
+import { formatE164, formatJoined, USER_STATUS_META } from "./user-meta"
 
-export function UsersTable({
-  items,
-  activeId,
-  onOpen,
-  onToggleStatus,
-}: {
-  items: RegisteredUser[]
-  activeId: string | null
-  onOpen: (id: string) => void
-  onToggleStatus: (id: string) => void
-}) {
+/** Registered users; the arrow (or the row) opens the user's details page. */
+export function UsersTable({ items }: { items: AdminUserRow[] }) {
+  const router = useRouter()
+
   return (
-    <AdminTableCard minWidth="44rem">
+    <AdminTableCard minWidth="42rem">
       <TableHeader>
         <TableRow>
           <TableHead className={ADMIN_TH}>User</TableHead>
-          <TableHead className={ADMIN_TH}>Blood</TableHead>
-          <TableHead className={ADMIN_TH}>City</TableHead>
-          <TableHead className={ADMIN_TH}>Verified Phone</TableHead>
+          <TableHead className={ADMIN_TH}>Mobile</TableHead>
+          <TableHead className={ADMIN_TH}>Role</TableHead>
+          <TableHead className={ADMIN_TH}>Joined</TableHead>
           <TableHead className={ADMIN_TH}>Status</TableHead>
-          <TableHead className={cn(ADMIN_TH, "text-right")}>Action</TableHead>
+          <TableHead className={cn(ADMIN_TH, "w-12")}>
+            <span className="sr-only">Details</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {items.length === 0 ? (
-          <TableRow className="hover:bg-transparent">
-            <TableCell
-              colSpan={6}
-              className="py-10 text-center text-muted-foreground"
+        {items.map((u) => {
+          const status = USER_STATUS_META[u.status]
+          const name = u.name || "Unnamed user"
+          const href = `/admin/users/${u.id}`
+          return (
+            <TableRow
+              key={u.id}
+              className="group cursor-pointer"
+              // Mouse convenience; keyboard users tab to the arrow link.
+              onClick={() => router.push(href)}
             >
-              No users match this search.
-            </TableCell>
-          </TableRow>
-        ) : (
-          items.map((u) => {
-            const active = u.id === activeId
-            return (
-              <TableRow
-                key={u.id}
-                data-state={active ? "selected" : undefined}
-                className={cn(
-                  "cursor-pointer data-[state=selected]:bg-secondary/60",
-                  active && "shadow-[inset_3px_0_0_var(--primary)]"
-                )}
-                onClick={() => onOpen(u.id)}
-              >
-                <TableCell className="py-3">
-                  <button
-                    type="button"
-                    className="grid gap-0.5 text-left outline-none focus-visible:underline"
-                    aria-pressed={active}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onOpen(u.id)
-                    }}
-                  >
-                    <span className="font-semibold">{u.name}</span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {u.id}
+              <TableCell className="py-3">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Avatar className="size-9">
+                    <AvatarFallback className="bg-primary-container text-xs font-semibold text-primary">
+                      {initials(name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="grid min-w-0">
+                    <span className="truncate font-semibold">{name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {u.email ?? "No email"}
                     </span>
-                  </button>
-                </TableCell>
-                <TableCell className="font-mono font-semibold text-primary">
-                  {u.bloodGroup}
-                </TableCell>
-                <TableCell>{u.city}</TableCell>
-                <TableCell className="font-mono text-sm whitespace-nowrap">
-                  <span className="inline-flex items-center gap-1.5">
-                    {u.phone}
-                    {u.phoneVerified ? (
-                      <IconCheck
-                        className="size-4 text-success"
-                        aria-label="Verified"
-                      />
-                    ) : null}
                   </span>
-                </TableCell>
-                <TableCell>
-                  <TonePill size="sm" tone={USER_STATUS_META[u.status].tone}>
-                    {USER_STATUS_META[u.status].label}
+                </span>
+              </TableCell>
+              <TableCell className="font-mono text-sm whitespace-nowrap">
+                {formatE164(u.phone)}
+              </TableCell>
+              <TableCell>
+                <span className="inline-flex flex-wrap gap-1">
+                  <TonePill
+                    size="sm"
+                    tone={u.role === "admin" ? "tertiary" : "neutral"}
+                  >
+                    {u.role === "admin" ? "Admin" : "User"}
                   </TonePill>
-                </TableCell>
-                <TableCell className="text-right">
-                  <UserStatusButton
-                    status={u.status}
-                    name={u.name}
-                    onToggle={() => onToggleStatus(u.id)}
-                  />
-                </TableCell>
-              </TableRow>
-            )
-          })
-        )}
+                  {u.isRider ? (
+                    <TonePill size="sm" tone="warning">
+                      Rider
+                    </TonePill>
+                  ) : null}
+                </span>
+              </TableCell>
+              <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
+                {formatJoined(u.createdAt)}
+              </TableCell>
+              <TableCell>
+                <TonePill size="sm" tone={status.tone}>
+                  {status.label}
+                </TonePill>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground group-hover:bg-secondary group-hover:text-primary"
+                >
+                  <Link
+                    href={href}
+                    aria-label={`View details of ${name}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconChevronRight aria-hidden />
+                  </Link>
+                </Button>
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </AdminTableCard>
   )

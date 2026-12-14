@@ -5,31 +5,39 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 
-import { formatJoined, type Rider } from "@/lib/admin-riders-content"
+import { formatDay, formatPaise, timeAgo } from "@/lib/admin/rider-meta"
+import type { RiderDetail } from "@/lib/admin/riders"
 
-import { formatValue } from "../format"
-
-export function RiderStats({ rider: r }: { rider: Rider }) {
+export function RiderStats({ rider: r }: { rider: RiderDetail }) {
+  const maxUnpaid = r.eligibility?.dues_summary.max_unpaid_cash_rides
   const stats = [
     {
-      label: "Rating",
-      value: `${r.rating.toFixed(1)} ★`,
-      note: `${formatValue(r.ratingCount, "count")} ratings`,
+      label: "Commission Due",
+      value: formatPaise(r.commissionDuePaise),
+      note: r.lastCommissionSettledAt
+        ? `Last paid ${formatDay(r.lastCommissionSettledAt)}`
+        : "Never settled",
     },
     {
-      label: "Total Trips",
-      value: formatValue(r.trips, "count"),
-      note: `Since ${formatJoined(r.joined)}`,
+      label: "Unpaid Cash Rides",
+      value: maxUnpaid
+        ? `${r.unpaidCashRides} / ${maxUnpaid}`
+        : String(r.unpaidCashRides),
+      note: r.isDuesBlocked
+        ? "Blocked until dues are paid"
+        : "Blocked when the limit is reached",
     },
     {
-      label: "Lifetime Earnings",
-      value: formatValue(r.earnings.lifetime, "inr"),
-      note: `${formatValue(r.earnings.thisMonth, "inr")} this month`,
+      label: "Online Earnings Payable",
+      value: formatPaise(r.onlineEarningsPayablePaise),
+      note: "Owed to the rider for online rides",
     },
     {
-      label: "Pending Payout",
-      value: formatValue(r.earnings.pendingPayout, "inr"),
-      note: `via ${r.payout.method}`,
+      label: "Last Location",
+      value: timeAgo(r.lastLocationAt),
+      note: r.lastOnlineAt
+        ? `Last online ${timeAgo(r.lastOnlineAt)}`
+        : "Never online",
     },
   ]
 

@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { IconDeviceDesktop, IconKey, IconLogout } from "@tabler/icons-react"
 import { toast } from "sonner"
 
@@ -19,13 +20,29 @@ import {
   ItemTitle,
 } from "@workspace/ui/components/item"
 
-import { ADMIN_USER } from "@/lib/admin-dashboard-content"
+import { createClient } from "@/lib/supabase/client"
 
-const notConnected = {
-  description: "Sign-in isn't connected yet, so this is a preview.",
-}
+export function AdminSecurityCard({
+  lastSignIn,
+}: {
+  /** Already formatted, or null when unknown. */
+  lastSignIn: string | null
+}) {
+  const [pending, startTransition] = React.useTransition()
 
-export function AdminSecurityCard() {
+  function signOutOthers() {
+    startTransition(async () => {
+      const { error } = await createClient().auth.signOut({ scope: "others" })
+      if (error) {
+        toast.error("Other devices were not signed out", {
+          description: "Please try again.",
+        })
+        return
+      }
+      toast.success("Other devices are signed out")
+    })
+  }
+
   return (
     <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
       <CardHeader>
@@ -41,33 +58,29 @@ export function AdminSecurityCard() {
           </ItemMedia>
           <ItemContent>
             <ItemTitle className="font-semibold">Last sign-in</ItemTitle>
-            <ItemDescription>{ADMIN_USER.lastSignIn}</ItemDescription>
+            <ItemDescription>{lastSignIn ?? "Not available"}</ItemDescription>
           </ItemContent>
         </Item>
         <div className="grid grid-cols-1 gap-2 @xs/security:grid-cols-2">
-          {/* TODO(auth): call Supabase resetPasswordForEmail. */}
           <Button
             type="button"
             variant="outline"
             className="h-10"
             onClick={() =>
-              toast.info(
-                `A reset link will go to ${ADMIN_USER.email}`,
-                notConnected
-              )
+              toast.info("Password changes are handled by a Super Admin.", {
+                description: "Ask them to send you a reset link.",
+              })
             }
           >
             <IconKey aria-hidden />
             Change Password
           </Button>
-          {/* TODO(auth): call Supabase signOut({ scope: "others" }). */}
           <Button
             type="button"
             variant="outline"
             className="h-10"
-            onClick={() =>
-              toast.info("Other devices will be signed out", notConnected)
-            }
+            disabled={pending}
+            onClick={signOutOthers}
           >
             <IconLogout aria-hidden />
             Sign Out Others

@@ -1,20 +1,14 @@
 "use client"
 
-import {
-  IconBuildingCommunity,
-  IconDroplet,
-  IconMail,
-  IconMapPin,
-  IconPhone,
-  IconUser,
-} from "@tabler/icons-react"
+import { IconDroplet, IconMail, IconPhone, IconUser } from "@tabler/icons-react"
 
-import { donorProfileSchema } from "@workspace/shared/schemas"
+import { profileUpdateSchema } from "@workspace/shared/schemas"
 
 import {
   type DetailField,
   EditableDetailsCard,
 } from "@/components/account/editable-details-card"
+import { updateMyProfile } from "@/lib/profile/actions"
 import { bloodGroupLabel } from "@/lib/profile-content"
 import { SITE } from "@/lib/site-content"
 
@@ -38,10 +32,10 @@ const FIELDS: DetailField[] = [
     label: "Mobile Number",
     icon: IconPhone,
     locked: true,
-    verified: true,
     prefix: "+91",
     mono: true,
-    display: (phone) => `${phone.slice(0, 5)} ${phone.slice(5)}`,
+    display: (phone) =>
+      phone ? `${phone.slice(0, 5)} ${phone.slice(5)}` : "Not added",
     help: <>Your sign-in number. To change it, call {helpline}.</>,
   },
   {
@@ -49,20 +43,9 @@ const FIELDS: DetailField[] = [
     label: "Email Address",
     icon: IconMail,
     type: "email",
-    autoComplete: "email",
-  },
-  {
-    name: "city",
-    label: "City",
-    icon: IconBuildingCommunity,
-    autoComplete: "address-level2",
-    required: true,
-  },
-  {
-    name: "area",
-    label: "Area / Locality",
-    icon: IconMapPin,
-    required: true,
+    locked: true,
+    display: (email) => email || "Not added",
+    help: <>Your sign-in email. To change it, call {helpline}.</>,
   },
   {
     name: "bloodGroup",
@@ -80,6 +63,28 @@ const FIELDS: DetailField[] = [
   },
 ]
 
+/**
+ * `EditableDetailsCard` uses form field names (`fullName`); the backend
+ * schema uses column names (`full_name`). Validate with the shared schema and
+ * report issues under the form field name.
+ */
+const nameSchema = {
+  safeParse(data: unknown) {
+    const fullName = (data as Record<string, string>).fullName ?? ""
+    const result = profileUpdateSchema.safeParse({ full_name: fullName })
+    if (result.success) return { success: true as const }
+    return {
+      success: false as const,
+      error: {
+        issues: result.error.issues.map((issue) => ({
+          path: ["fullName"],
+          message: issue.message,
+        })),
+      },
+    }
+  },
+}
+
 export function ProfileForm() {
   return (
     <EditableDetailsCard
@@ -87,13 +92,14 @@ export function ProfileForm() {
       title="Personal Details"
       description="Keep these current so coordinators can reach you quickly."
       fields={FIELDS}
-      schema={donorProfileSchema}
-      // TODO(auth): update the donor row in Supabase with the saved values.
-      savedMessage={{
-        title: "Profile updated",
-        description:
-          "Shown here only: accounts aren't connected yet, so this isn't saved online.",
+      schema={nameSchema}
+      onSave={async (values) => {
+        const result = await updateMyProfile({
+          full_name: values.fullName ?? "",
+        })
+        return "error" in result ? result.error : null
       }}
+      savedMessage={{ title: "Profile updated" }}
     />
   )
 }

@@ -21,7 +21,9 @@ export function SignupStepper({
 }: SignupStepperProps) {
   const numbered = steps.length - 1
   const isDone = current === numbered
-  const percent = Math.round((Math.min(current + 1, numbered) / numbered) * 100)
+  // Share of numbered steps already finished: 0% on the first step, 100%
+  // only once every step is done.
+  const percent = Math.round((Math.min(current, numbered) / numbered) * 100)
   const heading = isDone
     ? `All ${numbered} steps done · ${steps[current]?.title}`
     : `Step ${current + 1} of ${numbered} · ${steps[current]?.title}`

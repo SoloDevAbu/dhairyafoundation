@@ -1,15 +1,9 @@
 import {
-  IconCreditCard,
-  IconDropletHeart,
-  IconFirstAidKit,
-  IconHeartHandshake,
   IconLock,
   IconReceiptTax,
   IconReportMoney,
   type TablerIcon,
 } from "@tabler/icons-react"
-
-import type { DONATION_CAUSES } from "@workspace/shared/constants"
 
 /**
  * Donate page content.
@@ -25,13 +19,6 @@ export const DONATE_INTRO = {
     "Your gift funds blood donation camps, emergency donor matching and surgery bills for families who cannot afford them. Every rupee is tracked and reported.",
 }
 
-export const CAUSE_ICONS: Record<(typeof DONATION_CAUSES)[number], TablerIcon> =
-  {
-    blood_support: IconDropletHeart,
-    medical_aid: IconFirstAidKit,
-    most_needed: IconHeartHandshake,
-  }
-
 /** What each suggested amount pays for. */
 export const AMOUNT_IMPACT: Record<number, string> = {
   500: "Screens 2 donors at a camp",
@@ -39,12 +26,6 @@ export const AMOUNT_IMPACT: Record<number, string> = {
   2500: "Runs a donor-matching drive",
   5000: "Supports 1 ICU day for a patient",
 }
-
-export const IMPACT_POINTS = [
-  { value: "₹500", label: "Health screening kits for 2 first-time donors" },
-  { value: "₹2,500", label: "Cold-chain transport for an emergency unit" },
-  { value: "₹10,000", label: "Covers a full community blood camp setup" },
-]
 
 export const TRUST_POINTS: {
   title: string
@@ -66,23 +47,21 @@ export const TRUST_POINTS: {
     description: "Audited accounts and quarterly impact reports.",
     icon: IconReportMoney,
   },
-  {
-    title: "Every way to pay",
-    description: "UPI, debit & credit cards, net banking and wallets.",
-    icon: IconCreditCard,
-  },
 ]
+
+/** Methods Razorpay Checkout offers, shown under the pay button. */
+export const PAYMENT_METHODS = [
+  "UPI",
+  "Credit / Debit Card",
+  "Net Banking",
+  "Wallets",
+] as const
 
 export const DONATE_FAQS = [
   {
     question: "Is my donation tax-deductible?",
     answer:
       "Yes. Donations are eligible for a 50% deduction under Section 80G of the Income Tax Act. Tick “I want an 80G tax receipt” and enter your PAN and address so we can issue it.",
-  },
-  {
-    question: "Can I cancel a monthly donation?",
-    answer:
-      "Yes, at any time. Use the link in your monthly receipt email, or call our helpline and we will stop the mandate the same day.",
   },
   {
     question: "Why do you need my PAN?",

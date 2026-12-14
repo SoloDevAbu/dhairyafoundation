@@ -1,123 +1,95 @@
 "use client"
 
-import * as React from "react"
-import { IconSearch } from "@tabler/icons-react"
-import { toast } from "sonner"
+import { usePathname } from "next/navigation"
+import { IconUsers } from "@tabler/icons-react"
 
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group"
+import type { AccountStatus } from "@workspace/shared"
 
-import type { RegisteredUser } from "@/lib/admin-users-content"
+import type { UsersPage, UserStatusCounts } from "@/lib/admin/users"
 
+import { AdminEmptyState } from "../admin-empty-state"
+import { AdminFilterTabs, AdminListToolbar } from "../admin-filter-tabs"
+import { AdminPagination } from "../admin-pagination"
+import { AdminSearch } from "../admin-search"
 import { SectionHeader } from "../section-header"
-import { UserDetailPanel } from "./user-detail-panel"
+import { USER_STATUS_META } from "./user-meta"
 import { UsersTable } from "./users-table"
 
+const STATUS_TABS: { value: AccountStatus | null; label: string }[] = [
+  { value: null, label: "All" },
+  { value: "active", label: USER_STATUS_META.active.label },
+  { value: "suspended", label: USER_STATUS_META.suspended.label },
+  { value: "deactivated", label: USER_STATUS_META.deactivated.label },
+]
+
 export function UsersWorkspace({
-  initialUsers,
+  data,
+  query,
+  status,
+  counts,
 }: {
-  initialUsers: RegisteredUser[]
+  data: UsersPage
+  query: string
+  status: AccountStatus | null
+  counts: UserStatusCounts | null
 }) {
-  // TODO(data): replace local state with Supabase mutations.
-  const [users, setUsers] = React.useState(initialUsers)
-  const [query, setQuery] = React.useState("")
-  const [activeId, setActiveId] = React.useState<string | null>(
-    initialUsers[0]?.id ?? null
-  )
-  const panelRef = React.useRef<HTMLDivElement>(null)
+  const pathname = usePathname()
+  const filtered = Boolean(query || status)
 
-  const visible = React.useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const digits = q.replace(/\D/g, "")
-    if (!q) return users
-    return users.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.city.toLowerCase().includes(q) ||
-        u.id.toLowerCase().includes(q) ||
-        (digits.length > 0 && u.phone.replace(/\D/g, "").includes(digits))
-    )
-  }, [users, query])
-
-  const active = users.find((u) => u.id === activeId) ?? null
-
-  const openUser = (id: string) => {
-    setActiveId(id)
-    // When the panel sits below the list, bring it into view.
-    requestAnimationFrame(() =>
-      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-    )
-  }
-
-  const toggleStatus = (id: string) => {
-    const user = users.find((u) => u.id === id)
-    if (!user) return
-    const status = user.status === "blocked" ? "active" : "blocked"
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status } : u)))
-    toast.success(
-      `${user.name} ${status === "blocked" ? "blocked" : "unblocked"}`,
-      {
-        description:
-          status === "blocked"
-            ? "They can no longer book ambulances or sign in."
-            : "Their account access is restored.",
-      }
-    )
+  /** URL for this list with some filters changed. */
+  const listHref = (next: { status?: AccountStatus | null; page?: number }) => {
+    const params = new URLSearchParams()
+    const q = query
+    const s = next.status === undefined ? status : next.status
+    if (q) params.set("q", q)
+    if (s) params.set("status", s)
+    if (next.page && next.page > 1) params.set("page", String(next.page))
+    const qs = params.toString()
+    return qs ? `${pathname}?${qs}` : pathname
   }
 
   return (
     <>
       <SectionHeader
         as="page"
-        title="Registered Users (Website & App)"
-        description="Citizens and patients registered on the website or ambulance app."
-        action={
-          <InputGroup className="h-10 w-full bg-card sm:w-72">
-            <InputGroupAddon>
-              <IconSearch aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              placeholder="Search name, city, or phone…"
-              aria-label="Search users by name, city or phone"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </InputGroup>
-        }
+        title="Registered Users"
+        description="Everyone with an account on the website or the ambulance app. Open a user to see their details or change their access."
       />
 
-      <div className="@container">
-        <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,1fr)]">
-          <div className="grid gap-3">
-            <UsersTable
-              items={visible}
-              activeId={activeId}
-              onOpen={openUser}
-              onToggleStatus={toggleStatus}
-            />
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              Showing {visible.length} of {users.length} users.
-            </p>
-          </div>
+      <AdminListToolbar>
+        <AdminFilterTabs
+          label="Filter by account status"
+          tabs={STATUS_TABS.map((tab) => ({
+            label: tab.label,
+            href: listHref({ status: tab.value, page: 1 }),
+            selected: tab.value === status,
+            count: counts?.[tab.value ?? "all"],
+          }))}
+        />
+        <AdminSearch
+          className="sm:w-80"
+          placeholder="Search name, email or phone"
+          label="Search users by name, email or phone"
+        />
+      </AdminListToolbar>
 
-          <div ref={panelRef} className="scroll-mt-20 @4xl:sticky @4xl:top-20">
-            {active ? (
-              <UserDetailPanel
-                key={active.id}
-                user={active}
-                onToggleStatus={() => toggleStatus(active.id)}
-              />
-            ) : (
-              <p className="rounded-xl bg-card p-6 text-sm text-muted-foreground ring-1 ring-foreground/10">
-                Select a user to see their bookings and payments.
-              </p>
-            )}
-          </div>
-        </div>
+      <div className="grid gap-4">
+        {data.rows.length === 0 ? (
+          <AdminEmptyState
+            icon={IconUsers}
+            title={filtered ? "No users match these filters" : "No users yet"}
+            clearHref={filtered ? pathname : undefined}
+          />
+        ) : (
+          <UsersTable items={data.rows} />
+        )}
+        <AdminPagination
+          page={data.page}
+          pageSize={data.pageSize}
+          total={data.total}
+          hrefFor={(page) => listHref({ page })}
+          itemLabel="users"
+        />
       </div>
     </>
   )

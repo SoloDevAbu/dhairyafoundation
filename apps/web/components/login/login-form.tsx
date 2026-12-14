@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { IconAlertTriangle, IconEye, IconEyeOff } from "@tabler/icons-react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 
@@ -47,7 +46,11 @@ import {
 } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { DEMO_ACCOUNT, isDemoLogin } from "@/lib/demo-auth"
+import {
+  requestPhoneOtp,
+  signInWithEmail as signInWithEmailAction,
+  verifyPhoneOtp,
+} from "@/lib/auth/actions"
 import { SIGNUP_HREF, SITE } from "@/lib/site-content"
 
 type Errors = Partial<Record<"phone" | "otp" | "email" | "password", string>>
@@ -63,15 +66,24 @@ function firstErrors(issues: { path: PropertyKey[]; message: string }[]) {
   return errors
 }
 
-export function LoginForm() {
-  const router = useRouter()
+type LoginFormProps = {
+  /** Same-site path to open after sign-in (checked again on the server). */
+  next?: string
+  /** Message to show on load, e.g. when an inactive account was signed out. */
+  initialError?: string
+}
+
+export function LoginForm({ next, initialError }: LoginFormProps) {
   const [errors, setErrors] = React.useState<Errors>({})
+  const [formError, setFormError] = React.useState<string | null>(
+    initialError ?? null
+  )
+  const [pending, startTransition] = React.useTransition()
   const [phone, setPhone] = React.useState("")
   const [otp, setOtp] = React.useState("")
   const [otpSentTo, setOtpSentTo] = React.useState<string | null>(null)
   const [secondsLeft, setSecondsLeft] = React.useState(0)
   const [showPassword, setShowPassword] = React.useState(false)
-  const [notice, setNotice] = React.useState(false)
 
   React.useEffect(() => {
     if (secondsLeft <= 0) return
@@ -80,48 +92,56 @@ export function LoginForm() {
   }, [secondsLeft])
 
   function sendOtp() {
-    setNotice(false)
+    setFormError(null)
     const result = otpRequestSchema.safeParse({ phone })
     if (!result.success) {
       setErrors(firstErrors(result.error.issues))
       return
     }
     setErrors({})
-    // TODO(auth): supabase.auth.signInWithOtp({ phone: `+91${result.data.phone}` })
-    setOtpSentTo(result.data.phone)
-    setOtp("")
-    setSecondsLeft(OTP_RESEND_SECONDS)
+    startTransition(async () => {
+      const response = await requestPhoneOtp({ phone })
+      if ("error" in response) {
+        setFormError(response.error)
+        return
+      }
+      setOtpSentTo(result.data.phone)
+      setOtp("")
+      setSecondsLeft(OTP_RESEND_SECONDS)
+    })
   }
 
   function verifyOtp(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setFormError(null)
     const result = otpVerifySchema.safeParse({ phone, otp })
     if (!result.success) {
       setErrors(firstErrors(result.error.issues))
-      setNotice(false)
       return
     }
     setErrors({})
-    // TODO(auth): supabase.auth.verifyOtp({ phone, token: otp, type: "sms" })
-    setNotice(true)
+    startTransition(async () => {
+      // Redirects on success; only an error comes back.
+      const response = await verifyPhoneOtp({ phone, otp }, next)
+      if ("error" in response) setFormError(response.error)
+    })
   }
 
   function signInWithEmail(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setFormError(null)
     const data = new FormData(event.currentTarget)
     const result = emailLoginSchema.safeParse(Object.fromEntries(data))
     if (!result.success) {
       setErrors(firstErrors(result.error.issues))
-      setNotice(false)
       return
     }
     setErrors({})
-    if (DEMO_ACCOUNT && isDemoLogin(result.data.email, result.data.password)) {
-      router.push(DEMO_ACCOUNT.redirectTo)
-      return
-    }
-    // TODO(auth): supabase.auth.signInWithPassword(result.data)
-    setNotice(true)
+    startTransition(async () => {
+      // Redirects on success; only an error comes back.
+      const response = await signInWithEmailAction(result.data, next)
+      if ("error" in response) setFormError(response.error)
+    })
   }
 
   const invalid = (name: keyof Errors) =>
@@ -142,11 +162,6 @@ export function LoginForm() {
         <CardDescription>
           Use your email & password, or a quick mobile OTP.
         </CardDescription>
-        {DEMO_ACCOUNT ? (
-          <p className="mt-2 rounded-lg border border-dashed border-tertiary/40 bg-tertiary-container/40 px-3 py-2 font-mono text-xs text-tertiary">
-            Dev test account: {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password}
-          </p>
-        ) : null}
       </CardHeader>
 
       <CardContent>
@@ -154,7 +169,7 @@ export function LoginForm() {
           defaultValue="email"
           onValueChange={() => {
             setErrors({})
-            setNotice(false)
+            setFormError(null)
           }}
           className="gap-5"
         >
@@ -219,9 +234,10 @@ export function LoginForm() {
                 <Button
                   type="submit"
                   size="lg"
+                  disabled={pending}
                   className="h-12 w-full text-base"
                 >
-                  Sign In
+                  {pending ? "Signing In…" : "Sign In"}
                 </Button>
               </FieldGroup>
             </form>
@@ -257,7 +273,7 @@ export function LoginForm() {
                       variant="outline"
                       size="lg"
                       onClick={sendOtp}
-                      disabled={secondsLeft > 0}
+                      disabled={pending || secondsLeft > 0}
                       className="h-11 shrink-0 border-primary px-3 text-primary hover:bg-primary-container hover:text-primary"
                     >
                       {otpSentTo ? "Resend" : "Send OTP"}
@@ -316,23 +332,28 @@ export function LoginForm() {
                 <Button
                   type="submit"
                   size="lg"
+                  disabled={pending || !otpSentTo}
                   className="h-12 w-full text-base"
                 >
-                  Verify & Sign In
+                  {pending ? "Verifying…" : "Verify & Sign In"}
                 </Button>
               </FieldGroup>
             </form>
           </TabsContent>
         </Tabs>
 
-        {notice ? (
-          <Alert variant="destructive" className="mt-4 px-4 py-3">
+        {formError ? (
+          <Alert
+            variant="destructive"
+            className="mt-4 px-4 py-3"
+            aria-live="assertive"
+          >
             <IconAlertTriangle aria-hidden />
             <AlertTitle className="font-semibold">
-              Sign-in is not connected yet.
+              We couldn&apos;t sign you in
             </AlertTitle>
             <AlertDescription className="text-foreground">
-              Accounts are coming soon. For urgent help call{" "}
+              {formError} For urgent help call{" "}
               <a href={SITE.helplineHref} className="font-semibold">
                 {SITE.helpline}
               </a>

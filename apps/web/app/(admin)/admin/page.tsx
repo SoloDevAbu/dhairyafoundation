@@ -26,8 +26,8 @@ import {
   RECENT_ACTIVITY,
   REQUESTS_BY_BLOOD_GROUP,
   REQUESTS_BY_CITY,
-  URGENT_BLOOD_REQUESTS,
 } from "@/lib/admin-dashboard-content"
+import { listUrgentOpenRequests } from "@/lib/admin/blood"
 
 export const metadata: Metadata = {
   title: "Operations Dashboard",
@@ -63,7 +63,8 @@ function ChartFigure({
 
 const CRITICAL_BADGE = "ring-1 ring-destructive/20"
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  const urgentRequests = await listUrgentOpenRequests()
   const donationsLakh = (sum(DONATIONS_7_DAYS) / 100_000).toFixed(2)
   const bookingsToday = BOOKINGS_PER_DAY.at(-1)?.value ?? 0
   const aidThisMonth = AID_DISBURSED_BY_MONTH.at(-1)?.value ?? 0
@@ -209,11 +210,11 @@ export default function AdminDashboardPage() {
             title="Live Urgent Blood Requests"
             action={
               <Badge variant="destructive" className={CRITICAL_BADGE}>
-                {URGENT_BLOOD_REQUESTS.length} Critical
+                {urgentRequests.length} Open
               </Badge>
             }
           >
-            <UrgentBloodRequestList items={URGENT_BLOOD_REQUESTS} />
+            <UrgentBloodRequestList items={urgentRequests} />
           </DashboardCard>
           <DashboardCard title="Recent Activity Feed">
             <ActivityFeed items={RECENT_ACTIVITY} />

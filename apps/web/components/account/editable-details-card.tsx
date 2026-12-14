@@ -145,8 +145,13 @@ type EditableDetailsCardProps = {
   description: string
   fields: DetailField[]
   schema: Schema
-  /** Called with the edited values after they pass validation. */
-  onSave?: (values: DetailValues) => void
+  /**
+   * Called with the edited values after they pass validation. Return (or
+   * resolve to) an error message to keep the card open and show it.
+   */
+  onSave?: (
+    values: DetailValues
+  ) => void | string | null | Promise<void | string | null>
   /** Toast shown after saving. */
   savedMessage?: { title: string; description?: string }
   className?: string
@@ -168,6 +173,7 @@ export function EditableDetailsCard({
 }: EditableDetailsCardProps) {
   const { values, setValues, editing, setEditing } = useAccountDetails()
   const [errors, setErrors] = React.useState<Record<string, string>>({})
+  const [saving, setSaving] = React.useState(false)
   const formRef = React.useRef<HTMLFormElement>(null)
   const editButtonRef = React.useRef<HTMLButtonElement>(null)
   const headingId = `${id}-title`
@@ -186,7 +192,7 @@ export function EditableDetailsCard({
     requestAnimationFrame(() => editButtonRef.current?.focus())
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const submitted: DetailValues = {}
@@ -210,8 +216,16 @@ export function EditableDetailsCard({
     }
 
     const nextValues = { ...values, ...submitted }
+    if (onSave) {
+      setSaving(true)
+      const failure = await onSave(nextValues)
+      setSaving(false)
+      if (failure) {
+        toast.error("Changes not saved", { description: failure })
+        return
+      }
+    }
     setValues(nextValues)
-    onSave?.(nextValues)
     toast.success(savedMessage.title, {
       description: savedMessage.description,
     })
@@ -285,10 +299,11 @@ export function EditableDetailsCard({
             <Button
               type="submit"
               size="lg"
+              disabled={saving}
               className="h-11 w-full px-5 sm:w-auto"
             >
               <IconDeviceFloppy aria-hidden />
-              Save Changes
+              {saving ? "Saving…" : "Save Changes"}
             </Button>
           </CardFooter>
         </form>

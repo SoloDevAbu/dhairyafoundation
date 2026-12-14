@@ -7,7 +7,11 @@ import {
   IconUserCircle,
 } from "@tabler/icons-react"
 
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
 import {
   DropdownMenu,
@@ -25,18 +29,25 @@ import {
 import { Separator } from "@workspace/ui/components/separator"
 import { SidebarTrigger } from "@workspace/ui/components/sidebar"
 
-import { ADMIN_USER } from "@/lib/admin-dashboard-content"
+import type { AdminIdentity } from "@/lib/auth/admin-identity"
+import { signOut } from "@/lib/auth/actions"
 import { initials } from "@/lib/profile-content"
 
+import { AdminBreadcrumbs } from "./admin-breadcrumbs"
 import { ThemeToggle } from "./theme-toggle"
 
-export function AdminTopbar() {
+export function AdminTopbar({ admin }: { admin: AdminIdentity }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-card/95 px-3 backdrop-blur supports-backdrop-filter:bg-card/80 sm:gap-3 sm:px-6 print:hidden">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 h-5!" />
 
-      <form role="search" className="min-w-0 flex-1 md:max-w-md">
+      <AdminBreadcrumbs className="hidden min-w-0 flex-1 md:block" />
+
+      <form
+        role="search"
+        className="min-w-0 flex-1 md:w-64 md:flex-none xl:w-80"
+      >
         {/* TODO(admin): hook up global search. */}
         <InputGroup className="h-10 border-primary/15 bg-secondary/70 dark:bg-input/30">
           <InputGroupAddon>
@@ -44,13 +55,13 @@ export function AdminTopbar() {
           </InputGroupAddon>
           <InputGroupInput
             type="search"
-            placeholder="Search donors, riders, bookings, or request IDs…"
+            placeholder="Search donors, riders, bookings…"
             aria-label="Search donors, riders and bookings"
           />
         </InputGroup>
       </form>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <ThemeToggle />
 
         <DropdownMenu>
@@ -58,17 +69,22 @@ export function AdminTopbar() {
             <Button
               variant="ghost"
               className="h-11 gap-2.5 rounded-full pr-2 pl-1 sm:pl-1.5"
-              aria-label={`Account menu for ${ADMIN_USER.name}`}
+              aria-label={`Account menu for ${admin.name}`}
             >
               <Avatar className="size-9">
+                {admin.avatarUrl ? (
+                  <AvatarImage src={admin.avatarUrl} alt="" />
+                ) : null}
                 <AvatarFallback className="bg-primary-container text-xs font-semibold text-primary">
-                  {initials(ADMIN_USER.name)}
+                  {initials(admin.name)}
                 </AvatarFallback>
               </Avatar>
-              <span className="hidden text-left leading-tight md:grid">
-                <span className="text-sm font-semibold">{ADMIN_USER.name}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {ADMIN_USER.role}
+              <span className="hidden max-w-52 text-left leading-tight md:grid">
+                <span className="truncate text-sm font-semibold">
+                  {admin.name}
+                </span>
+                <span className="truncate text-xs font-normal text-muted-foreground">
+                  {admin.email || admin.roleLabel}
                 </span>
               </span>
               <IconChevronDown
@@ -77,14 +93,19 @@ export function AdminTopbar() {
               />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuLabel className="grid gap-0.5 py-2">
-              <span className="text-sm font-semibold text-foreground">
-                {ADMIN_USER.name}
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <span className="truncate">{admin.name}</span>
+                <span className="shrink-0 rounded-full bg-primary-container px-2 py-0.5 text-[0.6875rem] font-semibold text-primary">
+                  {admin.roleLabel}
+                </span>
               </span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {ADMIN_USER.role}
-              </span>
+              {admin.email ? (
+                <span className="truncate text-xs font-normal text-muted-foreground">
+                  {admin.email}
+                </span>
+              ) : null}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
@@ -94,19 +115,22 @@ export function AdminTopbar() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/">
+              <a href="/" target="_blank" rel="noopener noreferrer">
                 <IconHome aria-hidden />
                 View Public Site
-              </Link>
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {/* TODO(auth): sign out via Supabase before redirecting. */}
-            <DropdownMenuItem asChild variant="destructive">
-              <Link href="/admin/login">
-                <IconLogout aria-hidden />
-                Sign Out
-              </Link>
-            </DropdownMenuItem>
+            {/* Signs out on the server so the session cookie is cleared. */}
+            <form action={signOut.bind(null, "/admin/login")}>
+              <DropdownMenuItem asChild variant="destructive">
+                <button type="submit" className="w-full">
+                  <IconLogout aria-hidden />
+                  Sign Out
+                </button>
+              </DropdownMenuItem>
+            </form>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

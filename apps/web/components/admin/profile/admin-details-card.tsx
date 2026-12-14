@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  IconBuildingHospital,
   IconMail,
   IconPhone,
   IconShieldCheck,
@@ -14,6 +13,8 @@ import {
   type DetailField,
   EditableDetailsCard,
 } from "@/components/account/editable-details-card"
+
+import { updateMyProfile } from "@/lib/profile/actions"
 
 import { ADMIN_DETAILS_ID } from "./admin-profile-hero"
 
@@ -49,7 +50,8 @@ const FIELDS: DetailField[] = [
     locked: true,
     prefix: "+91",
     mono: true,
-    display: (phone) => `${phone.slice(0, 5)} ${phone.slice(5)}`,
+    display: (phone) =>
+      phone ? `${phone.slice(0, 5)} ${phone.slice(5)}` : "Not added",
     help: askSuperAdmin,
   },
   {
@@ -58,14 +60,6 @@ const FIELDS: DetailField[] = [
     icon: IconShieldCheck,
     locked: true,
     help: "Roles are assigned on the server and can't be changed here.",
-  },
-  {
-    name: "desk",
-    label: "Coordination Desk",
-    icon: IconBuildingHospital,
-    locked: true,
-    help: askSuperAdmin,
-    wide: true,
   },
 ]
 
@@ -77,12 +71,13 @@ export function AdminDetailsCard() {
       description="How you appear to other coordinators in the console."
       fields={FIELDS}
       schema={profileUpdateSchema}
-      // TODO(auth): PATCH the admin's profiles row with { full_name }.
-      savedMessage={{
-        title: "Account details updated",
-        description:
-          "Shown here only: sign-in isn't connected yet, so this isn't saved online.",
+      onSave={async (values) => {
+        const result = await updateMyProfile({
+          full_name: values.full_name ?? "",
+        })
+        return "error" in result ? result.error : null
       }}
+      savedMessage={{ title: "Account details updated" }}
     />
   )
 }

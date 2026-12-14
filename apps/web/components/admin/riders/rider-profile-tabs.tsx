@@ -1,14 +1,26 @@
+import Link from "next/link"
+import { IconArrowRight, IconExternalLink } from "@tabler/icons-react"
+
+import { Button } from "@workspace/ui/components/button"
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
-import { cn } from "@workspace/ui/lib/utils"
 
-import { DOCUMENT_STATUS_META, type Rider } from "@/lib/admin-riders-content"
+import {
+  checklistProgress,
+  documentChecklist,
+  DOCUMENT_STATUS_META,
+  formatDateTime,
+  formatDay,
+  formatPaise,
+  formatPhone,
+  vehicleTypeLabel,
+} from "@/lib/admin/rider-meta"
+import type { RiderDetail } from "@/lib/admin/riders"
 
-import { formatDate, formatTime, formatValue } from "../format"
 import { TonePill } from "../tone-pill"
 
 const TRIGGER =
@@ -16,13 +28,9 @@ const TRIGGER =
 
 const TABS = [
   { value: "personal", label: "Personal Info" },
-  { value: "vehicle", label: "Vehicle Details" },
+  { value: "vehicle", label: "Vehicle" },
   { value: "documents", label: "Documents" },
-  { value: "payment", label: "Payment" },
-  { value: "trips", label: "Trip History" },
-  { value: "earnings", label: "Earnings" },
-  { value: "ratings", label: "Ratings & Complaints" },
-  { value: "activity", label: "Activity Log" },
+  { value: "dues", label: "Dues" },
 ] as const
 
 /** Tinted label/value tile. */
@@ -36,52 +44,19 @@ function Tile({
   return (
     <div className="grid content-start gap-1.5 rounded-lg bg-secondary/70 p-3.5">
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-      <dd className="font-mono text-sm">{children}</dd>
+      <dd className="text-sm font-medium break-words">{children}</dd>
     </div>
   )
 }
 
 function TileGrid({ children }: { children: React.ReactNode }) {
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</dl>
-  )
+  return <dl className="grid gap-3 sm:grid-cols-2">{children}</dl>
 }
-
-/** Rows inside a tinted list (documents, trips, complaints, activity). */
-function ListRows({ children }: { children: React.ReactNode }) {
-  return (
-    <ul className="divide-y overflow-hidden rounded-lg bg-secondary/40 ring-1 ring-border">
-      {children}
-    </ul>
-  )
-}
-
-function Row({
-  className,
-  children,
-}: {
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <li
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 py-2.5 text-sm",
-        className
-      )}
-    >
-      {children}
-    </li>
-  )
-}
-
-const Empty = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-sm text-muted-foreground">{children}</p>
-)
 
 /** The tabbed profile sections on a rider's detail page. */
-export function RiderProfileTabs({ rider: r }: { rider: Rider }) {
-  const openComplaints = r.complaints.filter((c) => !c.resolved).length
+export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
+  const items = documentChecklist(r.documents)
+  const progress = checklistProgress(items)
 
   return (
     <section
@@ -94,6 +69,9 @@ export function RiderProfileTabs({ rider: r }: { rider: Rider }) {
             {TABS.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className={TRIGGER}>
                 {t.label}
+                {t.value === "documents"
+                  ? ` (${progress.verified}/${progress.total})`
+                  : ""}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -101,160 +79,119 @@ export function RiderProfileTabs({ rider: r }: { rider: Rider }) {
 
         <TabsContent value="personal">
           <TileGrid>
-            <Tile label="Phone & Emergency Contact">
-              {r.phone}
-              <span className="mt-1 block text-xs text-muted-foreground">
-                {r.emergencyContact.name} ({r.emergencyContact.relation}) ·{" "}
-                {r.emergencyContact.phone}
+            <Tile label="Mobile">
+              <span className="font-mono">{formatPhone(r.phone)}</span>
+            </Tile>
+            <Tile label="Email">{r.email ?? "—"}</Tile>
+            <Tile label="Area">{r.cityArea ?? "—"}</Tile>
+            <Tile label="Experience">
+              {r.experienceYears === null
+                ? "—"
+                : `${r.experienceYears} year${r.experienceYears === 1 ? "" : "s"}`}
+            </Tile>
+            <Tile label="Emergency contact">
+              <span className="font-mono">
+                {formatPhone(r.emergencyContactPhone)}
               </span>
             </Tile>
-            <Tile label="Vehicle Registration">
-              {r.registration} ({r.vehicleModel})
+            <Tile label="Account">
+              {r.accountStatus
+                ? r.accountStatus[0]!.toUpperCase() + r.accountStatus.slice(1)
+                : "—"}
             </Tile>
-            <Tile label="Lifetime Earnings & Trips">
-              {formatValue(r.earnings.lifetime, "inr")} ·{" "}
-              {formatValue(r.trips, "count")} Trips
-            </Tile>
+            <Tile label="Approved on">{formatDay(r.approvedAt)}</Tile>
+            <Tile label="Registered">{formatDay(r.createdAt)}</Tile>
           </TileGrid>
+          <div className="mt-4">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/admin/users/${r.userId}`}>
+                Open user account
+                <IconArrowRight data-icon="inline-end" aria-hidden />
+              </Link>
+            </Button>
+          </div>
         </TabsContent>
 
         <TabsContent value="vehicle">
           <TileGrid>
-            <Tile label="Class & Model">
-              {r.vehicleClass} · {r.vehicleModel}
+            <Tile label="Vehicle number">
+              <span className="font-mono">{r.vehicleNumber}</span>
             </Tile>
-            <Tile label="Registration & Permit">
-              {r.registration} · valid till {formatDate(r.permitValidTill)}
-            </Tile>
-            <Tile label="On-board Equipment">
-              {r.vehicleEquipment.join(", ")}
-            </Tile>
-          </TileGrid>
-        </TabsContent>
-
-        <TabsContent value="documents">
-          <ListRows>
-            {r.documents.map((d) => (
-              <Row key={d.name}>
-                <span className="font-medium">{d.name}</span>
-                <span className="flex items-center gap-3">
-                  {d.expires ? (
-                    <span className="font-mono text-xs text-muted-foreground">
-                      Expires {formatDate(d.expires)}
-                    </span>
-                  ) : null}
-                  <TonePill
-                    size="sm"
-                    tone={DOCUMENT_STATUS_META[d.status].tone}
-                  >
-                    {DOCUMENT_STATUS_META[d.status].label}
-                  </TonePill>
-                </span>
-              </Row>
-            ))}
-          </ListRows>
-        </TabsContent>
-
-        <TabsContent value="payment">
-          <TileGrid>
-            <Tile label="Payout Method">{r.payout.method}</Tile>
-            <Tile label="Payout Account">{r.payout.account}</Tile>
-            <Tile label="Last Payout">
-              {r.payout.lastPayout
-                ? formatDate(r.payout.lastPayout)
-                : "None yet"}
+            <Tile label="Vehicle type">{vehicleTypeLabel(r.vehicleType)}</Tile>
+            <Tile label="Model">{r.vehicleModel ?? "—"}</Tile>
+            <Tile label="Driving license">
+              <span className="font-mono">{r.licenseNumber}</span>
             </Tile>
           </TileGrid>
         </TabsContent>
 
-        <TabsContent value="trips">
-          {r.recentTrips.length === 0 ? (
-            <Empty>No trips yet.</Empty>
-          ) : (
-            <ListRows>
-              {r.recentTrips.map((t) => (
-                <Row key={t.id}>
-                  <span className="grid gap-0.5">
-                    <span className="font-semibold">{t.id}</span>
-                    <span className="text-muted-foreground">
-                      {t.from} → {t.to}
-                    </span>
+        <TabsContent value="documents" className="grid gap-3">
+          <ul className="divide-y overflow-hidden rounded-lg bg-secondary/40 ring-1 ring-border">
+            {items.map((item) => {
+              const meta = DOCUMENT_STATUS_META[item.status]
+              return (
+                <li
+                  key={item.type}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 py-2.5 text-sm"
+                >
+                  <span className="grid">
+                    <span className="font-medium">{item.label}</span>
+                    {item.document ? (
+                      <span className="text-xs text-muted-foreground">
+                        Uploaded {formatDateTime(item.document.uploadedAt)}
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="grid justify-items-end gap-0.5 font-mono text-xs">
-                    <span className="font-semibold">
-                      {formatValue(t.fare, "inr")}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatDate(t.date)}
-                    </span>
+                  <span className="flex items-center gap-2">
+                    <TonePill size="sm" tone={meta.tone}>
+                      {meta.label}
+                    </TonePill>
+                    {item.document?.url ? (
+                      <Button asChild variant="ghost" size="icon-sm">
+                        <a
+                          href={item.document.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${item.label} in a new tab`}
+                        >
+                          <IconExternalLink aria-hidden />
+                        </a>
+                      </Button>
+                    ) : null}
                   </span>
-                </Row>
-              ))}
-            </ListRows>
-          )}
-        </TabsContent>
-
-        <TabsContent value="earnings">
-          <TileGrid>
-            <Tile label="This Month">
-              {formatValue(r.earnings.thisMonth, "inr")}
-            </Tile>
-            <Tile label="Last Month">
-              {formatValue(r.earnings.lastMonth, "inr")}
-            </Tile>
-            <Tile label="Pending Payout">
-              {formatValue(r.earnings.pendingPayout, "inr")}
-            </Tile>
-          </TileGrid>
-        </TabsContent>
-
-        <TabsContent value="ratings" className="grid gap-3">
-          <TileGrid>
-            <Tile label="Average Rating">
-              {r.rating.toFixed(1)} ★ from {formatValue(r.ratingCount, "count")}{" "}
-              ratings
-            </Tile>
-            <Tile label="Complaints">
-              {r.complaints.length} total · {openComplaints} open
-            </Tile>
-          </TileGrid>
-          {r.complaints.length > 0 ? (
-            <ListRows>
-              {r.complaints.map((c) => (
-                <Row key={c.id}>
-                  <span>
-                    <span className="font-mono text-xs font-semibold">
-                      {c.id}
-                    </span>{" "}
-                    · {c.summary}
-                  </span>
-                  <TonePill size="sm" tone={c.resolved ? "success" : "warning"}>
-                    {c.resolved ? "Resolved" : "Open"}
-                  </TonePill>
-                </Row>
-              ))}
-            </ListRows>
+                </li>
+              )
+            })}
+          </ul>
+          {r.applicationId ? (
+            <div>
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/admin/rider-approvals/${r.applicationId}`}>
+                  Verify documents
+                  <IconArrowRight data-icon="inline-end" aria-hidden />
+                </Link>
+              </Button>
+            </div>
           ) : null}
         </TabsContent>
 
-        <TabsContent value="activity">
-          {r.activity.length === 0 ? (
-            <Empty>No activity recorded.</Empty>
-          ) : (
-            <ListRows>
-              {r.activity.map((a) => (
-                <Row key={a.at}>
-                  <span>{a.text}</span>
-                  <time
-                    dateTime={a.at}
-                    className="font-mono text-xs text-muted-foreground"
-                  >
-                    {formatDate(a.at.slice(0, 10))} · {formatTime(a.at)}
-                  </time>
-                </Row>
-              ))}
-            </ListRows>
-          )}
+        <TabsContent value="dues">
+          <TileGrid>
+            <Tile label="Commission due to NGO">
+              {formatPaise(r.commissionDuePaise)}
+            </Tile>
+            <Tile label="Unpaid cash rides">{r.unpaidCashRides}</Tile>
+            <Tile label="Online earnings payable to rider">
+              {formatPaise(r.onlineEarningsPayablePaise)}
+            </Tile>
+            <Tile label="Last settled">
+              {formatDay(r.lastCommissionSettledAt)}
+            </Tile>
+          </TileGrid>
+          <p className="mt-4 text-xs text-muted-foreground">
+            Recording settlements and the full ledger come with the payments
+            work (W04).
+          </p>
         </TabsContent>
       </Tabs>
     </section>

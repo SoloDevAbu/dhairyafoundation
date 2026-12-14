@@ -1,62 +1,104 @@
 "use client"
 
-import * as React from "react"
-import { IconSearch } from "@tabler/icons-react"
+import { usePathname } from "next/navigation"
+import { IconAmbulance } from "@tabler/icons-react"
 
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group"
+import type {
+  Paged,
+  RiderCounts,
+  RiderFilter,
+  RiderRow,
+} from "@/lib/admin/riders"
 
-import type { Rider } from "@/lib/admin-riders-content"
-
+import { AdminEmptyState } from "../admin-empty-state"
+import { AdminFilterTabs, AdminListToolbar } from "../admin-filter-tabs"
+import { AdminPagination } from "../admin-pagination"
+import { AdminSearch } from "../admin-search"
 import { SectionHeader } from "../section-header"
 import { RidersTable } from "./riders-table"
 
-export function RidersWorkspace({ riders }: { riders: Rider[] }) {
-  const [query, setQuery] = React.useState("")
+const TABS: { value: RiderFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "approved", label: "Approved" },
+  { value: "online", label: "Online now" },
+  { value: "pending", label: "Pending" },
+  { value: "suspended", label: "Suspended" },
+  { value: "rejected", label: "Rejected" },
+]
 
-  const visible = React.useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return riders
-    const digits = q.replace(/\D/g, "")
-    return riders.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.city.toLowerCase().includes(q) ||
-        r.id.toLowerCase().includes(q) ||
-        r.vehicleType.toLowerCase().includes(q) ||
-        r.registration.toLowerCase().includes(q) ||
-        (digits.length > 0 && r.phone.replace(/\D/g, "").includes(digits))
-    )
-  }, [riders, query])
+export function RidersWorkspace({
+  data,
+  query,
+  filter,
+  counts,
+}: {
+  data: Paged<RiderRow>
+  query: string
+  filter: RiderFilter
+  counts: RiderCounts | null
+}) {
+  const pathname = usePathname()
+  const filtered = Boolean(query) || filter !== "all"
+
+  /** URL of this list with the filter or page changed. */
+  const listHref = (next: { filter?: RiderFilter; page?: number }) => {
+    const params = new URLSearchParams()
+    const f = next.filter ?? filter
+    if (query) params.set("q", query)
+    if (f !== "all") params.set("status", f)
+    if (next.page && next.page > 1) params.set("page", String(next.page))
+    const qs = params.toString()
+    return qs ? `${pathname}?${qs}` : pathname
+  }
 
   return (
     <>
       <SectionHeader
         as="page"
         title="Ambulance Riders (Drivers)"
-        description="Drivers on the ambulance app. Click a rider to see their full profile."
-        action={
-          <InputGroup className="h-10 w-full bg-card sm:w-72">
-            <InputGroupAddon>
-              <IconSearch aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              placeholder="Search driver, vehicle, or city…"
-              aria-label="Search riders by driver, vehicle or city"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </InputGroup>
-        }
+        description="Drivers on the ambulance app. Open a rider to see their documents, dispatch checks and dues."
       />
-      <RidersTable items={visible} />
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        Showing {visible.length} of {riders.length} riders.
-      </p>
+
+      <AdminListToolbar>
+        <AdminFilterTabs
+          label="Filter riders"
+          tabs={TABS.map((tab) => ({
+            label: tab.label,
+            href: listHref({ filter: tab.value, page: 1 }),
+            selected: tab.value === filter,
+            count: counts?.[tab.value],
+          }))}
+        />
+        <AdminSearch
+          className="sm:w-80"
+          placeholder="Search name, phone or vehicle"
+          label="Search riders by name, phone or vehicle number"
+        />
+      </AdminListToolbar>
+
+      <div className="grid gap-4">
+        {data.rows.length === 0 ? (
+          <AdminEmptyState
+            icon={IconAmbulance}
+            title={filtered ? "No riders match these filters" : "No riders yet"}
+            description={
+              filtered
+                ? undefined
+                : "Riders appear here once their application is approved."
+            }
+            clearHref={filtered ? pathname : undefined}
+          />
+        ) : (
+          <RidersTable items={data.rows} />
+        )}
+        <AdminPagination
+          page={data.page}
+          pageSize={data.pageSize}
+          total={data.total}
+          hrefFor={(page) => listHref({ page })}
+          itemLabel="riders"
+        />
+      </div>
     </>
   )
 }

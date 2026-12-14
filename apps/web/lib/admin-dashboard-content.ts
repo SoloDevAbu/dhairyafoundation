@@ -55,16 +55,6 @@ export type CriticalAidApplication = {
   phone: string
 }
 
-export type UrgentBloodRequest = {
-  id: string
-  bloodGroup: string
-  tone: Tone
-  hospital: string
-  units: number
-  details: string
-  phone: string
-}
-
 /** Plain text, or a fragment rendered bold. */
 export type ActivityPart = string | { strong: string }
 
@@ -310,27 +300,6 @@ export const CRITICAL_AID_APPLICATIONS: CriticalAidApplication[] = [
     hospital: "Sahyadri Specialty, Pune",
     details: "Neonatal ICU Care · Committee Review",
     phone: "+919800000417",
-  },
-]
-
-export const URGENT_BLOOD_REQUESTS: UrgentBloodRequest[] = [
-  {
-    id: "REQ-9041",
-    bloodGroup: "O-",
-    tone: "primary",
-    hospital: "VNMC Hospital, Yavatmal",
-    units: 2,
-    details: "Trauma ICU · 6 mins ago",
-    phone: "+919800009041",
-  },
-  {
-    id: "REQ-9039",
-    bloodGroup: "B-",
-    tone: "warning",
-    hospital: "Criticare Yavatmal",
-    units: 1,
-    details: "Cardiac Surgery · 18 mins ago",
-    phone: "+919800009039",
   },
 ]
 

@@ -1,9 +1,13 @@
 import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { IconDropletFilled, IconMessage2 } from "@tabler/icons-react"
 
 import { LoginForm } from "@/components/login/login-form"
+import { getErrorMessage } from "@/lib/api/error-messages"
+import { safeNextPath } from "@/lib/auth/safe-redirect"
+import { getSessionContext } from "@/lib/auth/session"
 import { SITE } from "@/lib/site-content"
 
 export const metadata: Metadata = {
@@ -21,11 +25,35 @@ const LOGIN_IMAGE = {
   alt: "",
 }
 
+/** Messages for `?error=` set by pages that sent the user here. */
+const LOGIN_ERRORS: Record<string, string> = {
+  inactive: getErrorMessage("ACCOUNT_SUSPENDED"),
+  profile: "We could not load your profile. Please sign in again.",
+}
+
 /**
  * Fits one screen with no page scroll: a split layout on desktop, and a
  * short photo strip above the form on phones and tablets.
  */
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>
+}) {
+  const params = await searchParams
+  const next = safeNextPath(params.next)
+  const error = typeof params.error === "string" ? params.error : undefined
+
+  // Already signed in with an active account: go straight on.
+  const session = await getSessionContext()
+  if (
+    session.status === "ok" &&
+    session.context.account_status === "active" &&
+    !error
+  ) {
+    redirect(next)
+  }
+
   return (
     <main className="flex min-h-dvh flex-col bg-blush lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:overflow-hidden">
       <section
@@ -81,7 +109,10 @@ export default function LoginPage() {
       </section>
 
       <div className="flex flex-1 items-start justify-center px-4 py-5 sm:items-center sm:px-6 lg:overflow-y-auto lg:py-8">
-        <LoginForm />
+        <LoginForm
+          next={next}
+          initialError={error ? LOGIN_ERRORS[error] : undefined}
+        />
       </div>
     </main>
   )

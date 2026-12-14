@@ -32,6 +32,7 @@ const footerSections = [
     links: [
       { title: "About Us", href: "/about" },
       { title: "Donate Funds", href: "/donate" },
+      { title: "Become a Volunteer", href: "/become-volunteer" },
       { title: "Contact", href: "/contact" },
     ],
   },

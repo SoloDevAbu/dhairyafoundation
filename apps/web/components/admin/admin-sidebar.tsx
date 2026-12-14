@@ -2,22 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import {
-  IconAmbulance,
-  IconChartBar,
-  IconChevronDown,
-  IconCreditCard,
-  IconDroplet,
-  IconDropletFilled,
-  IconFirstAidKit,
-  IconHeadset,
-  IconHistory,
-  IconLayoutDashboard,
-  IconSettings,
-  IconShieldLock,
-  IconWorldWww,
-  type Icon,
-} from "@tabler/icons-react"
+import { IconChevronDown, IconDropletFilled } from "@tabler/icons-react"
 
 import {
   Collapsible,
@@ -43,87 +28,15 @@ import {
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { ADMIN_USER } from "@/lib/admin-dashboard-content"
+import {
+  ADMIN_NAV,
+  ADMIN_SYSTEM_NAV,
+  type AdminBadges,
+  type AdminNavItem,
+} from "@/lib/admin-nav"
+import type { AdminIdentity } from "@/lib/auth/admin-identity"
 import { initials } from "@/lib/profile-content"
 import { SITE } from "@/lib/site-content"
-
-type SubItem = {
-  label: string
-  /** Omit while the route is not built yet: rendered as a non-navigable item. */
-  href?: string
-  badge?: number
-}
-
-type NavItem = {
-  label: string
-  icon: Icon
-  href?: string
-  children?: SubItem[]
-  defaultOpen?: boolean
-}
-
-// TODO(admin): add hrefs as each admin route ships.
-const NAV: NavItem[] = [
-  { label: "Dashboard", icon: IconLayoutDashboard, href: "/admin" },
-  {
-    label: "Medical Aid",
-    icon: IconFirstAidKit,
-    defaultOpen: true,
-    children: [
-      { label: "Aid Applications", href: "/admin/aid-applications", badge: 14 },
-      { label: "Verification Queue" },
-      { label: "Committee Approvals" },
-      { label: "Disbursements", href: "/admin/disbursements" },
-      { label: "Hospital Directory", href: "/admin/hospital-directory" },
-      { label: "Aid Reports", href: "/admin/aid-reports" },
-    ],
-  },
-  {
-    label: "Blood Management",
-    icon: IconDroplet,
-    defaultOpen: true,
-    children: [
-      { label: "Donor Applications", href: "/admin/donor-applications" },
-      { label: "Donors List", href: "/admin/donors" },
-      { label: "Blood Requests", href: "/admin/blood-requests" },
-      { label: "Donor Matching & Outreach", href: "/admin/donor-matching" },
-      { label: "Camps & Events", href: "/admin/camps" },
-    ],
-  },
-  {
-    label: "Ambulance App",
-    icon: IconAmbulance,
-    defaultOpen: true,
-    children: [
-      { label: "Users", href: "/admin/users" },
-      { label: "Riders (Drivers)", href: "/admin/riders" },
-      { label: "Rider Approvals", href: "/admin/rider-approvals", badge: 12 },
-    ],
-  },
-  {
-    label: "Finance",
-    icon: IconCreditCard,
-    children: [{ label: "Donations", href: "/admin/donations" }],
-  },
-  {
-    label: "Website CMS",
-    icon: IconWorldWww,
-    children: [
-      { label: "Pages" },
-      { label: "Camps & Gallery" },
-      { label: "Testimonials" },
-      { label: "Team" },
-    ],
-  },
-]
-
-const SYSTEM_NAV: NavItem[] = [
-  { label: "Reports & Analytics", icon: IconChartBar },
-  { label: "Support Tickets", icon: IconHeadset },
-  { label: "Roles & Permissions", icon: IconShieldLock },
-  { label: "Activity Logs", icon: IconHistory },
-  { label: "Settings", icon: IconSettings },
-]
 
 const COUNT_BADGE =
   "rounded-full bg-primary px-1.5 font-mono text-[0.625rem] text-primary-foreground peer-hover/menu-button:text-primary-foreground"
@@ -140,7 +53,13 @@ function isActivePath(href: string | undefined, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-export function AdminSidebar() {
+export function AdminSidebar({
+  admin,
+  badges = {},
+}: {
+  admin: AdminIdentity
+  badges?: AdminBadges
+}) {
   const pathname = usePathname()
 
   return (
@@ -180,11 +99,21 @@ export function AdminSidebar() {
           </SidebarGroupLabel>
           <nav aria-label="Operations">
             <SidebarMenu className="gap-1">
-              {NAV.map((item) =>
+              {ADMIN_NAV.map((item) =>
                 item.children ? (
-                  <NavGroup key={item.label} item={item} pathname={pathname} />
+                  <NavGroup
+                    key={item.label}
+                    item={item}
+                    pathname={pathname}
+                    badges={badges}
+                  />
                 ) : (
-                  <NavLeaf key={item.label} item={item} pathname={pathname} />
+                  <NavLeaf
+                    key={item.label}
+                    item={item}
+                    pathname={pathname}
+                    count={item.badgeKey ? badges[item.badgeKey] : null}
+                  />
                 )
               )}
             </SidebarMenu>
@@ -194,7 +123,7 @@ export function AdminSidebar() {
           <SidebarGroupLabel className={GROUP_LABEL}>System</SidebarGroupLabel>
           <nav aria-label="System">
             <SidebarMenu className="gap-1">
-              {SYSTEM_NAV.map((item) => (
+              {ADMIN_SYSTEM_NAV.map((item) => (
                 <NavLeaf key={item.label} item={item} pathname={pathname} />
               ))}
             </SidebarMenu>
@@ -206,19 +135,19 @@ export function AdminSidebar() {
         <div className="flex items-center gap-2.5 rounded-lg bg-sidebar-accent p-2 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
           <Avatar className="size-8 shrink-0">
             <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
-              {initials(ADMIN_USER.name)}
+              {initials(admin.name)}
             </AvatarFallback>
           </Avatar>
           <div className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-semibold text-white">
-              {ADMIN_USER.name}
+              {admin.name}
             </span>
             <span className="flex items-center gap-1.5 truncate text-xs text-sidebar-foreground/70">
               <span
                 className="size-1.5 shrink-0 rounded-full bg-success"
                 aria-hidden
               />
-              {ADMIN_USER.role} · Desk live
+              {admin.roleLabel} · Desk live
             </span>
           </div>
         </div>
@@ -228,7 +157,15 @@ export function AdminSidebar() {
   )
 }
 
-function NavLeaf({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLeaf({
+  item,
+  pathname,
+  count,
+}: {
+  item: AdminNavItem
+  pathname: string
+  count?: number | null
+}) {
   const active = item.href === pathname
   const content = (
     <>
@@ -253,11 +190,27 @@ function NavLeaf({ item, pathname }: { item: NavItem; pathname: string }) {
       ) : (
         <SidebarMenuButton tooltip={item.label}>{content}</SidebarMenuButton>
       )}
+      {count ? (
+        <SidebarMenuBadge
+          className={cn(COUNT_BADGE, active && "bg-white/25")}
+          aria-label={`${count} open`}
+        >
+          {count}
+        </SidebarMenuBadge>
+      ) : null}
     </SidebarMenuItem>
   )
 }
 
-function NavGroup({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavGroup({
+  item,
+  pathname,
+  badges,
+}: {
+  item: AdminNavItem
+  pathname: string
+  badges: AdminBadges
+}) {
   const childActive = item.children?.some((c) => isActivePath(c.href, pathname))
 
   return (
@@ -284,6 +237,7 @@ function NavGroup({ item, pathname }: { item: NavItem; pathname: string }) {
           <SidebarMenuSub className="mt-0.5 mr-0 ml-4 gap-0.5 border-sidebar-border pr-0 pl-2">
             {item.children?.map((sub) => {
               const active = isActivePath(sub.href, pathname)
+              const count = sub.badgeKey ? badges[sub.badgeKey] : sub.badge
               return (
                 <SidebarMenuSubItem key={sub.label}>
                   {sub.href ? (
@@ -304,16 +258,16 @@ function NavGroup({ item, pathname }: { item: NavItem; pathname: string }) {
                       <span>{sub.label}</span>
                     </SidebarMenuSubButton>
                   )}
-                  {sub.badge ? (
+                  {count ? (
                     <SidebarMenuBadge
                       className={cn(
                         COUNT_BADGE,
                         "top-1",
                         active && "bg-white/25"
                       )}
-                      aria-label={`${sub.badge} pending`}
+                      aria-label={`${count} pending`}
                     >
-                      {sub.badge}
+                      {count}
                     </SidebarMenuBadge>
                   ) : null}
                 </SidebarMenuSubItem>

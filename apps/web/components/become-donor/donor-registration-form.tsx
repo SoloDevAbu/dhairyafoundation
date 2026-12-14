@@ -7,6 +7,7 @@ import {
   IconArrowRight,
   IconCircleCheck,
   IconInfoCircle,
+  IconLoader2,
   IconPhone,
 } from "@tabler/icons-react"
 
@@ -20,6 +21,7 @@ import {
   DONOR_HEALTH_DECLARATIONS,
   DONOR_MIN_WEIGHT_KG,
 } from "@workspace/shared/constants"
+import { publicBloodDonorRegisterSchema } from "@workspace/shared"
 import {
   ageOn,
   donorBloodSchema,
@@ -61,6 +63,13 @@ import {
 import { Separator } from "@workspace/ui/components/separator"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { TurnstileWidget } from "@/components/turnstile-widget"
+import { callEdgeFunction } from "@/lib/api/edge-function"
+import {
+  getBrowserAccessToken,
+  issuesToFieldErrors,
+  publicFormError,
+} from "@/lib/api/public-form"
 import { SITE } from "@/lib/site-content"
 
 import { DonorStepper } from "./donor-stepper"
@@ -124,6 +133,10 @@ export function DonorRegistrationForm() {
   const [values, setValues] = React.useState<Values>({})
   const [errors, setErrors] = React.useState<Errors>({})
   const [dateOfBirth, setDateOfBirth] = React.useState("")
+  const [pending, setPending] = React.useState(false)
+  const [token, setToken] = React.useState<string | null>(null)
+  const [widgetKey, setWidgetKey] = React.useState(0)
+  const [created, setCreated] = React.useState(true)
   const formRef = React.useRef<HTMLFormElement>(null)
   const headingRef = React.useRef<HTMLHeadingElement>(null)
   const isDone = step === STEPS.length - 1
@@ -164,8 +177,9 @@ export function DonorRegistrationForm() {
     return next
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     const raw = readForm()
     const schema = STEP_SCHEMAS[step]
     if (!schema) return
@@ -185,6 +199,9 @@ export function DonorRegistrationForm() {
         const key = String(issue.path[0])
         next[key] ??= issue.message
       }
+    } else if (step === 1 && raw.bloodGroup === "unknown") {
+      next.bloodGroup =
+        "We need your blood group to alert you for matching requests. Get it checked at any blood bank or one of our camps, then register."
     } else if (step === 1 && raw.lastDonationDate) {
       const gender = values.gender as (typeof DONOR_GENDERS)[number]
       const eligibleFrom = nextEligibleDonationDate(
@@ -205,7 +222,60 @@ export function DonorRegistrationForm() {
       return
     }
 
-    setValues((previous) => ({ ...withoutStepFields(previous), ...raw }))
+    const merged = { ...withoutStepFields(values), ...raw }
+    setValues(merged)
+    if (step === 3) {
+      await register(merged)
+      return
+    }
+    goTo(step + 1)
+  }
+
+  /** Last step: send the registration to `public-blood-donor-register`. */
+  async function register(all: Values) {
+    const payload = publicBloodDonorRegisterSchema.safeParse({
+      full_name: all.fullName,
+      phone: all.phone,
+      email: all.email || null,
+      blood_group: all.bloodGroup,
+      age: all.dateOfBirth ? ageOn(all.dateOfBirth) : null,
+      city_area: [all.area, all.city].filter(Boolean).join(", "),
+      last_donated_on: all.lastDonationDate || null,
+      is_available: true,
+      notes: donorNotes(all),
+    })
+    if (!payload.success) {
+      const first = Object.values(
+        issuesToFieldErrors<string>(payload.error.issues)
+      )[0]
+      setErrors({ _root: first ?? "Please check your details." })
+      return
+    }
+    if (!token) {
+      setErrors({
+        _root: "Please wait a moment for the security check to finish.",
+      })
+      return
+    }
+
+    setPending(true)
+    const response = await callEdgeFunction<{ created: boolean }>(
+      "public-blood-donor-register",
+      {
+        body: payload.data,
+        turnstileToken: token,
+        accessToken: await getBrowserAccessToken(),
+      }
+    )
+    setPending(false)
+    setToken(null)
+    setWidgetKey((key) => key + 1)
+
+    if (!response.ok) {
+      setErrors({ _root: publicFormError(response) })
+      return
+    }
+    setCreated(response.data.created)
     goTo(step + 1)
   }
 
@@ -241,7 +311,11 @@ export function DonorRegistrationForm() {
         </CardHeader>
         <CardContent>
           {isDone ? (
-            <RegistrationSummary values={values} onEdit={() => goTo(0)} />
+            <RegistrationSummary
+              values={values}
+              created={created}
+              onEdit={() => goTo(0)}
+            />
           ) : (
             <form
               key={step}
@@ -643,6 +717,33 @@ export function DonorRegistrationForm() {
                   </>
                 ) : null}
 
+                {step === 3 ? (
+                  <TurnstileWidget
+                    key={widgetKey}
+                    onToken={setToken}
+                    onExpire={() => setToken(null)}
+                    onError={() => setToken(null)}
+                    className="min-h-[65px]"
+                  />
+                ) : null}
+
+                {errors._root ? (
+                  <Alert
+                    variant="destructive"
+                    role="alert"
+                    className="px-4 py-3"
+                  >
+                    <AlertTitle>{errors._root}</AlertTitle>
+                    <AlertDescription className="text-foreground">
+                      You can also register by calling{" "}
+                      <a href={helplineHref} className="font-semibold">
+                        {SITE.helpline}
+                      </a>
+                      .
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
                 <div
                   className={cn(
                     "mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:items-center",
@@ -665,8 +766,12 @@ export function DonorRegistrationForm() {
                     type="submit"
                     size="lg"
                     className="h-12 px-6 text-base"
+                    disabled={pending}
                   >
-                    {NEXT_LABELS[step]}
+                    {pending ? (
+                      <IconLoader2 className="animate-spin" aria-hidden />
+                    ) : null}
+                    {pending ? "Registering…" : NEXT_LABELS[step]}
                     {step < 3 ? <IconArrowRight aria-hidden /> : null}
                   </Button>
                 </div>
@@ -679,11 +784,33 @@ export function DonorRegistrationForm() {
   )
 }
 
+/** Extra form answers the backend has no column for, kept in `notes`. */
+function donorNotes(values: Values): string | null {
+  const preference =
+    DONATION_PREFERENCE_LABELS[
+      values.preference as (typeof DONATION_PREFERENCES)[number]
+    ]?.label
+  const timeSlot =
+    DONATION_TIME_SLOT_LABELS[
+      values.timeSlot as (typeof DONATION_TIME_SLOTS)[number]
+    ]
+  const parts = [
+    values.gender && `Gender: ${values.gender}`,
+    values.weightKg && `Weight: ${values.weightKg} kg`,
+    preference && `Prefers: ${preference}`,
+    values.preferredDate && `Preferred date: ${values.preferredDate}`,
+    timeSlot && `Slot: ${timeSlot}`,
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(" · ").slice(0, 500) : null
+}
+
 function RegistrationSummary({
   values,
+  created,
   onEdit,
 }: {
   values: Values
+  created: boolean
   onEdit: () => void
 }) {
   const preference =
@@ -718,10 +845,15 @@ function RegistrationSummary({
       <Alert className="border-success/30 bg-success/10 px-4 py-3">
         <IconCircleCheck className="text-success" aria-hidden />
         <AlertTitle className="font-semibold">
-          Thank you, {values.fullName?.split(" ")[0]}! Your details are ready.
+          Thank you, {values.fullName?.split(" ")[0]}!{" "}
+          {created
+            ? "You are now registered as a blood donor."
+            : "Your donor details are updated."}
         </AlertTitle>
         <AlertDescription>
-          You meet the basic eligibility checks for voluntary blood donation.
+          Our team verifies new donors and will call you to confirm your slot.
+          When a patient near you needs your blood group, we may send you an
+          alert.
         </AlertDescription>
       </Alert>
 
@@ -736,24 +868,13 @@ function RegistrationSummary({
 
       <Separator />
 
-      <Alert variant="destructive" className="px-4 py-4">
-        <IconInfoCircle aria-hidden />
-        <AlertTitle className="font-semibold">
-          Online registration is not connected yet. Please call to confirm.
-        </AlertTitle>
-        <AlertDescription className="text-foreground">
-          <p>
-            Call the 24/7 desk and share the details above. A coordinator will
-            add you to the donor list and confirm your slot.
-          </p>
-          <Button asChild size="lg" className="mt-1 h-11">
-            <a href={helplineHref} className="no-underline!">
-              <IconPhone aria-hidden />
-              Call {SITE.helpline}
-            </a>
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+        <IconPhone className="size-4" aria-hidden />
+        Questions? Call our 24/7 desk on
+        <a href={helplineHref} className="font-semibold text-foreground">
+          {SITE.helpline}
+        </a>
+      </p>
 
       <Button
         type="button"
@@ -763,7 +884,7 @@ function RegistrationSummary({
         onClick={onEdit}
       >
         <IconArrowLeft aria-hidden />
-        Edit My Details
+        Update My Details
       </Button>
     </div>
   )

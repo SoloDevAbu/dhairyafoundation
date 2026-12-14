@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import {
   IconAlertTriangle,
   IconDropletFilled,
@@ -43,7 +42,7 @@ import {
   InputGroupInput,
 } from "@workspace/ui/components/input-group"
 
-import { DEMO_ACCOUNT, isDemoLogin } from "@/lib/demo-auth"
+import { signInAdmin } from "@/lib/auth/actions"
 import { SITE } from "@/lib/site-content"
 
 import { ThemeToggle } from "../theme-toggle"
@@ -58,14 +57,15 @@ const Required = () => (
   </span>
 )
 
-export function AdminLoginForm() {
-  const router = useRouter()
+export function AdminLoginForm({ initialError }: { initialError?: string }) {
   const [errors, setErrors] = React.useState<Errors>({})
   const [showPassword, setShowPassword] = React.useState(false)
   const [remember, setRemember] = React.useState(true)
-  const [notice, setNotice] = React.useState<"not-connected" | "reset" | null>(
-    null
+  const [notice, setNotice] = React.useState<"reset" | null>(null)
+  const [formError, setFormError] = React.useState<string | null>(
+    initialError ?? null
   )
+  const [pending, startTransition] = React.useTransition()
 
   function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -82,13 +82,13 @@ export function AdminLoginForm() {
       return
     }
     setErrors({})
-    if (DEMO_ACCOUNT && isDemoLogin(result.data.email, result.data.password)) {
-      router.push("/admin")
-      return
-    }
-    // TODO(auth): supabase.auth.signInWithPassword(result.data), check the
-    // admin role, and honour `remember` for the session length.
-    setNotice("not-connected")
+    setNotice(null)
+    setFormError(null)
+    startTransition(async () => {
+      // Redirects to /admin on success; only an error comes back.
+      const response = await signInAdmin(result.data)
+      if ("error" in response) setFormError(response.error)
+    })
   }
 
   const invalid = (name: keyof Errors) =>
@@ -123,11 +123,6 @@ export function AdminLoginForm() {
           <CardDescription>
             Enter your staff credentials to access the operations dashboard.
           </CardDescription>
-          {DEMO_ACCOUNT ? (
-            <p className="mt-2 rounded-lg border border-dashed border-tertiary/40 bg-tertiary-container/40 px-3 py-2 font-mono text-xs text-tertiary">
-              Dev test account: {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password}
-            </p>
-          ) : null}
         </div>
 
         <form noValidate onSubmit={signIn}>
@@ -208,28 +203,40 @@ export function AdminLoginForm() {
               </FieldLabel>
             </Field>
 
-            <Button type="submit" size="lg" className="h-11 w-full">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              className="h-11 w-full"
+            >
               <IconLogin2 data-icon="inline-start" aria-hidden />
-              Sign In to Admin Panel
+              {pending ? "Signing In…" : "Sign In to Admin Panel"}
             </Button>
           </FieldGroup>
         </form>
 
-        {notice ? (
+        {formError ? (
           <Alert
-            variant={notice === "not-connected" ? "destructive" : "default"}
+            variant="destructive"
             className="px-4 py-3"
+            aria-live="assertive"
           >
             <IconAlertTriangle aria-hidden />
+            <AlertTitle className="font-semibold">Sign-in failed</AlertTitle>
+            <AlertDescription className="text-foreground">
+              {formError}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {notice === "reset" ? (
+          <Alert className="px-4 py-3">
+            <IconAlertTriangle aria-hidden />
             <AlertTitle className="font-semibold">
-              {notice === "not-connected"
-                ? "Admin sign-in is not connected yet."
-                : "Password resets are handled by a Super Admin."}
+              Password resets are handled by a Super Admin.
             </AlertTitle>
             <AlertDescription className="text-foreground">
-              {notice === "not-connected"
-                ? "Staff accounts arrive with Supabase Auth."
-                : "Ask your Super Admin to send you a reset link."}
+              Ask your Super Admin to send you a reset link.
             </AlertDescription>
           </Alert>
         ) : null}

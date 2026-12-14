@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
   IconCalendarCheck,
   IconCalendarTime,
@@ -9,10 +10,7 @@ import {
 } from "@tabler/icons-react"
 import { toast } from "sonner"
 
-import {
-  localIsoDate,
-  nextEligibleDonationDate,
-} from "@workspace/shared/schemas"
+import { localIsoDate } from "@workspace/shared/schemas"
 import {
   Card,
   CardContent,
@@ -33,6 +31,8 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Switch } from "@workspace/ui/components/switch"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { nextDonationDate } from "@/lib/blood-meta"
+import { setMyDonorAvailability, updateMyProfile } from "@/lib/profile/actions"
 import { type DonorAccount, formatDate } from "@/lib/profile-content"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -45,18 +45,54 @@ const daysBetween = (from: string, to: string) =>
   )
 
 export function DonorStatusCard({ donor }: { donor: DonorAccount }) {
-  // TODO(auth): save both toggles to the donor row in Supabase.
-  const [available, setAvailable] = React.useState(donor.availableToDonate)
   const [smsAlerts, setSmsAlerts] = React.useState(donor.smsAlerts)
+  const [available, setAvailable] = React.useState(donor.availableToDonate)
+  const [saving, startTransition] = React.useTransition()
+  const registered = donor.donorRecord !== null
+
+  /** Saves `blood_donors.is_available`; rolls back if it fails. */
+  function changeAvailable(next: boolean) {
+    setAvailable(next)
+    startTransition(async () => {
+      const result = await setMyDonorAvailability(next)
+      if ("error" in result) {
+        setAvailable(!next)
+        toast.error("Availability not changed", { description: result.error })
+        return
+      }
+      toast.success(
+        next ? "You are available to donate" : "Donation paused for now"
+      )
+    })
+  }
+
+  /** Saves `profiles.blood_alert_opt_in`; rolls back if it fails. */
+  function changeSmsAlerts(next: boolean) {
+    setSmsAlerts(next)
+    startTransition(async () => {
+      const result = await updateMyProfile({ blood_alert_opt_in: next })
+      if ("error" in result) {
+        setSmsAlerts(!next)
+        toast.error("SMS alerts not changed", { description: result.error })
+        return
+      }
+      toast.success(`SMS alerts turned ${next ? "on" : "off"}`)
+    })
+  }
 
   const toggles = [
     {
       id: "available",
       icon: IconHeartHandshake,
       label: "Available to donate",
-      description: `Show me in ${donor.city} donor matching`,
-      checked: available,
-      onChange: setAvailable,
+      description: !registered
+        ? "Register as a donor to turn this on"
+        : donor.donorRecord?.isVerified
+          ? "Verified donor: you get emergency alerts"
+          : "Awaiting verification by our team",
+      checked: registered && available,
+      disabled: !registered || saving,
+      onChange: changeAvailable,
     },
     {
       id: "sms-alerts",
@@ -64,7 +100,8 @@ export function DonorStatusCard({ donor }: { donor: DonorAccount }) {
       label: "SMS alerts",
       description: "Receive urgent blood request SMS links",
       checked: smsAlerts,
-      onChange: setSmsAlerts,
+      disabled: saving,
+      onChange: changeSmsAlerts,
     },
   ]
 
@@ -81,7 +118,15 @@ export function DonorStatusCard({ donor }: { donor: DonorAccount }) {
       <CardContent className="grid gap-3">
         <ItemGroup className="gap-3">
           {toggles.map(
-            ({ id, icon: Icon, label, description, checked, onChange }) => (
+            ({
+              id,
+              icon: Icon,
+              label,
+              description,
+              checked,
+              disabled,
+              onChange,
+            }) => (
               <Item
                 key={id}
                 variant="outline"
@@ -111,12 +156,8 @@ export function DonorStatusCard({ donor }: { donor: DonorAccount }) {
                     <Switch
                       id={id}
                       checked={checked}
-                      onCheckedChange={(next) => {
-                        onChange(next)
-                        toast.info(`${label} turned ${next ? "on" : "off"}`, {
-                          description: "Preview only, this is not saved yet.",
-                        })
-                      }}
+                      disabled={disabled}
+                      onCheckedChange={onChange}
                     />
                   </ItemActions>
                 </label>
@@ -125,28 +166,41 @@ export function DonorStatusCard({ donor }: { donor: DonorAccount }) {
           )}
         </ItemGroup>
 
-        <EligibilityItem donor={donor} />
+        {registered ? (
+          <EligibilityItem lastDonatedOn={donor.donorRecord?.lastDonatedOn} />
+        ) : (
+          <Link
+            href="/become-donor"
+            className="rounded-xl border border-dashed border-primary/40 p-4 text-sm font-semibold text-primary hover:bg-secondary"
+          >
+            Register as a blood donor →
+          </Link>
+        )}
       </CardContent>
     </Card>
   )
 }
 
 /** Worked out after mount, so a cached page never shows a stale date. */
-function EligibilityItem({ donor }: { donor: DonorAccount }) {
+function EligibilityItem({
+  lastDonatedOn,
+}: {
+  lastDonatedOn: string | null | undefined
+}) {
   const [today, setToday] = React.useState<string | null>(null)
   React.useEffect(() => setToday(localIsoDate()), [])
 
   if (!today) return <Skeleton className="h-20 rounded-xl" />
 
-  const last = donor.donations[0]?.date
-  const eligibleFrom = last
-    ? nextEligibleDonationDate(last, donor.gender)
-    : today
+  // Same 90-day gap the backend uses before alerting a donor again.
+  const eligibleFrom = lastDonatedOn ? nextDonationDate(lastDonatedOn) : today
   const isEligible = eligibleFrom <= today
   const Icon = isEligible ? IconCalendarCheck : IconCalendarTime
 
   let detail = "Ready for your first donation"
-  if (last && isEligible) detail = `${daysBetween(last, today)} days since last`
+  if (lastDonatedOn && isEligible) {
+    detail = `${daysBetween(lastDonatedOn, today)} days since last`
+  }
   if (!isEligible) detail = `${daysBetween(today, eligibleFrom)} days to go`
 
   return (

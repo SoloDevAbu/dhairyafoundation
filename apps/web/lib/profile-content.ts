@@ -26,42 +26,66 @@ export type DonorAccount = {
   photo: string | null
   availableToDonate: boolean
   smsAlerts: boolean
+  /** Own `blood_donors` row, or null when not registered as a donor. */
+  donorRecord: {
+    isVerified: boolean
+    /** YYYY-MM-DD */
+    lastDonatedOn: string | null
+  } | null
   /** Newest first. */
   donations: DonationRecord[]
 }
 
+/** The parts of `profiles` the account pages show. */
+export type ProfileSummary = {
+  full_name: string
+  email: string | null
+  /** E.164, e.g. `+919822055443`. */
+  phone: string | null
+  blood_alert_opt_in: boolean
+  created_at: string
+}
+
+/** 10-digit Indian mobile from E.164, or "" when there is none. */
+export const nationalPhone = (phone: string | null) =>
+  phone?.startsWith("+91") ? phone.slice(3) : ""
+
+/** The parts of the user's own `blood_donors` row the profile shows. */
+export type DonorRecordSummary = {
+  blood_group: Exclude<DonorAccount["bloodGroup"], "unknown">
+  city_area: string
+  is_available: boolean
+  is_verified: boolean
+  last_donated_on: string | null
+}
+
 /**
- * Sample donor shown on /profile until sign-in works.
- * TODO(auth): load the signed-in donor from Supabase instead.
+ * The signed-in user as a `DonorAccount`. Blood group, area and availability
+ * come from their `blood_donors` row (W07) when they registered as a donor;
+ * donation history stays empty until W04.
  */
-export const SAMPLE_DONOR: DonorAccount = {
-  fullName: "Rohan Kulkarni",
-  phone: "9822055443",
-  email: "rohan.kulkarni@example.com",
-  bloodGroup: "O-",
-  gender: "Male",
-  city: "Yavatmal",
-  area: "Civil Lines",
-  memberSince: "2025-01-12",
-  photo: null,
-  availableToDonate: true,
-  smsAlerts: true,
-  donations: [
-    {
-      id: "d2",
-      place: "VNMC Hospital, Yavatmal",
-      date: "2026-08-01",
-      units: 1,
-      status: "verified",
-    },
-    {
-      id: "d1",
-      place: "Azad Maidan Blood Camp",
-      date: "2026-03-14",
-      units: 1,
-      status: "verified",
-    },
-  ],
+export function accountFromProfile(
+  profile: ProfileSummary,
+  photo: string | null,
+  donor: DonorRecordSummary | null = null
+): DonorAccount {
+  return {
+    fullName: profile.full_name,
+    phone: nationalPhone(profile.phone),
+    email: profile.email ?? "",
+    bloodGroup: donor?.blood_group ?? "unknown",
+    gender: "Other",
+    city: "",
+    area: donor?.city_area ?? "",
+    memberSince: profile.created_at.slice(0, 10),
+    photo,
+    availableToDonate: donor?.is_available ?? false,
+    smsAlerts: profile.blood_alert_opt_in,
+    donations: [],
+    donorRecord: donor
+      ? { isVerified: donor.is_verified, lastDonatedOn: donor.last_donated_on }
+      : null,
+  }
 }
 
 export const formatPhone = (phone: string) =>

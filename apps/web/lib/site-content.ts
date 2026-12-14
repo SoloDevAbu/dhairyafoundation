@@ -99,15 +99,59 @@ export const HERO_SLIDES = [
 export const LOGIN_HREF = "/login"
 export const SIGNUP_HREF = "/signup"
 
-export const NAV_LINKS = [
+export type NavLink = { label: string; href: string; description?: string }
+export type NavGroup = { label: string; children: NavLink[] }
+export type NavItem = NavLink | NavGroup
+
+export const isNavGroup = (item: NavItem): item is NavGroup =>
+  "children" in item
+
+/** Main navigation: the most used pages stay on top, the rest are grouped. */
+export const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Request Blood", href: "/request-blood" },
   { label: "Medical Help", href: "/medical-help" },
-  { label: "Become a Donor", href: "/become-donor" },
-  { label: "Camps & Events", href: "/camps" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
-] as const
+  {
+    label: "Get Involved",
+    children: [
+      {
+        label: "Become a Donor",
+        href: "/become-donor",
+        description: "Register as a voluntary blood donor",
+      },
+      {
+        label: "Become a Volunteer",
+        href: "/become-volunteer",
+        description: "Help at camps, events and emergencies",
+      },
+      {
+        label: "Camps & Events",
+        href: "/camps",
+        description: "Upcoming blood donation drives",
+      },
+      {
+        label: "Donor Eligibility",
+        href: "/donor-eligibility",
+        description: "Check if you can donate today",
+      },
+    ],
+  },
+  {
+    label: "About",
+    children: [
+      {
+        label: "About Us",
+        href: "/about",
+        description: "Our mission, team and impact",
+      },
+      {
+        label: "Contact",
+        href: "/contact",
+        description: "Reach our coordination desk",
+      },
+    ],
+  },
+]
 
 export type Highlight = {
   title: string

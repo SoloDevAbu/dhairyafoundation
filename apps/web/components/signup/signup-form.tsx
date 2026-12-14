@@ -13,7 +13,6 @@ import {
   IconMessage2,
   IconPhone,
 } from "@tabler/icons-react"
-import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 import {
   DONOR_BLOOD_GROUPS,
@@ -25,10 +24,6 @@ import {
 } from "@workspace/shared/constants"
 import {
   localIsoDate,
-  OTP_LENGTH,
-  OTP_RESEND_SECONDS,
-  otpRequestSchema,
-  otpVerifySchema,
   signupBloodCitySchema,
   signupConsentSchema,
   signupEligibilitySchema,
@@ -56,11 +51,6 @@ import {
 } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@workspace/ui/components/input-otp"
-import {
   NativeSelect,
   NativeSelectOption,
 } from "@workspace/ui/components/native-select"
@@ -70,12 +60,13 @@ import {
 } from "@workspace/ui/components/radio-group"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { signUpWithEmail } from "@/lib/auth/actions"
 import { SITE } from "@/lib/site-content"
 
 import { SignupStepper } from "./signup-stepper"
 
 const STEPS = [
-  { label: "Identity", title: "Account & Phone Verification" },
+  { label: "Identity", title: "Your Account" },
   { label: "Blood & City", title: "Blood Group & Location" },
   { label: "Eligibility", title: "Donor Eligibility" },
   { label: "SMS Consent", title: "SMS Alert Consent" },
@@ -83,15 +74,35 @@ const STEPS = [
 ] as const
 
 const STEP_HEADINGS = [
-  "Step 1: Personal Identity & OTP",
+  "Step 1: Your Account",
   "Step 2: Blood Group & City",
   "Step 3: Eligibility Check",
   "Step 4: SMS Alert Consent",
   "Your Donor Card",
 ]
 
+/**
+ * Donor steps (blood & city, eligibility) and the donor card stay off until
+ * W07 stores them in `blood_donors`. Until then sign-up asks only for what
+ * `profiles` can hold. See web-specs/web-phase-02 §4.2.
+ */
+const DONOR_STEPS_ENABLED = false
+
+/** Step indexes shown in the stepper, in order. */
+const ACTIVE_STEPS: readonly number[] = DONOR_STEPS_ENABLED
+  ? [0, 1, 2, 3, 4]
+  : [0, 3, 4]
+
+const nextStep = (step: number) =>
+  ACTIVE_STEPS[ACTIVE_STEPS.indexOf(step) + 1] ?? step + 1
+const previousStep = (step: number) =>
+  ACTIVE_STEPS[ACTIVE_STEPS.indexOf(step) - 1] ?? 0
+
+/** Email sign-up: phone sign-up is the Mobile OTP tab on /login. */
+const identitySchema = signupIdentitySchema.omit({ phone: true })
+
 const STEP_SCHEMAS = [
-  signupIdentitySchema,
+  identitySchema,
   signupBloodCitySchema,
   signupEligibilitySchema,
   signupConsentSchema,
@@ -132,50 +143,11 @@ export function SignupForm() {
   const [step, setStep] = React.useState(0)
   const [values, setValues] = React.useState<Values>({})
   const [errors, setErrors] = React.useState<Errors>({})
-  const [phone, setPhone] = React.useState("")
-  const [otp, setOtp] = React.useState("")
-  const [otpSentTo, setOtpSentTo] = React.useState<string | null>(null)
-  const [verifiedPhone, setVerifiedPhone] = React.useState<string | null>(null)
-  const [secondsLeft, setSecondsLeft] = React.useState(0)
+  const [formError, setFormError] = React.useState<string | null>(null)
+  const [pending, startTransition] = React.useTransition()
   const [showPassword, setShowPassword] = React.useState(false)
   const formRef = React.useRef<HTMLFormElement>(null)
   const headingRef = React.useRef<HTMLHeadingElement>(null)
-
-  React.useEffect(() => {
-    if (secondsLeft <= 0) return
-    const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [secondsLeft])
-
-  const parsedPhone = otpRequestSchema.safeParse({ phone })
-  const isVerified =
-    parsedPhone.success && parsedPhone.data.phone === verifiedPhone
-
-  function sendOtp() {
-    if (!parsedPhone.success) {
-      setErrors({ phone: parsedPhone.error.issues[0]?.message ?? "" })
-      return
-    }
-    setErrors({})
-    // TODO(auth): supabase.auth.signInWithOtp({ phone: `+91${parsedPhone.data.phone}` })
-    setOtpSentTo(parsedPhone.data.phone)
-    setOtp("")
-    setSecondsLeft(OTP_RESEND_SECONDS)
-  }
-
-  function confirmOtp() {
-    const result = otpVerifySchema.safeParse({ phone, otp })
-    if (!result.success) {
-      setErrors({ otp: result.error.issues[0]?.message ?? "" })
-      return
-    }
-    // TODO(auth): supabase.auth.verifyOtp({ phone, token: otp, type: "sms" });
-    // until then any well-formed code is accepted so the flow can be tried.
-    setErrors({})
-    setVerifiedPhone(result.data.phone)
-    setOtpSentTo(null)
-    setSecondsLeft(0)
-  }
 
   /** Current step's raw fields; checkboxes that are off are left out. */
   function readForm(): Values {
@@ -229,9 +201,6 @@ export function SignupForm() {
         next[String(issue.path[0])] ??= issue.message
       }
     }
-    if (step === 0 && !next.phone && !isVerified) {
-      next.phone = "Verify your mobile number with the OTP before continuing."
-    }
     setErrors(next)
     const firstError = Object.keys(next)[0]
     if (firstError) {
@@ -241,9 +210,28 @@ export function SignupForm() {
       return
     }
 
-    // TODO(auth): on the last step, create the Supabase user and donor row.
     save(raw)
-    goTo(step + 1)
+    if (step < LAST_STEP) {
+      goTo(nextStep(step))
+      return
+    }
+
+    // Last step: create the account (identity was saved on step 1).
+    const identity = { ...values, ...raw }
+    setFormError(null)
+    startTransition(async () => {
+      // Redirects to the home page when Supabase signs the user in straight away.
+      const response = await signUpWithEmail({
+        fullName: identity.fullName ?? "",
+        email: identity.email ?? "",
+        password: identity.password ?? "",
+      })
+      if ("error" in response) {
+        setFormError(response.error)
+        return
+      }
+      goTo(LAST_STEP + 1)
+    })
   }
 
   const invalid = (name: string) =>
@@ -278,11 +266,19 @@ export function SignupForm() {
   )
 
   const today = localIsoDate()
-  const countdown = `00:${String(secondsLeft).padStart(2, "0")}`
+  const visibleSteps = ACTIVE_STEPS.map((index) =>
+    index > LAST_STEP && !DONOR_STEPS_ENABLED
+      ? { label: "Confirm Email", title: "Confirm Your Email" }
+      : STEPS[index]!
+  )
 
   return (
     <div className="grid gap-6">
-      <SignupStepper steps={STEPS} current={step} onSelect={handleBack} />
+      <SignupStepper
+        steps={visibleSteps}
+        current={ACTIVE_STEPS.indexOf(step)}
+        onSelect={(index) => handleBack(ACTIVE_STEPS[index] ?? 0)}
+      />
 
       <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(8)]">
         <CardHeader>
@@ -294,11 +290,11 @@ export function SignupForm() {
         </CardHeader>
         <CardContent>
           {step > LAST_STEP ? (
-            <DonorCard
-              values={values}
-              phone={verifiedPhone ?? ""}
-              onEdit={() => goTo(0)}
-            />
+            DONOR_STEPS_ENABLED ? (
+              <DonorCard values={values} phone="" onEdit={() => goTo(0)} />
+            ) : (
+              <ConfirmEmailPanel email={values.email ?? ""} />
+            )
           ) : (
             <form
               key={step}
@@ -327,110 +323,19 @@ export function SignupForm() {
                       {error("fullName")}
                     </Field>
 
-                    <Field>
-                      <FieldLabel htmlFor="phone">
-                        Mobile Number (+91)
-                        <Required />
-                      </FieldLabel>
-                      <div className="flex gap-2">
-                        <span className="grid h-11 shrink-0 place-items-center rounded-lg border bg-secondary px-3 text-sm font-medium">
-                          +91
-                        </span>
-                        <Input
-                          id="phone"
-                          name="phone"
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel-national"
-                          placeholder="98220 55443"
-                          value={phone}
-                          onChange={(event) => setPhone(event.target.value)}
-                          className={cn(inputClass, "min-w-0 font-mono")}
-                          {...invalid("phone")}
-                        />
-                        {isVerified ? (
-                          <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-success/10 px-3 text-sm font-semibold text-success">
-                            <IconCircleCheckFilled
-                              className="size-4"
-                              aria-hidden
-                            />
-                            Verified
-                          </span>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="lg"
-                            onClick={sendOtp}
-                            disabled={secondsLeft > 0}
-                            className="h-11 shrink-0 bg-primary-container px-3 font-semibold text-primary hover:bg-primary-container/70"
-                          >
-                            {otpSentTo ? "Resend" : "Verify OTP"}
-                          </Button>
-                        )}
-                      </div>
-                      {error("phone")}
-                    </Field>
-
-                    {otpSentTo && !isVerified ? (
-                      <Field className="rounded-xl border bg-secondary/50 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <FieldLabel htmlFor="otp">
-                            Enter {OTP_LENGTH}-Digit OTP
-                          </FieldLabel>
-                          <span
-                            aria-live="polite"
-                            className="font-mono text-xs text-muted-foreground"
-                          >
-                            {secondsLeft > 0
-                              ? `Resend in ${countdown}`
-                              : "You can resend now"}
-                          </span>
-                        </div>
-                        <FieldDescription>
-                          Sent to +91 {otpSentTo}
-                        </FieldDescription>
-                        <div className="flex gap-2">
-                          <InputOTP
-                            id="otp"
-                            maxLength={OTP_LENGTH}
-                            pattern={REGEXP_ONLY_DIGITS}
-                            value={otp}
-                            onChange={setOtp}
-                            onKeyDown={(event) => {
-                              if (event.key !== "Enter") return
-                              event.preventDefault()
-                              confirmOtp()
-                            }}
-                            containerClassName="min-w-0 flex-1"
-                            {...invalid("otp")}
-                          >
-                            <InputOTPGroup className="grid w-full grid-cols-6 gap-1.5">
-                              {Array.from(
-                                { length: OTP_LENGTH },
-                                (_, index) => (
-                                  <InputOTPSlot
-                                    key={index}
-                                    index={index}
-                                    aria-invalid={errors.otp ? true : undefined}
-                                    className="h-11 w-full rounded-lg border bg-card text-base font-semibold first:rounded-lg last:rounded-lg"
-                                  />
-                                )
-                              )}
-                            </InputOTPGroup>
-                          </InputOTP>
-                          <Button
-                            type="button"
-                            size="lg"
-                            onClick={confirmOtp}
-                            className="h-11 shrink-0 px-4"
-                          >
-                            Confirm
-                          </Button>
-                        </div>
-                        {error("otp")}
-                      </Field>
-                    ) : null}
+                    <Alert className="border-tertiary/20 bg-tertiary-container/50 px-4 py-2.5 text-tertiary">
+                      <IconPhone aria-hidden />
+                      <AlertDescription className="text-tertiary">
+                        Prefer your mobile number? Use{" "}
+                        <Link
+                          href="/login"
+                          className="font-semibold underline underline-offset-2"
+                        >
+                          Mobile OTP on the sign-in page
+                        </Link>
+                        : a new number creates an account.
+                      </AlertDescription>
+                    </Alert>
 
                     <Field>
                       <FieldLabel htmlFor="email">
@@ -480,8 +385,7 @@ export function SignupForm() {
                         </Button>
                       </div>
                       <FieldDescription>
-                        At least 8 characters. You can also sign in with a
-                        mobile OTP.
+                        At least 8 characters.
                       </FieldDescription>
                       {error("password")}
                     </Field>
@@ -693,17 +597,18 @@ export function SignupForm() {
                         </span>
                       </>
                     )}
-                    {checkbox(
-                      "whatsappUpdates",
-                      <>
-                        <span className="block font-medium">
-                          Also send camp updates on WhatsApp
-                        </span>
-                        <span className="mt-1 block text-muted-foreground">
-                          Optional.
-                        </span>
-                      </>
-                    )}
+                    {DONOR_STEPS_ENABLED &&
+                      checkbox(
+                        "whatsappUpdates",
+                        <>
+                          <span className="block font-medium">
+                            Also send camp updates on WhatsApp
+                          </span>
+                          <span className="mt-1 block text-muted-foreground">
+                            Optional.
+                          </span>
+                        </>
+                      )}
                     {checkbox(
                       "terms",
                       <>
@@ -715,6 +620,15 @@ export function SignupForm() {
                       false
                     )}
                   </>
+                ) : null}
+
+                {formError ? (
+                  <Alert variant="destructive" aria-live="assertive">
+                    <IconInfoCircle aria-hidden />
+                    <AlertDescription className="text-foreground">
+                      {formError}
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
 
                 <div
@@ -729,7 +643,7 @@ export function SignupForm() {
                       variant="outline"
                       size="lg"
                       className="h-12 px-5"
-                      onClick={() => handleBack(step - 1)}
+                      onClick={() => handleBack(previousStep(step))}
                     >
                       <IconArrowLeft aria-hidden />
                       Back
@@ -738,11 +652,14 @@ export function SignupForm() {
                   <Button
                     type="submit"
                     size="lg"
+                    disabled={pending}
                     className="h-12 px-6 text-base"
                   >
                     {step < LAST_STEP
-                      ? `Continue to Step ${step + 2}`
-                      : "Create My Account"}
+                      ? `Continue to Step ${ACTIVE_STEPS.indexOf(step) + 2}`
+                      : pending
+                        ? "Creating Account…"
+                        : "Create My Account"}
                     {step < LAST_STEP ? <IconArrowRight aria-hidden /> : null}
                   </Button>
                 </div>
@@ -845,6 +762,28 @@ function DonorCard({
           <Link href="/">Back to Home</Link>
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** Shown after sign-up when Supabase asks the user to confirm their email. */
+function ConfirmEmailPanel({ email }: { email: string }) {
+  return (
+    <div className="grid gap-5 text-center">
+      <span className="mx-auto grid size-14 place-items-center rounded-full bg-success/10 text-success">
+        <IconCircleCheckFilled className="size-8" aria-hidden />
+      </span>
+      <div className="grid gap-2">
+        <p className="text-xl font-bold">Check your email</p>
+        <p className="text-muted-foreground">
+          We sent a confirmation link to{" "}
+          <span className="font-semibold text-foreground">{email}</span>. Open
+          it, then sign in to finish setting up your account.
+        </p>
+      </div>
+      <Button asChild size="lg" className="mx-auto h-12 px-6">
+        <Link href="/login">Go to Sign In</Link>
+      </Button>
     </div>
   )
 }

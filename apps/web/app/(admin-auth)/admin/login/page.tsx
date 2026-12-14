@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import { AdminLoginForm } from "@/components/admin/auth/admin-login-form"
+import { requireAdmin } from "@/lib/auth/require-admin"
 
 // Lives outside the (admin) group so the sidebar shell does not wrap it.
 export const metadata: Metadata = {
@@ -10,10 +12,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function AdminLoginPage() {
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>
+}) {
+  const { error } = await searchParams
+  // An admin who is already signed in goes straight to the console.
+  if ((await requireAdmin()).ok) redirect("/admin")
+
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-4">
-      <AdminLoginForm />
+      <AdminLoginForm
+        initialError={
+          error === "forbidden"
+            ? "This account cannot open the admin portal. Sign in with a staff account."
+            : undefined
+        }
+      />
     </main>
   )
 }

@@ -1,11 +1,14 @@
 "use client"
 
+import * as React from "react"
 import {
   IconCalendar,
+  IconMail,
   IconMapPin,
   IconPhone,
   IconRosetteDiscountCheckFilled,
 } from "@tabler/icons-react"
+import { toast } from "sonner"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Card } from "@workspace/ui/components/card"
@@ -21,6 +24,7 @@ import {
   EditDetailsButton,
   useAccountDetails,
 } from "@/components/account/editable-details-card"
+import { saveAvatar } from "@/lib/profile/save-avatar"
 import {
   bloodGroupLabel,
   type DonorAccount,
@@ -30,10 +34,17 @@ import {
 
 export const PERSONAL_DETAILS_ID = "personal-details"
 
-export function ProfileHero({ donor }: { donor: DonorAccount }) {
+export function ProfileHero({
+  donor,
+  userId,
+}: {
+  donor: DonorAccount
+  userId: string
+}) {
   // Name and location follow edits made in the Personal Details card.
   const { values, setValues } = useAccountDetails()
-  const fullName = values.fullName ?? donor.fullName
+  const [, startTransition] = React.useTransition()
+  const fullName = (values.fullName ?? donor.fullName) || "Your name"
   const location = [values.area ?? donor.area, values.city ?? donor.city]
     .filter(Boolean)
     .join(", ")
@@ -46,7 +57,14 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
   const stats = [
     { label: "Donations", value: String(donor.donations.length) },
     { label: "Units Donated", value: String(units) },
-    { label: "Last Donation", value: last ? formatDate(last.date) : "—" },
+    {
+      label: "Last Donation",
+      value: last
+        ? formatDate(last.date)
+        : donor.donorRecord?.lastDonatedOn
+          ? formatDate(donor.donorRecord.lastDonatedOn)
+          : "—",
+    },
     { label: "Member Since", value: memberSince },
   ]
 
@@ -68,8 +86,19 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
             <AvatarUploader
               name={fullName}
               photo={values.photo || null}
-              // TODO(auth): upload to the avatars bucket and save profiles.avatar_url.
-              onChange={(photo) => setValues({ ...values, photo: photo ?? "" })}
+              onChange={(photo, blob) => {
+                const previous = values.photo ?? ""
+                setValues({ ...values, photo: photo ?? "" })
+                startTransition(async () => {
+                  const failure = await saveAvatar(userId, blob)
+                  if (failure) {
+                    setValues({ ...values, photo: previous })
+                    toast.error("Photo not saved", { description: failure })
+                  } else {
+                    toast.success(blob ? "Photo updated" : "Photo removed")
+                  }
+                })
+              }}
               className="-mt-12 size-24 sm:-mt-14 sm:size-28"
               fallbackClassName="text-3xl"
             />
@@ -78,36 +107,47 @@ export function ProfileHero({ donor }: { donor: DonorAccount }) {
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   {fullName}
                 </h1>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="rounded-full text-tertiary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <IconRosetteDiscountCheckFilled className="size-6" />
-                      <span className="sr-only">Verified donor</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Verified donor · mobile confirmed by OTP
-                  </TooltipContent>
-                </Tooltip>
-                <Badge
-                  className="h-7 rounded-full px-3 text-sm font-bold"
-                  aria-label={`Blood group ${bloodGroupLabel(donor.bloodGroup)}`}
-                >
-                  {bloodGroupLabel(donor.bloodGroup)}
-                </Badge>
+                {donor.phone ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="rounded-full text-tertiary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <IconRosetteDiscountCheckFilled className="size-6" />
+                        <span className="sr-only">Mobile verified</span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Mobile confirmed by OTP</TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {donor.bloodGroup !== "unknown" ? (
+                  <Badge
+                    className="h-7 rounded-full px-3 text-sm font-bold"
+                    aria-label={`Blood group ${bloodGroupLabel(donor.bloodGroup)}`}
+                  >
+                    {bloodGroupLabel(donor.bloodGroup)}
+                  </Badge>
+                ) : null}
               </div>
               <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <li className="inline-flex items-center gap-1.5 font-mono">
-                  <IconPhone className="size-4" aria-hidden />
-                  {formatPhone(donor.phone)}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <IconMapPin className="size-4" aria-hidden />
-                  {location}
-                </li>
+                {donor.phone ? (
+                  <li className="inline-flex items-center gap-1.5 font-mono">
+                    <IconPhone className="size-4" aria-hidden />
+                    {formatPhone(donor.phone)}
+                  </li>
+                ) : donor.email ? (
+                  <li className="inline-flex items-center gap-1.5">
+                    <IconMail className="size-4" aria-hidden />
+                    {donor.email}
+                  </li>
+                ) : null}
+                {location ? (
+                  <li className="inline-flex items-center gap-1.5">
+                    <IconMapPin className="size-4" aria-hidden />
+                    {location}
+                  </li>
+                ) : null}
                 <li className="inline-flex items-center gap-1.5">
                   <IconCalendar className="size-4" aria-hidden />
                   Joined {memberSince}
