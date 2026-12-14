@@ -1,7 +1,11 @@
 import { parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
+import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
-import { requireAuthenticatedUser } from "../_shared/supabase.ts";
+import {
+  createServiceClient,
+  requireAuthenticatedUser,
+} from "../_shared/supabase.ts";
 import {
   parseJsonBody,
   respondFareChangeSchema,
@@ -51,6 +55,35 @@ Deno.serve(
           null,
         rider_user_id: payload.rider_user_id ?? null,
       });
+
+      if (payload.rider_user_id) {
+        const serviceClient = createServiceClient();
+        const isApproved = input.decision === "approved";
+        await safeSendUserNotification(
+          serviceClient,
+          {
+            userId: payload.rider_user_id,
+            type: isApproved
+              ? "fare_change_approved"
+              : "fare_change_rejected",
+            title: isApproved
+              ? "Fare Change Approved"
+              : "Fare Change Rejected",
+            body: isApproved
+              ? `Passenger approved the revised fare (₹${Math.round((payload.booking?.agreed_fare_paise ?? 0) / 100)}).`
+              : "Passenger rejected your fare change request. Original fare remains active.",
+            data: {
+              type: isApproved
+                ? "fare_change_approved"
+                : "fare_change_rejected",
+              booking_id: payload.booking?.id ??
+                payload.fare_change_request?.booking_id ?? "",
+              fare_change_request_id: input.request_id,
+            },
+          },
+          log,
+        );
+      }
 
       return jsonSuccess(req, payload, { status: 200, requestId });
     },

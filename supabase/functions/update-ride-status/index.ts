@@ -1,7 +1,11 @@
 import { parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
+import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
-import { requireAuthenticatedUser } from "../_shared/supabase.ts";
+import {
+  createServiceClient,
+  requireAuthenticatedUser,
+} from "../_shared/supabase.ts";
 import {
   parseJsonBody,
   updateRideStatusSchema,
@@ -10,6 +14,8 @@ import {
 interface TransitionRideStatusResult {
   booking?: {
     id?: string;
+    booking_code?: string;
+    user_id?: string;
     status?: string;
     payment_method?: string;
     fare_mismatch?: boolean;
@@ -62,6 +68,64 @@ Deno.serve(
           commission_due_paise:
             result.commission_posted.commission_due_paise ?? null,
         });
+      }
+
+      const serviceClient = createServiceClient();
+
+      if (result.booking?.user_id && result.booking?.id) {
+        const statusMessages: Record<string, { title: string; body: string }> = {
+          arrived_at_pickup: {
+            title: "Ambulance Arrived",
+            body: `Your ambulance for booking ${result.booking.booking_code ?? ""} has arrived at pickup.`,
+          },
+          in_progress: {
+            title: "Ride Started",
+            body: `Your ambulance ride (${result.booking.booking_code ?? ""}) is now in progress.`,
+          },
+          completed: {
+            title: "Ride Completed",
+            body: `Your ambulance ride (${result.booking.booking_code ?? ""}) has been completed.`,
+          },
+        };
+        const msg = statusMessages[input.next_status];
+        if (msg) {
+          await safeSendUserNotification(
+            serviceClient,
+            {
+              userId: result.booking.user_id,
+              type: `ride_${input.next_status}`,
+              title: msg.title,
+              body: msg.body,
+              data: {
+                type: `ride_${input.next_status}`,
+                booking_id: result.booking.id,
+                booking_code: result.booking.booking_code ?? "",
+                status: input.next_status,
+              },
+            },
+            log,
+          );
+        }
+      }
+
+      if (result.commission_posted?.is_dues_blocked === true) {
+        await safeSendUserNotification(
+          serviceClient,
+          {
+            userId: user.id,
+            type: "rider_dues_blocked",
+            title: "Commission Dues Limit Reached",
+            body: "You have reached the maximum unpaid cash rides limit. Please settle your pending commission dues to receive new rides.",
+            data: {
+              type: "rider_dues_blocked",
+              booking_id: input.booking_id,
+              commission_due_paise: String(
+                result.commission_posted.commission_due_paise ?? 0,
+              ),
+            },
+          },
+          log,
+        );
       }
 
       return jsonSuccess(req, data, { status: 200, requestId });

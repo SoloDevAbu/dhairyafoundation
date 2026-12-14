@@ -4,6 +4,7 @@ import {
   requireIdempotencyKey,
   withIdempotency,
 } from "../_shared/idempotency.ts";
+import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
 import {
   createServiceClient,
@@ -83,6 +84,26 @@ Deno.serve(
           booking_id: input.booking_id,
           request_id: result.data.fare_change_request?.id ?? null,
         });
+      } else if (result.data.booking_user_id) {
+        const proposedRupees = Math.round(
+          (result.data.fare_change_request?.proposed_fare_paise ??
+            input.proposed_fare_paise) / 100,
+        );
+        await safeSendUserNotification(
+          serviceClient,
+          {
+            userId: result.data.booking_user_id,
+            type: "fare_change_requested",
+            title: "Fare Adjustment Requested",
+            body: `Your driver proposed a revised fare of ₹${proposedRupees}. Please approve or reject.`,
+            data: {
+              type: "fare_change_requested",
+              booking_id: input.booking_id,
+              fare_change_request_id: result.data.fare_change_request?.id ?? "",
+            },
+          },
+          log,
+        );
       }
 
       return jsonSuccess(req, result.data, {
