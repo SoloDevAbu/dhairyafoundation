@@ -7,6 +7,8 @@
 > **Task Checklist:** `web-tasks/web-phase-02.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
 
+> **Scope note (W-ADR-004, 2026-12-17):** the website profile covers account details, donor status and donation history. Ambulance bookings are not shown on the website — they live in the mobile app.
+
 ---
 
 ## 1. Objective

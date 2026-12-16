@@ -8,6 +8,8 @@
 > **Execution Scope:** **WEB ONLY (`apps/web`)**  
 > **Order note:** W07 is done before W04–W06 at the owner's request; it needs nothing from them.
 
+> **Scope note (W-ADR-004, 2026-12-17):** become-a-donor, donor status, donor eligibility and enquiries are **website only**. Request Blood exists on **both** the website (guests allowed) and the mobile app. Open question for Abu: donor emergency alerts must reach donors who don't use the app (SMS/email, not only FCM push).
+
 ---
 
 ## 1. Objective

@@ -7,6 +7,8 @@
 > **Task Checklist:** `web-tasks/web-phase-04.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
 
+> **Scope note (W-ADR-004, 2026-12-17):** donations (form, Razorpay, 80G receipt, history) are **website only**. The mobile app's Donate tab is to be removed and link to `/donate`. Trip (ride) payments stay in the app as part of ambulance booking.
+
 ---
 
 ## 1. Objective

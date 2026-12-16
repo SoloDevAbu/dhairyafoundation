@@ -4,9 +4,13 @@ This folder is the web-track equivalent of the backend `specs/` folder. The matc
 
 - **Owner:** Raj (web) · Backend counterpart: Abu
 - **Rules for every phase:** `web-specs/decisions/W-001-web-supabase-integration.md`
-- **Web decisions:** [W-ADR-001](decisions/W-001-web-supabase-integration.md) (how the web talks to Supabase) · [W-ADR-002](decisions/W-002-rider-applications-mobile-only.md) (riders apply in the mobile app only; no `/become-rider` page) · [W-ADR-003](decisions/W-003-ambulance-v2-web-plan.md) (re-plan for Ambulance V2)
+- **Web decisions:** [W-ADR-001](decisions/W-001-web-supabase-integration.md) (how the web talks to Supabase) · [W-ADR-002](decisions/W-002-rider-applications-mobile-only.md) (riders apply in the mobile app only; no `/become-rider` page) · [W-ADR-003](decisions/W-003-ambulance-v2-web-plan.md) (re-plan for Ambulance V2) · [W-ADR-004](decisions/W-004-mobile-vs-website-scope.md) (mobile = book ambulance + request blood; everything else on the website)
 - **Backend source of truth (read-only for web work):** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/environments.md`, `docs/decisions/001–012`
 - **Ambulance V2 (read before any ambulance work):** `docs/product-requirements.md`, `docs/migration-roadmap.md`, `docs/requirements-traceability.md`, `docs/booking-state-machines.md`, `docs/admin-operations.md`, `docs/pricing-and-fare-policy.md`, `docs/driver-availability-and-scheduling.md`, `docs/notification-matrix.md`, `specs/phase-21-driver-mobile-and-admin-dashboard.md` §21.3 (the web admin console)
+
+## Mobile vs Website (W-ADR-004)
+
+The **mobile app** does only two things for users: **book an ambulance** (full trip journey incl. trip payment, fare approval, rating, trip complaints) and **request blood**. Drivers also use the app. **Everything else is on the website**: donations and 80G receipts, become a donor, volunteers, medical help, camps, contact, user profile (donor status, donation history) and the whole admin portal.
 
 ## Ambulance V2 (merged from `main` on 2026-12-17)
 
