@@ -1,6 +1,6 @@
 # Web Phase 8 Specification — Admin Dashboard, Settings & Audit Logs
 
-> **Phase:** W08 of W10 (web track)  
+> **Phase:** W08 of W11 (web track)  
 > **Status:** **Draft — blocked on backend Phase 10** (Admin Analytics, Pricing/Commission Settings & Operations)  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** W07 (or W06 if W07 is still blocked); backend Phase 10 spec (not written yet); `docs/api-contracts.md` §5 Phase 10; `web-specs/decisions/W-001-web-supabase-integration.md`  
@@ -8,6 +8,8 @@
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
 
 > Finalise this spec once `specs/phase-10-*.md` exists and its backend is deployed.
+
+> **Ambulance V2 note (2026-12-17, W-ADR-003):** global `per_km_rate_paise`, `base_fare_paise`, `minimum_fare_paise`, matching radius and offer timeouts apply to **legacy bookings only** — V2 drivers set their own ₹/km rate. Label those fields "Legacy" and do not present them as V2 pricing. Add V2 settings once backend Phase 19 exposes them: **intake mode** (`legacy` / `paused` / `v2`, with a strong confirmation), scheduling defaults (time zone, 30-day horizon, 30-min grid, turnaround, planning speed, earliest departure), request expiry, reminder offsets, rate-limit controls. `commission_rate_bps`, `max_unpaid_cash_rides`, road multiplier, emergency phone and 80G fields stay. Dashboard adds the V2 **city funnel** from Phase 19.2: recipients, accepts, time to first response, confirmations per request (distinct requests as denominator), cancellations, complaints, settlement exceptions, delivery backlog.
 
 ---
 

@@ -21,3 +21,4 @@ The W03 spec planned a public `/become-rider` page on the website, calling the `
 - **Positive:** one way to apply; every application the admin reviews already has an account and can have documents; less web code and no SEO page to maintain.
 - **Negative:** people without a smartphone cannot apply online; the NGO takes such requests by phone.
 - **Follow-up:** if a website form is wanted later, add it with the account-linking flow from the original W03 §4.2.
+- **Ambulance V2 (2026-12-17):** still valid. Backend Phase 21.1 builds driver onboarding (five documents, portrait, ambulance photo, city, facilities, rate, working hours) in the Expo app only. Admin review of that evidence is web phase W11 (W-ADR-003).

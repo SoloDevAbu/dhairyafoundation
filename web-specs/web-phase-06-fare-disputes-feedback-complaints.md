@@ -1,11 +1,14 @@
 # Web Phase 6 Specification — Fare Disputes, Feedback & Complaints (Admin)
 
-> **Phase:** W06 of W10 (web track)  
+> **Phase:** W06 of W11 (web track)  
 > **Status:** Ready for Implementation  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
-> **Depends On:** W05 complete; Backend Phase 8 (`specs/phase-08-fare-accountability-feedback-and-complaints.md`); `web-specs/decisions/W-001-web-supabase-integration.md`  
+> **Changed By:** `web-specs/decisions/W-003-ambulance-v2-web-plan.md`  
+> **Depends On:** W04 complete (W05 no longer required — it is blocked on V2; link to booking detail once it exists); Backend Phase 8 (`specs/phase-08-fare-accountability-feedback-and-complaints.md`); `web-specs/decisions/W-001-web-supabase-integration.md`  
 > **Task Checklist:** `web-tasks/web-phase-06.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
+
+> **Ambulance V2 note (2026-12-17):** fare change approval, cash mismatch flags, disputes, complaints and ratings are **kept** in V2 (`docs/pricing-and-fare-policy.md`). Differences to handle: the agreed fare comes from the driver's frozen ₹/km quote (no global rate); V2 online payment happens after completion; complaints link to the booking history (assign owner, record resolution, notify complainant — `docs/admin-operations.md`); ratings also feed the users' comparison cards (completed feedback only). Show fares for both legacy and V2 bookings.
 
 ---
 

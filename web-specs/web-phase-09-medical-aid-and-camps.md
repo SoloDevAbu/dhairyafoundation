@@ -1,6 +1,6 @@
 # Web Phase 9 Specification — Medical Aid, Camps & Hospital Directory
 
-> **Phase:** W09 of W10 (web track)  
+> **Phase:** W09 of W11 (web track)  
 > **Status:** **Draft — blocked: needs a new backend phase and ADR**  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** W08; a new backend ADR + phase (not planned yet in `specs/`); `web-specs/decisions/W-001-web-supabase-integration.md`  

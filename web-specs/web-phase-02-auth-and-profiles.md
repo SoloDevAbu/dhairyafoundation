@@ -1,6 +1,6 @@
 # Web Phase 2 Specification — Auth, Profiles & Admin Access
 
-> **Phase:** W02 of W10 (web track)  
+> **Phase:** W02 of W11 (web track)  
 > **Status:** Code done (2026-12-14), live account checks pending  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** W01 complete; Backend Phase 3 (`specs/phase-03-auth-and-profiles.md`); `docs/decisions/004`; `web-specs/decisions/W-001-web-supabase-integration.md`  

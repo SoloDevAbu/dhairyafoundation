@@ -1,117 +1,75 @@
-# Web Phase 5 Tasks — Ambulance Operations Console (Admin)
+# Web Phase 5 Tasks — Ambulance Operations Console (V2, Admin)
 
 > **Specification Reference:** `web-specs/web-phase-05-ambulance-operations.md`  
-> **Architecture References:** `web-specs/decisions/W-001-web-supabase-integration.md`, `specs/phase-06-ambulance-booking-and-dispatch.md`, `specs/phase-07-live-location-and-ride-lifecycle.md`, `docs/decisions/003`  
+> **Status:** **Blocked — backend Phases 15–19 (Ambulance V2) not deployed yet**  
+> **Architecture References:** `web-specs/decisions/W-001-web-supabase-integration.md`, `web-specs/decisions/W-003-ambulance-v2-web-plan.md`, `docs/admin-operations.md`, `docs/booking-state-machines.md`, `specs/phase-21-driver-mobile-and-admin-dashboard.md` §21.3  
 > **Strict Execution Boundary:** **WEB ONLY — DO NOT TOUCH `supabase/**`, `apps/mobile/**`, OR the backend `docs/`, `specs/`, `tasks/` folders.**
 
 ---
 
 ## Execution Protocol
 
-1. **Read First:** `AGENTS.md`, `apps/web/AGENTS.md`, W-ADR-001, the W05 spec, backend Phase 6–7 specs, `docs/database-design.md` §3.5 (state machine) and §6 (Realtime).
-2. **Prerequisite:** `web-tasks/web-phase-04.md` is 100% complete. Decide (with Raj) whether the optional map is in scope; record it in spec §2.
+1. **Read First:** `AGENTS.md`, `apps/web/AGENTS.md`, W-ADR-001, W-ADR-003, the W05 spec, `docs/admin-operations.md`, `docs/booking-state-machines.md`, V2 sections of `docs/database-design.md` and `docs/api-contracts.md`.
+2. **Prerequisite:** W11 complete; backend `tasks/phase-15.md` … `phase-19.md` all ticked and deployed on staging.
 3. **Execute Sequentially:** Tasks `W5.1` → `W5.7`.
 4. **Verify Every Task**, then tick it.
 5. **Final Report** after `W5.7`.
+
+> The old W5.4 (assign/reassign) and W5.6 (live riders) were dropped by W-ADR-003.
 
 ---
 
 ## Progress Tracker
 
-- [ ] **Task W5.1:** Sidebar "Ambulance" group + booking data loaders + status/tab helpers with unit tests
-- [ ] **Task W5.2:** `/admin/bookings` board with server data + Realtime subscription + `no_rider_available` alerts
-- [ ] **Task W5.3:** `/admin/bookings/[id]` detail (fare, offers, events timeline, active tracking)
-- [ ] **Task W5.4:** Assign / reassign dialog via `admin-assign-rider`
-- [ ] **Task W5.5:** Cancel dialog via `cancel-booking`
-- [ ] **Task W5.6:** `/admin/live-riders` (table; map only if approved) + "Bookings needing help" on `/admin`
-- [ ] **Task W5.7:** Full verification, boundary audit & Completion Report
+- [ ] **Task W5.1:** Confirm V2 admin contracts on staging; update spec §3 and §8 with exact RPCs and payloads
+- [ ] **Task W5.2:** Sidebar "Ambulance" group + data loaders + status/tab helpers (request and booking) with unit tests
+- [ ] **Task W5.3:** `/admin/requests` monitor + request detail timeline, Realtime refetch
+- [ ] **Task W5.4:** `/admin/bookings` board (Upcoming, Live, Flagged, Completed, Cancelled/no-show, Legacy)
+- [ ] **Task W5.5:** `/admin/bookings/[id]` detail (timeline, fare/quote, schedule revisions, live tracking window)
+- [ ] **Task W5.6:** Cancel and no-show dialogs (`ReasonDialog`) + "Requests needing follow-up" on `/admin`
+- [ ] **Task W5.7:** Full verification, privacy/role audit & Completion Report
 
 ---
 
 ## Detailed Task Breakdown
 
-### Task W5.1 — Foundations for Bookings
+### Task W5.1 — Contract Check
 
-- **Spec Reference:** §3.1 row 1, §4.1
-- **Dependencies:** W04
-- **Expected Files Affected:** `components/admin/admin-sidebar.tsx`, **(new)** `apps/web/lib/data/bookings.ts` (+ `__tests__`)
+- **Dependencies:** backend Phase 19 deployed
+- **Expected Files Affected:** `web-specs/web-phase-05-ambulance-operations.md`
+- **Verification:** `pnpm db:types` output (from Abu) contains the V2 tables/RPCs used in spec §3.
+
+### Task W5.2 — Foundations
+
+- **Spec Reference:** §3 row 1, §4.1–4.2
+- **Expected Files Affected:** `components/admin/admin-sidebar.tsx`, **(new)** `apps/web/lib/data/ambulance-requests.ts`, `apps/web/lib/data/bookings.ts` (+ `__tests__`)
 - **Verification Commands:** `pnpm --filter web test`
 
-### Task W5.2 — Bookings Board
+### Task W5.3 — Requests Monitor
 
-- **Spec Reference:** §4.1
-- **Dependencies:** W5.1
-- **Expected Files Affected:** **(new)** `app/(admin)/admin/bookings/page.tsx`, **(new)** `components/admin/bookings/bookings-board.tsx`, `bookings-table.tsx`
-- **Verification Commands:** browser (staging): new booking appears without reload; status changes live; Realtime unsubscribes on leave (no duplicate channels).
+- **Spec Reference:** §4.1, §4.3
+- **Expected Files Affected:** **(new)** `app/(admin)/admin/requests/page.tsx`, `app/(admin)/admin/requests/[id]/page.tsx`, `components/admin/requests/*`
+- **Verification:** browser (staging): new request appears without reload; accept/reject counts update; coarse locations only.
 
-### Task W5.3 — Booking Detail
+### Task W5.4 — Bookings Board
 
 - **Spec Reference:** §4.2
-- **Dependencies:** W5.1
-- **Expected Files Affected:** **(new)** `app/(admin)/admin/bookings/[id]/page.tsx`, **(new)** `components/admin/bookings/booking-*.tsx`
-- **Verification Commands:** browser: timeline matches `booking_events`; tracking shows only while active.
+- **Expected Files Affected:** **(new)** `app/(admin)/admin/bookings/page.tsx`, `components/admin/bookings/*`
+- **Verification:** browser: filters by date/city/driver/status; legacy rows read-only.
 
-### Task W5.4 — Assign / Reassign
+### Task W5.5 — Booking Detail
 
 - **Spec Reference:** §4.3
-- **Dependencies:** W5.3
-- **Expected Files Affected:** **(new)** `components/admin/bookings/assign-rider-dialog.tsx`, **(new)** `app/(admin)/admin/bookings/actions.ts`
-- **Verification Commands:** browser: assign to `no_rider_available`; reassign `accepted`; busy rider shows error.
+- **Expected Files Affected:** **(new)** `app/(admin)/admin/bookings/[id]/page.tsx`, `components/admin/bookings/booking-*.tsx`
+- **Verification:** timeline matches events; tracking only between `driver_en_route` and terminal state.
 
-### Task W5.5 — Cancel
+### Task W5.6 — Interventions
 
 - **Spec Reference:** §4.4
-- **Dependencies:** W5.3
-- **Expected Files Affected:** **(new)** `components/admin/bookings/cancel-booking-dialog.tsx`, `app/(admin)/admin/bookings/actions.ts`
-- **Verification Commands:** browser: cancel active booking; button hidden on terminal states.
-
-### Task W5.6 — Live Riders & Dashboard List
-
-- **Spec Reference:** §4.5, §3.1 row 7
-- **Dependencies:** W5.1
-- **Expected Files Affected:** **(new)** `app/(admin)/admin/live-riders/page.tsx`, **(new)** `components/admin/live-riders/*`, `app/(admin)/admin/page.tsx`
-- **Verification Commands:** browser: online riders listed with freshness; stale greyed.
+- **Expected Files Affected:** **(new)** `app/(admin)/admin/bookings/actions.ts`, dialogs, `app/(admin)/admin/page.tsx`
+- **Verification:** cancel with reason; no-show only after arrival + scheduled time; non-admin denied.
 
 ### Task W5.7 — Verification & Report
 
-- **Spec Reference:** §8
-- **Dependencies:** W5.1–W5.6
+- **Spec Reference:** §7
 - **Verification Commands:** `pnpm --filter web typecheck && pnpm --filter web lint && pnpm --filter web test && pnpm --filter web build`; `git status --short`
-
----
-
-## Mandatory Final Completion Report Template
-
-```markdown
-# Web Phase 5 Completion Report — Ambulance Operations Console
-
-## 1. Execution Status
-
-- **Overall Result:** PASS / FAIL
-- **Tasks Completed:** 7 / 7
-- **Web-Only Boundary Check:** CLEAN
-- **Map library:** not added / added (`leaflet` + `react-leaflet`, approved on …)
-
-## 2. Files Created / Modified
-
-- …
-
-## 3. Verification Results
-
-| Check                   | Command / Method          | Result    | Summary |
-| :---------------------- | :------------------------ | :-------- | :------ |
-| Typecheck / Lint / Test | `pnpm --filter web …`     | PASS/FAIL |         |
-| Build                   | `pnpm --filter web build` | PASS/FAIL |         |
-| Realtime board          | Browser (staging)         | PASS/FAIL |         |
-| Assign / reassign       | Browser (staging)         | PASS/FAIL |         |
-| Cancel                  | Browser (staging)         | PASS/FAIL |         |
-| Live riders             | Browser (staging)         | PASS/FAIL |         |
-
-## 4. Deviations, Decisions, or Backend Gaps
-
-- …
-
-## 5. Readiness for Web Phase 6
-
-- Confirm booking detail exists for W06 dispute/complaint links.
-```

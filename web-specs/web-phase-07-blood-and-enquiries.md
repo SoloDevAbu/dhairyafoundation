@@ -1,6 +1,6 @@
 # Web Phase 7 Specification — Blood Donation & Public Enquiries
 
-> **Phase:** W07 of W10 (web track)  
+> **Phase:** W07 of W11 (web track)  
 > **Status:** Implemented — live checks pending (spec finalised 2026-12-15 against the deployed backend Phase 9)  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** Backend Phase 9 (`specs/phase-09-blood-donation-and-notifications.md`, done); `docs/decisions/005`; `web-specs/decisions/W-001-web-supabase-integration.md`  

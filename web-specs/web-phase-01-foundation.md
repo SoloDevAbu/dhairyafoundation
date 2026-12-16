@@ -1,6 +1,6 @@
 # Web Phase 1 Specification — Web Foundation & Supabase Connection
 
-> **Phase:** W01 of W10 (web track)  
+> **Phase:** W01 of W11 (web track)  
 > **Status:** Done (2026-12-14)  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** Backend Phase 1 (`specs/phase-01-backend-foundation.md`), `docs/architecture.md`, `docs/api-contracts.md`, `docs/environments.md`, `docs/decisions/001–005`, `web-specs/decisions/W-001-web-supabase-integration.md`  

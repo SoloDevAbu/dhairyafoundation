@@ -1,12 +1,14 @@
 # Web Phase 3 Specification — Rider (Driver) Management
 
-> **Phase:** W03 of W10 (web track)  
+> **Phase:** W03 of W11 (web track)  
 > **Status:** Ready for Implementation  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
-> **Changed By:** `web-specs/decisions/W-002-rider-applications-mobile-only.md` (no website application form)  
+> **Changed By:** `web-specs/decisions/W-002-rider-applications-mobile-only.md` (no website application form); `web-specs/decisions/W-003-ambulance-v2-web-plan.md` (V2 additions move to W11)  
 > **Depends On:** W02 complete; Backend Phase 4 (`specs/phase-04-rider-management.md`); `docs/decisions/004`; `web-specs/decisions/W-001-web-supabase-integration.md`  
 > **Task Checklist:** `web-tasks/web-phase-03.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
+
+> **Ambulance V2 note (2026-12-17):** W03 is built on today's (legacy) backend and stays valid. The "dispatch eligibility (6 checks)" and "online status" are legacy concepts: in V2 eligibility is city membership + approved vehicle/photos + positive rate + `requests_enabled` + calendar + dues gate. Service city, ambulance, facilities, display photos, rate and per-item review are added in **W11**, which extends these same pages.
 
 ---
 

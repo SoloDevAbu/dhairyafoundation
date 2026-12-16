@@ -1,9 +1,10 @@
 # Web Phase 10 Specification — Production Readiness & Launch
 
-> **Phase:** W10 of W10 (web track)  
+> **Phase:** W10 of W11 (web track)  
 > **Status:** Draft  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
-> **Depends On:** W01–W09 (or an agreed subset); `docs/environments.md`; `web-specs/decisions/W-001-web-supabase-integration.md`  
+> **Changed By:** `web-specs/decisions/W-003-ambulance-v2-web-plan.md`  
+> **Depends On:** W01–W09 and W11 (or an agreed subset); backend Phase 22 cutover plan; `docs/environments.md`; `web-specs/decisions/W-001-web-supabase-integration.md`  
 > **Task Checklist:** `web-tasks/web-phase-10.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)** + hosting configuration
 
@@ -19,6 +20,8 @@ Make the website and admin portal safe and ready for real users:
 4. **Security review:** no secrets in the bundle, admin `noindex`, safe redirects, CSP that allows only Supabase, Razorpay and Turnstile origins (`apps/web/node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`).
 5. **Hosting:** Cloudflare Pages/Workers deployment (`docs/architecture.md`), production env vars, and the production origin added to backend `ALLOWED_ORIGINS` and Supabase Auth redirect URLs (Abu).
 6. **Performance:** Core Web Vitals check on key public pages.
+7. **Ambulance V2 public copy:** remove promises of the old model (`lib/about-content.ts` "15-Min Emergency Dispatch", `lib/legal-content.ts` "To dispatch an ambulance…") and describe V2 accurately: request → compare verified drivers → choose a time. Keep the NGO phone and "call 108 in a life-threatening emergency" visible. Update the privacy text for V2 data (display photos, request invitations to drivers in the pickup city, location shared only during the journey). Ship this copy when intake switches to `v2`, not before.
+8. **Cutover coordination (backend Phase 22):** web admin pages (W05, W11) must work in all intake modes (`legacy`, `paused`, `v2`) and still show legacy bookings read-only.
 
 ---
 
@@ -40,7 +43,7 @@ Make the website and admin portal safe and ready for real users:
 ## 3. Acceptance Criteria (draft)
 
 1. All checks in §2 pass on the production build.
-2. A full smoke test on production: sign in, donate (small real amount or Razorpay test in staging), rider application, admin gate.
+2. A full smoke test on production: sign in, donate (small real amount or Razorpay test in staging), admin gate, V2 request/booking visible in the admin console (rider application is tested in the mobile app).
 3. Web Phase completion reports W01–W09 are filled in.
 
 ---

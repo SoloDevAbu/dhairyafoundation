@@ -1,6 +1,6 @@
 # Web Phase 4 Specification — Donations, Payments & Rider Dues
 
-> **Phase:** W04 of W10 (web track)  
+> **Phase:** W04 of W11 (web track)  
 > **Status:** Ready for Implementation  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
 > **Depends On:** W03 complete; Backend Phase 5 (`specs/phase-05-payments-commissions-and-donations.md`); `docs/decisions/005`; `web-specs/decisions/W-001-web-supabase-integration.md`  

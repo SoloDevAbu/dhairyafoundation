@@ -1,9 +1,10 @@
-# Web Phase 5 Specification — Ambulance Operations Console (Admin)
+# Web Phase 5 Specification — Ambulance Operations Console (V2, Admin)
 
-> **Phase:** W05 of W10 (web track)  
-> **Status:** Ready for Implementation  
+> **Phase:** W05 of W11 (web track)  
+> **Status:** **Blocked — waiting for backend Phases 15–19 (Ambulance V2) on staging**  
 > **Owner:** Raj (web) · Backend counterpart: Abu  
-> **Depends On:** W04 complete; Backend Phases 6–7 (`specs/phase-06-ambulance-booking-and-dispatch.md`, `specs/phase-07-live-location-and-ride-lifecycle.md`); `docs/decisions/003`; `web-specs/decisions/W-001-web-supabase-integration.md`  
+> **Changed By:** `web-specs/decisions/W-003-ambulance-v2-web-plan.md` (replaces the old dispatch console)  
+> **Depends On:** W11 (cities, facilities, V2 drivers); backend `specs/phase-15` … `phase-19`, `specs/phase-21-driver-mobile-and-admin-dashboard.md` §21.3; `docs/admin-operations.md`; `docs/booking-state-machines.md`; `docs/notification-matrix.md`; `web-specs/decisions/W-001-web-supabase-integration.md`  
 > **Task Checklist:** `web-tasks/web-phase-05.md`  
 > **Execution Scope:** **WEB ONLY (`apps/web`)**
 
@@ -11,12 +12,19 @@
 
 ## 1. Objective
 
-Give NGO admins a live operations console for ambulance bookings. Booking itself happens in the mobile app; the web is where admins **watch, step in and fix**:
+Booking happens in the mobile app. The web is where NGO admins **watch requests and bookings, follow up, and handle disruptions** — without ever choosing a driver for the user (`docs/admin-operations.md`, ADR-009).
 
-1. **Live bookings board** updating in real time (Supabase Realtime on `bookings`).
-2. **Booking detail** with the full event timeline, fare details, offers, and the assigned rider.
-3. **Manual dispatch / reassignment** and **admin cancellation** (the human fallback required by `docs/architecture.md` §5.2).
-4. **Live riders view**: who is online, where, and how fresh their location is.
+1. **Live requests monitor**: open requests with time since creation, recipients, delivery counts, accepts, rejects and deadline; zero-coverage and failed-delivery follow-up.
+2. **Bookings board**: confirmed and live journeys by date, city, driver and status, with scheduled start and expected end.
+3. **Request & booking detail**: request → responses → booking event timeline, frozen quote, fare snapshot, schedule revisions.
+4. **Admin interventions** (audited, reason required): cancel a booking, record a no-show with contact evidence.
+5. **Live journey tracking**: assigned driver location only from `driver_en_route` until a terminal state.
+
+### 1.1 Dropped from the old W05 (W-ADR-003)
+
+- Manual assign / reassign (`admin-assign-rider`) — retired by V2.
+- "Online riders" map/table and `no_rider_available` alerts — V2 has no online-radius dispatch.
+- Offer waves panel (`booking_offers`, `current_wave`) — legacy only.
 
 ---
 
@@ -24,111 +32,98 @@ Give NGO admins a live operations console for ambulance bookings. Booking itself
 
 - **Allowed:** `apps/web/**`, `web-specs/**`, `web-tasks/**`.
 - **Forbidden:** `supabase/**`, `apps/mobile/**`, backend `docs/` `specs/` `tasks/`, `packages/shared/**` (import only).
-- Admins never change booking status directly. Only `admin-assign-rider` and `cancel-booking` (Edge Functions → RPCs with the state machine).
-- **Map library decision:** the list/table view must work with **no map library**. A map is optional in W05 and may only be added after approval of one keyless option: `leaflet` + `react-leaflet` with OpenStreetMap tiles (no API key, attribution shown). Record the decision in this spec before installing. No Google Maps key in the web app.
+- Admins never change status directly and never select a responding driver. Only the audited admin RPCs below.
+- No exact addresses in list views or dashboards; exact pins only on the detail page for authorized admins. No private documents here.
+- Map stays optional (keyless `leaflet` + OpenStreetMap only, after approval). No Google Maps key.
+- Legacy bookings (old statuses) must still render read-only with their old status labels until the backend retires them.
 
 ---
 
 ## 3. Scope
 
-### 3.1 In Scope
+| #   | Area              | Page / file                                                         | Backend used (V2, `docs/api-contracts.md`)                                             |
+| :-- | :---------------- | :------------------------------------------------------------------ | :------------------------------------------------------------------------------------- |
+| 1   | Sidebar           | `components/admin/admin-sidebar.tsx`: "Ambulance" → Requests, Bookings | —                                                                                    |
+| 2   | Requests monitor  | **(new)** `app/(admin)/admin/requests/page.tsx`, `components/admin/requests/*` | `admin_list_requests(city_id?, status?, date?)`, Realtime invalidations           |
+| 3   | Request detail    | **(new)** `app/(admin)/admin/requests/[id]/page.tsx`                | request, recipients, responses, `booking_events` (admin projection)                    |
+| 4   | Bookings board    | **(new)** `app/(admin)/admin/bookings/page.tsx`, `components/admin/bookings/*` | `bookings` admin projection filtered by date / city / driver / status          |
+| 5   | Booking detail    | **(new)** `app/(admin)/admin/bookings/[id]/page.tsx`                | `bookings`, `booking_schedule_blocks`, `booking_events`, `fare_change_requests`, `get_live_location(booking_id)` |
+| 6   | Cancel            | dialog on booking detail                                            | `cancel_booking(booking_id, reason)`                                                   |
+| 7   | No-show           | dialog on booking detail                                            | `admin_record_no_show(booking_id, evidence)`                                           |
+| 8   | Dashboard list    | `/admin`: "Requests needing follow-up" (zero coverage, failed delivery, flagged future bookings) | `admin_list_requests`, booking flags                        |
 
-| #   | Area              | Page / file                                                                                                          | Backend used                                                                                                                         |
-| :-- | :---------------- | :------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Sidebar           | `components/admin/admin-sidebar.tsx`: new "Ambulance" group → Bookings, Live Riders                                  | —                                                                                                                                    |
-| 2   | Bookings board    | **(new)** `app/(admin)/admin/bookings/page.tsx`, **(new)** `components/admin/bookings/*`                             | `bookings` (admin `SELECT`), Realtime `postgres_changes` on `bookings`                                                               |
-| 3   | Booking detail    | **(new)** `app/(admin)/admin/bookings/[id]/page.tsx`                                                                 | `bookings`, `booking_events`, `booking_offers`, `fare_change_requests`, `get_active_ride_tracking(p_booking_id)`                     |
-| 4   | Assign / reassign | dialog on detail + board row action                                                                                  | EF `admin-assign-rider` (`adminAssignRiderSchema`)                                                                                   |
-| 5   | Cancel            | dialog on detail                                                                                                     | EF `cancel-booking` (`cancelBookingSchema`)                                                                                          |
-| 6   | Live riders       | **(new)** `app/(admin)/admin/live-riders/page.tsx`                                                                   | `riders` + `rider_locations` (admin `SELECT`), Realtime on `rider_locations`, `service_settings.location_stale_seconds` (admin read) |
-| 7   | Dashboard tiles   | `components/admin/urgent-blood-request-list.tsx` stays; add "Bookings needing help" list to `/admin` using real data | `bookings` where `status = 'no_rider_available'`                                                                                     |
+### 3.1 Out of Scope
 
-### 3.2 Explicit Out of Scope
-
-- Creating bookings from the web (phone-in bookings by admins) → future phase, needs backend confirmation.
-- Fare disputes and complaints → **W06**.
-- Dashboard KPIs and pricing settings → **W08**.
-- Historical GPS trails (not stored by design, `docs/decisions/003`).
+- Creating requests or bookings from the web (phone-in) — not in V2 contracts.
+- Rescheduling for a user — owner-only RPC.
+- Fare disputes, complaints, ratings → **W06**. City funnel KPIs and settings → **W08**. Cities, facilities, driver review → **W11**.
 
 ---
 
 ## 4. Detailed Requirements
 
-### 4.1 Bookings Board (`/admin/bookings`)
+### 4.1 Requests Monitor (`/admin/requests`)
 
-- Columns: `booking_code`, created time, user name/phone, pickup → destination (short address), `status` (tone pill), assigned rider, `payment_method`, `estimated_fare_paise` / `agreed_fare_paise`, `current_wave`.
-- Tabs: **Needs attention** (`no_rider_available`, `requested`/`offering` older than `offer_timeout_seconds × max_offer_waves`), **Active** (`accepted`, `arrived_at_pickup`, `in_progress`), **Completed today**, **Cancelled/expired**.
-- Realtime: a Client Component subscribes to `postgres_changes` on `public.bookings` (RLS lets admins receive all rows) and updates rows in place; it unsubscribes on unmount. Initial data comes from the server (no flash of empty state).
-- Sound/visual alert (toast) when a booking enters `no_rider_available`.
+- Columns: short request ID, created (IST), pickup city → destination locality (coarse only), status pill, recipients, delivered, accepted, rejected, deadline countdown, booking link.
+- Tabs: **Collecting**, **Needs follow-up** (`no_drivers_available`, zero recipients, failed deliveries), **Confirmed**, **Expired / cancelled**. Filter by city and date (Asia/Kolkata buckets).
+- Realtime events carry IDs only — refetch the authorized projection on each event and on reconnect.
 
-### 4.2 Booking Detail (`/admin/bookings/[id]`)
+### 4.2 Bookings Board (`/admin/bookings`)
 
-- Header: code, status, created/accepted/arrived/started/completed/cancelled timestamps.
-- Panels: patient & contact, pickup/destination (with "Open in Google Maps" link using coordinates — a link, not an embedded key), fare (estimate, agreed, rider-reported, user-confirmed, commission, mismatch flag), offers by wave (rider, distance, status, expiry), `booking_events` timeline (actor, from → to, metadata).
-- Active rides: `get_active_ride_tracking(p_booking_id)` for the current rider location and freshness; refresh with Realtime on `rider_locations` filtered by `rider_id`.
+- Columns: booking code, scheduled start → expected end (IST), city, user, assigned driver, ambulance category, status, payment method, agreed fare.
+- Tabs: **Upcoming** (`confirmed`), **Live** (`driver_en_route`, `arrived_at_pickup`, `in_progress`), **Flagged** (late departure, overlap after overrun, driver suspended with upcoming work), **Completed**, **Cancelled / no-show**.
+- Legacy bookings appear under a "Legacy" filter with old status labels.
 
-### 4.3 Assign / Reassign
+### 4.3 Detail Pages
 
-- Rider picker lists **approved, active, online, not busy, not dues-blocked** riders first (same rules as `is_rider_dispatch_eligible`), sorted by distance from pickup (computed on the server from coordinates; or show "distance unknown"). Non-eligible riders are shown disabled with the reason.
-- Reason is required (3–500 chars).
-- Submit → Server Action → `requireAdmin()` → `callEdgeFunction('admin-assign-rider', { body: { booking_id, rider_id, reason }, accessToken })`.
+- Timeline from events: request created → invitations → accept/reject/withdraw → confirmation (selected / not selected) → reschedules (revision) → departure → arrival → transport → terminal.
+- Fare panel: driver rate (paise/km), distance, estimate, agreed fare, commission bps snapshot, change requests, reported/confirmed cash amounts, mismatch flag.
+- Tracking panel visible only in live states; shows freshness; cleared at terminal states.
 
-### 4.4 Cancel
+### 4.4 Interventions
 
-- Allowed only in states the state machine allows for admins (`docs/database-design.md` §3.5 transition table); hide the button otherwise.
-- Reason optional but encouraged; confirm dialog. → `callEdgeFunction('cancel-booking', { body: { booking_id, reason }, accessToken })`.
-
-### 4.5 Live Riders (`/admin/live-riders`)
-
-- Table (always) + optional map (after approval): online riders with last location time, speed, heading, active booking, dues-blocked flag; stale rows (older than the configured stale seconds) greyed.
-- Realtime updates on `rider_locations`.
+- **Cancel:** allowed before transport begins (`confirmed`, `driver_en_route`, `arrived_at_pickup`). Reason required. Show that the reserved time is released and both parties are notified.
+- **No-show:** only after arrival and scheduled time; requires documented contact attempts. Hide otherwise.
+- **Disrupted transfer:** show NGO phone and guidance — "a different driver needs a new user choice"; no reassign button.
 
 ---
 
 ## 5. Reuse
 
-| Need        | Use                                                                                                        |
-| :---------- | :--------------------------------------------------------------------------------------------------------- |
-| Validation  | `adminAssignRiderSchema`, `cancelBookingSchema` (`packages/shared/src/schemas/booking.ts`)                 |
-| Status enum | `booking_status`, `offer_status` from `Database` types                                                     |
-| Helpers     | W01 `callEdgeFunction`, `getErrorMessage`; W02 `requireAdmin()`                                            |
-| UI          | `admin-table-card.tsx`, `tone-pill.tsx`, `tone.ts`, `activity-feed.tsx`, `section-header.tsx`, `format.ts` |
+| Need       | Use                                                                                                          |
+| :--------- | :----------------------------------------------------------------------------------------------------------- |
+| Validation | V2 schemas from `@workspace/shared` (added in backend Phases 15–19)                                          |
+| Enums      | V2 request / response / booking status from generated `Database` types                                       |
+| Helpers    | `callEdgeFunction`, `getErrorMessage`, `requireAdmin()`, `ReasonDialog`, `AdminFilterTabs`, `AdminPagination`, `AdminSearch` |
+| UI         | `admin-table-card.tsx`, `tone-pill.tsx`, `activity-feed.tsx`, `format.ts`                                     |
 
 ---
 
-## 6. Security
+## 6. Error & Edge Cases
 
-- Patient phone numbers are shown only on the admin detail page, never in URLs or logs.
-- Realtime channels are subscribed with the admin's session (RLS applies); no service-role key.
-- All mutations go through Edge Functions that re-check admin role and log `audit_logs`.
-
----
-
-## 7. Error & Edge Cases
-
-| Case                                        | Expected behaviour                                                  |
-| :------------------------------------------ | :------------------------------------------------------------------ |
-| Rider becomes busy while admin is assigning | `RIDER_ALREADY_BUSY` message; picker refreshes                      |
-| Booking already accepted by a rider         | `BOOKING_ALREADY_ASSIGNED` / `INVALID_STATE_TRANSITION` message     |
-| Realtime connection drops                   | Banner "Live updates paused", automatic resubscribe, manual refresh |
-| Rider location stale                        | Greyed row with "last seen N min ago"                               |
-| Cancel on terminal booking                  | Button hidden; backend error shown if raced                         |
+| Case                                   | Expected behaviour                                         |
+| :------------------------------------- | :--------------------------------------------------------- |
+| `INTAKE_PAUSED` banner from settings    | Show intake mode on both pages; existing bookings still serviceable |
+| Booking state changed while dialog open | `INVALID_STATE_TRANSITION` / `STALE_REVISION` → refetch      |
+| Realtime drops                          | "Live updates paused" banner, resubscribe, full refetch     |
+| Driver suspended with upcoming bookings | Row in **Flagged**; prompt to contact user (no auto-cancel) |
+| `FORBIDDEN`                             | Redirect via `requireAdmin()`                               |
 
 ---
 
-## 8. Acceptance Criteria
+## 7. Acceptance Criteria (from backend 21.3 / A2)
 
 1. `pnpm --filter web typecheck`, `lint`, `test`, `build` pass.
-2. On staging, a booking created from the mobile app (or Abu's test script) appears on the board within 2 s without reload, and its status changes live.
-3. Admin can assign a rider to a `no_rider_available` booking and reassign an `accepted` one; events appear in the timeline.
-4. Admin can cancel an active booking; the board updates.
-5. Live Riders shows online riders with correct freshness.
-6. Unit tests: board tab classification by status/age, eligible-rider sorting, allowed-cancel state check.
+2. On staging with the Phase 22 fixture (ten Pune drivers), a new request appears within 2 s; counts update as drivers accept/reject.
+3. A request with five accepts and one booking shows one confirmation; siblings show `not_selected`.
+4. Admin cancel and no-show work with reasons and appear in the timeline; non-admin direct navigation is denied.
+5. No exact address, document or location leaks in list views; tracking disappears after completion.
+6. Unit tests: tab classification for request and booking statuses, cancel/no-show permission checks, IST date bucketing.
 
 ---
 
-## 9. Backend Gaps (raise with Abu)
+## 8. Backend Gaps (raise with Abu)
 
-- No RPC returns "eligible riders for this booking with distance"; W05 computes from `riders` + `rider_locations`. A backend RPC (reusing `is_rider_dispatch_eligible`) would be more accurate.
-- `service_settings` operational fields (stale seconds, offer timeout) are admin-readable; confirm admins can `SELECT` the full row.
-- Admin phone-in booking creation is not supported by any current endpoint.
+- Exact admin projections for bookings and request timelines are not named in `docs/api-contracts.md` (only `admin_list_requests`). Confirm before W5.1.
+- Delivery health (failed pushes per request) source — table or RPC.
+- Whether the legacy `booking_status` enum and V2 states share one column (affects filters).
