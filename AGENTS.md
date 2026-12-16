@@ -1,6 +1,6 @@
 # Dhairya Foundation — Agent Instructions
 
-This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NGO ambulance and blood donation platform (single-city operation, 100–1,000 DAU, unified Supabase backend).
+This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NGO ambulance and blood donation platform (multi-city scheduled bookings, 100–1,000 DAU, unified Supabase backend).
 
 ## Repository Architecture
 
@@ -10,15 +10,19 @@ This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NG
 - `packages/ui` (`@workspace/ui`): Shared shadcn/ui web components and Tailwind v4 styles.
 - `supabase/`: Supabase CLI project root (`migrations/`, `functions/`, `tests/`, `seed.sql`, `config.toml`).
 - `docs/`: System source of truth (`architecture.md`, `database-design.md`, `api-contracts.md`, `environments.md`, `decisions/` ADRs).
-- `specs/`: Phase-wise detailed specifications (`phase-01-*.md` … `phase-10-*.md`).
-- `tasks/`: Actionable phase-wise task checklists and status trackers (`phase-01.md` … `phase-10.md`).
+- `specs/`: Phase-wise detailed specifications (`phase-01-*.md` … `phase-22-*.md`).
+- `tasks/`: Actionable phase-wise task checklists and status trackers (`phase-01.md` … `phase-22.md`).
+
+## Ambulance V2
+
+Read [requirements](docs/product-requirements.md) and the [phase roadmap](docs/migration-roadmap.md). Phases 01–10 including 03b preserve history. Start V2 at Phase 11. The pickup city determines all eligible recipients. Multiple drivers may accept. Only the requesting user chooses a driver and confirms a free time. Follow V2 overrides in the database and API contracts. Backend work ends at 19, app work spans 20–21 and rollout is 22. Documentation-only edits never invoke hosted verification.
 
 ## Spec-Driven Workflow (Mandatory)
 
 1. **Read source-of-truth docs before coding:** Always read `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, the active `specs/phase-XX-*.md`, and `tasks/phase-XX.md` before writing code.
 2. **Execute one task at a time:** Follow task dependency order in `tasks/phase-XX.md`, run all listed verification checks after each task, and update task checkboxes only after checks pass.
 3. **Never silently deviate:** If implementation uncovers a contradiction or flaw in a spec or architecture doc, document the decision in `docs/decisions/` and update the affected spec rather than inventing a different design.
-4. **Backend-phase freeze rule:** When executing backend phases (`specs/phase-01` through `phase-10`), **do NOT modify `apps/web/**`, `apps/mobile/**`, or `packages/ui/**`**. Keep changes strictly inside `supabase/`, `packages/shared/`, `docs/`, `specs/`, `tasks/`, and backend scripts.
+4. **Backend-phase freeze rule:** When executing backend phases (`specs/phase-01` through `phase-19`), **do NOT modify `apps/web/**`, `apps/mobile/**`, or `packages/ui/**`**. Keep changes strictly inside `supabase/`, `packages/shared/`, `docs/`, `specs/`, `tasks/`, and backend scripts.
 
 ## Required Skills — Consult Before Coding
 
@@ -32,10 +36,10 @@ Read the relevant skill in `.agents/skills/` before making structural or technol
 
 ## Architecture & Security Guardrails
 
-- **Supabase-only backend:** Use PostgreSQL, PostGIS, Auth, Realtime, Storage, RLS, Edge Functions, and `pg_cron` (plus Razorpay Subscriptions and FCM). Do **not** introduce Redis, Kafka, BullMQ, microservices, or separate Node/Express backend servers.
+- **Supabase-only backend:** Use PostgreSQL, PostGIS, Auth, Realtime, Storage, RLS, Edge Functions, and `pg_cron` (plus Razorpay Orders and FCM). Do **not** introduce Redis, Kafka, BullMQ, microservices, or separate Node/Express backend servers.
 - **Database security:** Enable RLS on 100% of tables in `public`, enforce roles/approvals server-side (never via `user_metadata` or client routes), and keep rider documents in private Storage.
 - **Zero client secret leakage:** Never expose `SUPABASE_SERVICE_ROLE_KEY`, Razorpay secrets, or FCM keys in client bundles, migrations, seeds, logs, or git-tracked files.
-- **Transactional integrity:** Multi-table mutations and concurrency-sensitive flows (dispatch acceptance, state transitions, fare changes) belong in atomic PostgreSQL RPCs; external I/O (Razorpay, FCM, Turnstile) belongs in Edge Functions.
+- **Transactional integrity:** Multi-table mutations and concurrency-sensitive flows (response quotes, user confirmation, schedule conflicts, state transitions, fare changes) belong in atomic PostgreSQL RPCs; external I/O (Razorpay, FCM, Turnstile) belongs in Edge Functions.
 
 ## Core Conventions
 

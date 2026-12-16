@@ -1,5 +1,7 @@
 # Phase 3 Tasks — Auth & Profile Management
 
+> **Historical baseline · Phase 03.** Keep authentication and role enforcement. Extend application review in 13. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-03-auth-and-profiles.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/004-dual-auth-and-server-side-rbac.md`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

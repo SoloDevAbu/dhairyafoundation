@@ -1,10 +1,92 @@
 # Dhairya Foundation — API Conventions & Contracts
 
-> **Document Status:** Approved Baseline (Source of Truth — Revised per ADR-005 & ADR-006)  
+> **Status** — V2 design with retained baseline references.
 > **Shared Contract Package:** `@workspace/shared` (`packages/shared`)  
 > **Runtime Layers:** Supabase Edge Functions (Deno TS) + PostgreSQL RPCs + RLS-scoped PostgREST reads
 
 ---
+
+## V2 contract catalogue
+
+**Target, pending implementation.** V2 uses the transport, envelopes, validation and pagination below. Sections for prior ambulance dispatch are migration references. Keep existing authentication, finance, donation, blood, complaint and device endpoints unless overridden. See [relations](database-design.md) and [states](booking-state-machines.md).
+
+### Calling conventions
+
+Names below identify authenticated PostgreSQL RPCs unless identified as Edge Functions. Public argument names follow existing `p_` conventions. Caller identity is always derived from the session. IDs are UUIDs, instants ISO 8601 with offset, dates local YYYY-MM-DD, money integer paise and points WGS84 latitude/longitude plus a nonempty address. Lists return paginated items ordered by a stable ID tie-breaker. Validate in shared Zod schemas and repeat invariants on the server.
+
+Every write takes a UUID idempotency key via RPC parameter or Edge header, scoped by actor and operation. Store the input digest and result for 24 hours. Reject different payloads reusing a key. Enforce business uniqueness beyond that period. Return committed IDs on replay after authorization. Recheck ownership, role, state and deadline on every call. External integrations run only in Edge Functions.
+
+### Directory, onboarding and calendar
+
+| Caller | Operation and inputs | Result |
+|---|---|---|
+| Signed-in | `list_service_cities()`, `resolve_service_city(pickup)`, `list_facilities()` | Active codes and labels or one pickup city |
+| Applicant | `submit_driver_application(profile, city_id, vehicle_id, document_ids, portrait_id, rate_paise_per_km)` | Application ID and review status. Reuse private `register_rider_document` process |
+| Applicant | `register_ambulance(number, model, category, facility_ids)` | Owned pending vehicle ID. Revalidate changes |
+| Applicant | Edge `upload_ambulance_photo(vehicle_id, image)`, `upload_driver_photo(image)` | Private pending display asset ID. Validate owner, MIME and size |
+| Applicant or driver | `update_driver_rate(rate_paise_per_km)`, approved driver only for `set_request_availability(enabled)` | Effective rate or eligibility and block reasons |
+| Applicant or driver | `set_driver_schedule(weekly_windows, revision)`, `block_driver_availability(start, end, revision)` | New revision or conflicting booking IDs visible to the driver |
+| Driver | `get_driver_calendar(from, to)` | Own rules, exceptions, blocks and upcoming assignments |
+| Request owner | `get_available_slots(response_id, from_date, to_date, booking_id?)` | Selectable starts and expected ends within horizon, in IST. Empty means choose another time or driver |
+
+### Request and comparison
+
+| Caller | Operation and inputs | Result |
+|---|---|---|
+| User | `create_ambulance_request(pickup, destination)` | ID, status, distance_metres, expires_at and helpline. Resolve city, rate-limit, persist all invitations and enqueue delivery atomically |
+| Owner | `get_my_requests(status?)`, `cancel_ambulance_request(request_id)` | Request summaries with deadline, status and any booking ID, or cancelled state |
+| Driver | `list_incoming_requests(status?)` | Invitation ID, coarse route, distance, own rate preview, estimate, deadline and response status |
+| Invited driver | `accept_request(recipient_id, expected_rate_paise_per_km)`, `reject_request(recipient_id)`, `withdraw_response(response_id)` | Response ID, state, frozen terms when accepted and deadline. No booking is created |
+| Owner | Edge-backed `get_request_responses(request_id, category?, sort?)`, `get_ambulance_profile(response_id)` | Accepted cards or selected card details. Sort by acceptance time, fare ascending or rating descending. Use authorized projections and recheck response visibility before signing images in the Edge layer |
+
+A card contains `response_id`, `driver_name`, `driver_photo_url`, `ambulance_photo_url`, `verified`, `category`, `facilities`, nullable `average_rating`, `review_count`, `rate_paise_per_km`, `estimated_fare_paise` and `expires_at`. Ratings aggregate completed feedback only. Return no contact, document or calendar details.
+
+### Booking and operations
+
+| Caller | Operation and inputs | Result |
+|---|---|---|
+| Owner | `confirm_selected_booking(request_id, response_id, start_at, payment_method)` | Booking ID, code, confirmed status, scheduled start, agreed fare and revision. Revalidate and reserve in one transaction |
+| Owner | `reschedule_booking(booking_id, start_at, revision)` | Same booking, new schedule and revision. Ignore new-request toggle for existing commitments but require continued approval and free time |
+| Party or admin | `cancel_booking(booking_id, reason)` | Actor, cancelled status and released interval. Preserve legacy branch for prior bookings |
+| Party | `get_my_bookings(status?)`, `get_live_location(booking_id)` | Authorized summaries or active coordinates, timestamp and freshness |
+| Assigned driver | `start_pickup(booking_id)`, `transition_ride_status(booking_id, next_status)` | Updated journey and event time. Reuse authorized location upsert, fare, feedback and collection APIs with V2 states |
+| Admin | `admin_review_driver(application_id, decisions, reason)`, `admin_manage_service_city(city, boundary, active)`, `admin_manage_facility(code, label, active)` | Audited review, coverage or catalogue change with ID and status |
+| Admin | `admin_list_requests(city_id?, status?, date?)`, `admin_record_no_show(booking_id, evidence)` | Funnel counts or audited terminal outcome. Extend existing user, rider, booking, dispute, settings and complaint operations |
+| Internal only | `expire_ambulance_requests()`, Edge `deliver-booking-notifications` | Bounded expiry and due delivery batches with processed, skipped and failed counts |
+
+### Client mappings
+
+For rescheduling use `get_available_slots` with the selected response and the owning confirmed booking ID as optional context. Validate the association, authorize the owner, exclude only that booking’s current range and recheck the revision at write time. For a new reservation accept only a response on an open request. Transport correlation IDs in metadata are independent of business request IDs in data.
+
+### Failure contract
+
+Use the existing error envelope and mirror domain codes in the shared registry and Edge layer. Never disclose another party's reservation.
+
+| HTTP | V2 cases | Recovery |
+|---|---|---|
+| 400 | `UNSUPPORTED_PICKUP`, `AMBIGUOUS_CITY`, `INVALID_SCHEDULE`, `INVALID_RATE` | Correct inputs |
+| 403 | `FORBIDDEN`, `DRIVER_INELIGIBLE`, `COMMISSION_DUES_LIMIT_REACHED` | Stop and recheck role or eligibility |
+| 409 | `REQUEST_ALREADY_OPEN`, `REQUEST_CLOSED`, `RESPONSE_UNAVAILABLE`, `RATE_CHANGED`, `SLOT_UNAVAILABLE`, `SCHEDULE_CONFLICT`, `STALE_REVISION`, `IDEMPOTENCY_CONFLICT` | Reload authorized state. On slot conflict keep the request open if still valid |
+| 410 | `REQUEST_EXPIRED` | Close the list and offer an explicit retry |
+| 429 | `RATE_LIMITED` | Respect retry delay without a new broadcast |
+
+Zero recipients is a successful terminal request. Failed FCM is an independent delivery outcome. Retire creation and offer endpoints only under the [migration procedure](migration-roadmap.md).
+
+### Dispatch compatibility
+
+| Existing entry point | V2 replacement |
+|---|---|
+| `create-booking`, `create_booking_and_dispatch_wave`, `dispatch_next_booking_wave` | `create_ambulance_request` and a single recipient snapshot |
+| `respond-booking-offer`, `accept_booking_offer`, `reject_booking_offer` | Independent `accept_request`, `reject_request` and `withdraw_response` calls |
+| `process_expired_booking_offers` | `expire_ambulance_requests` closes outstanding interest without escalation |
+| `estimate_ambulance_fare` using a global rate | One request distance and per-response driver pricing |
+| `admin-assign-rider`, `admin_assign_or_reassign_rider` | Staff assistance and a new user selection for a different driver |
+
+While paused or when a caller uses the wrong creation path, return HTTP 409 with `INTAKE_PAUSED` or `CLIENT_UPGRADE_REQUIRED` as appropriate. Do not block service of existing confirmed bookings.
+
+## Shared conventions and baseline reference
+
+The Phase 01–10 catalogue below documents compatibility. Old assignment, wave and tracking permissions apply only to legacy bookings. For V2, use the operations and visibility rules above.
 
 ## 1. Transport & Invocation Conventions
 

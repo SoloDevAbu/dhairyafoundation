@@ -1,10 +1,80 @@
 # Dhairya Foundation — Database Design & Security Specification
 
-> **Document Status:** Approved Baseline (Source of Truth — Revised per ADR-005 & ADR-006)  
+> **Status** — V2 design with retained baseline references.
 > **Database Engine:** PostgreSQL 15+ (Supabase Managed) with `postgis`, `pgcrypto`, `pg_cron`  
 > **Schema Policy:** Forward-only timestamped SQL migrations in `supabase/migrations/`. Never edit schemas manually via dashboard.
 
 ---
+
+## V2 target · Phases 11–22
+
+This section overrides the Phase 01–10 baseline below for all V2 ambulance writes and reads. Unchanged identity, payment, donation, blood, complaint and audit definitions still apply. Schema work is future, additive and forward-only. See [transitions](booking-state-machines.md), [API](api-contracts.md) and [rollout](migration-roadmap.md).
+
+```mermaid
+erDiagram
+    RIDERS ||--o{ DRIVER_SERVICE_LOCATIONS : serves
+    SERVICE_CITIES ||--o{ DRIVER_SERVICE_LOCATIONS : includes
+    RIDERS ||--o{ AMBULANCES : registers
+    AMBULANCES ||--o{ AMBULANCE_FACILITY_ASSIGNMENTS : provides
+    AMBULANCE_FACILITIES ||--o{ AMBULANCE_FACILITY_ASSIGNMENTS : labels
+    PROFILES ||--o{ AMBULANCE_REQUESTS : submits
+    AMBULANCE_REQUESTS ||--o{ REQUEST_RECIPIENTS : invites
+    RIDERS ||--o{ REQUEST_RECIPIENTS : receives
+    REQUEST_RECIPIENTS ||--|| DRIVER_RESPONSES : tracks
+    AMBULANCE_REQUESTS ||--o| BOOKINGS : confirms
+    DRIVER_RESPONSES ||--o| BOOKINGS : selected
+    BOOKINGS ||--o| BOOKING_SCHEDULE_BLOCKS : reserves
+```
+
+### Relations and invariants
+
+Use UUID keys, explicit FKs with restricted deletion for historical references, UTC timestamps, integer paise and the existing rider ID for driver identity. Add created/updated timestamps and review actor/time where applicable. All statuses follow the linked transition tables.
+
+| Relation | Columns and constraints | Lookup or policy |
+|---|---|---|
+| `service_cities` | Unique city code, label, active flag and valid geographic boundary | GiST boundary, reject ambiguous active coverage |
+| `driver_service_locations` | Unique rider/city pair, approval and active flags | Index active city then rider |
+| `ambulances` | Rider, unique normalized registration, model, category (basic, medium, advanced), review state, primary flag | At most one approved primary per driver. No automatic equivalence with old vehicle types |
+| `ambulance_facilities`, `ambulance_facility_assignments` | Unique catalogue code and label, active flag. Unique vehicle/facility pair with verification | Display verified entries only |
+| `ambulance_photos` | Vehicle, owner, unique private object path, version and review state | One approved current vehicle image. Keep approved portrait reference on rider separately |
+| `rider_applications`, `rider_documents`, `riders` | Proposed profile and approval evidence, distinct Aadhaar evidence, approved portrait, positive `rate_paise_per_km`, `requests_enabled` default false | Existing private scans never qualify as display assets. Retain original KYC and application history |
+| `driver_availability_rules`, `driver_availability_exceptions` | Rider, weekday with local start/end or dated blocked interval, positive duration, revision | Rider/day and rider/time indexes. Coalesce availability before subtracting blocks |
+| `ambulance_requests` | Owner, pickup city, both pins and addresses, coarse labels, positive distance metres, status and expiry | Owner/time, collecting expiry and one collecting request per owner. Expire stale rows under lock before replacement |
+| `request_recipients` | Unique request/rider pair, vehicle, invitation timestamp and delivery reference | Rider/time inbox. Snapshot every eligible driver once. The invitation is the driver inbox entry |
+| `driver_responses` | Unique recipient, request and rider bound by composite FK to invitation, status, response time, frozen rate and estimate on acceptance | Request/status/time index. Unique partial selected response per request |
+| `bookings` | V2 links request, selected response and vehicle. Preserve owner, assigned rider, pins, code, payment and financial snapshots. Add scheduled start, expected end, revision and actor-specific termination details | Unique non-null request and response. Validate owner, rider, vehicle and request match. Require all V2 links together. Add user_selected dispatch mode and V2 states. Keep historical rows unmodified |
+| `booking_schedule_blocks` | Unique booking, rider, vehicle, owner, occupied `tstzrange`, release timestamp | Separate GiST exclusions on rider and vehicle for overlapping unreleased intervals. Prevent overlapping owner bookings too. Use `btree_gist` for UUID equality. Endpoints are [start, end) |
+| `booking_events`, `notifications` | Append request/response events with nullable booking reference and subject check. Persist unique delivery intents, due time, revision, retry state and per-device results | Index pending due time, subject/time and recipient. Preserve prior booking and blood notification records |
+| `service_settings` | Add intake mode, positive scheduling and expiry settings, reminder offsets and rate-limit controls | Expose safe display settings only. Keep old pricing and radius fields for baseline reads |
+
+### Applicant identity and access
+
+An authenticated profile can start an owned draft before driver approval. Allocate a pending rider identity on first draft creation so vehicle, schedule and evidence references have a stable owner. This creates no active driver privilege. Only audited review may activate a verified application. Treat an approved display portrait and the private identity scan as separate asset IDs.
+
+### Confirmation and release transaction
+
+1. Use one consistent lock order across responses, expiry, edits and confirmation. Lock request, affected rider and vehicle, then relevant availability, responses and booking rows in stable ID order. Serialize eligibility changes with these locks. Recompute against current committed state. An idempotent replay returns the same booking.
+2. Verify caller owns the collecting request, server time precedes expiry, response is accepted and matches the approved recipient and vehicle, and the start is still available. Lock out concurrent user confirmations by the unique request link.
+3. Insert booking with frozen quote, commission and schedule block. Mark winner selected, close siblings, confirm request, append audit events and enqueue notifications. A conflict rolls everything back. Map range conflicts to `SLOT_UNAVAILABLE`.
+4. Reschedule by replacing the range and incrementing revision in one transaction. Release on cancellation or no-show. Keep completed blocks through turnaround. A late finish may conflict with a later reservation. Preserve both records, block new starts during the overrun and turnaround using actual timestamps, and alert staff.
+5. Scope `idx_bookings_one_active_per_rider` and `idx_bookings_one_active_per_user` to legacy commitments and live journey guards. Future confirmations use range constraints. Keep one live ride per rider, vehicle and user across both models. Block conflicting legacy assignments during cutover.
+
+### Access and storage
+
+Apply explicit grants plus RLS on every public relation. Revoke anonymous and generic client writes. Authorize mutations inside RPCs against current server roles. Restrict elevated helpers to private schemas, fix search paths and restrict execution. See [Supabase Data API controls](https://supabase.com/docs/guides/api/securing-your-api).
+
+| Reader | Allowed V2 projection |
+|---|---|
+| Signed-in user | Active city labels and facility catalogue, own requests, safe comparison fields for accepted responses, free starts only, own bookings and feedback |
+| Driver | Own application, documents, vehicle, schedule and response, coarse assigned invitation fields, exact addresses and contact only for a confirmed assignment through transport |
+| Admin | Authorized operational review with audit. Restrict document and location access to relevant duties |
+| Others | No raw request, response, calendar, KYC, contact or GPS access |
+
+Store approved display images in a separate private bucket with versioned owner paths. Validate MIME, size and ownership. Issue short-lived authorized URLs after rechecking membership. Keep verification files private. Realtime emits only authorized invalidation IDs or safe projections. Refetch after reconnect and permission changes. Expose the current assigned GPS row only from departure until termination. Prevent direct table reads from bypassing projections. Retain booking, financial, complaint and audit history. Expire obsolete delivery jobs and revoke replaced image access. Never copy sensitive documents into events.
+
+## Baseline reference · Phases 01–10
+
+The following sections preserve the original schema inventory, including old dispatch tables, settings, RLS and state names for migration. Apply the V2 overrides above before reusing any ambulance rule.
 
 ## 1. Global Database Conventions
 

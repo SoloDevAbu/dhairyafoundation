@@ -1,5 +1,7 @@
 # Phase 2 Specification — Database Architecture, Security & RLS
 
+> **Historical baseline · Phase 02.** Extend RLS, booking constraints and entities in 12–17. Preserve legacy schema history. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 02 of 10  
 > **Status:** Ready for Implementation  
 > **Depends On:** Phase 1 Complete (`specs/phase-01-backend-foundation.md`), `docs/architecture.md`, `docs/database-design.md` (including Addendum A), `docs/api-contracts.md`, `docs/decisions/001–005`  

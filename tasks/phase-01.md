@@ -1,5 +1,7 @@
 # Phase 1 Tasks — Backend Foundation & Project Setup
 
+> **Historical baseline · Phase 01.** Retain backend foundations and platform boundaries. Add intake controls in 11. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-01-backend-foundation.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**` OR `apps/mobile/**`.**

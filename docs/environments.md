@@ -11,7 +11,7 @@ This guide defines how the unified Supabase backend operates across **Hosted Dev
 | **Supabase Stack** | Linked Hosted Supabase project (`supabase/.temp/project-ref`) | Hosted Supabase Production project | Local Docker stack (`pnpm supabase:start`) |
 | **`APP_ENV`** | `staging` | `production` | `local` |
 | **Turnstile Anti-Bot** | Enforced (`1x0000000000000000000000000000000AA` test key during staging, or real Turnstile key) | Enforced (Real Cloudflare Turnstile secret key) | `TURNSTILE_BYPASS=true` permitted **only** here |
-| **Razorpay Mode** | Razorpay **Test Mode** (`rzp_test_*`) | Razorpay **Live Mode** (`rzp_live_*`) | Test Mode / Mock payloads |
+| **Razorpay Mode** | Demo mode while API keys are absent, otherwise test credentials | Razorpay **Live Mode** (`rzp_live_*`) | Test Mode / Mock payloads |
 | **Firebase (FCM)** | Staging Firebase project | Production Firebase project | Local/dev project or mock |
 | **Database Backups** | Automated Supabase backups | Daily backups + PITR | Ephemeral local Docker volume |
 
@@ -100,3 +100,17 @@ pnpm supabase:reset
 node supabase/scripts/gen-db-types.mjs --local
 node supabase/scripts/verify-backend.mjs --local
 ```
+
+## 4. V2 booking controls · proposed
+
+Store these settings in the existing server-controlled service configuration. Only audited admins may modify them. Keep private configuration out of public projections. Production requires real payment credentials. Until staging has API credentials, use `RAZORPAY_DEMO_MODE=true` with `RAZORPAY_WEBHOOK_SECRET` enforced. Isolate notification test devices and use synthetic KYC assets.
+
+| Control | Initial value and verification |
+|---|---|
+| Intake mode | `legacy` initially. `paused` blocks new creation. `v2` accepts only city requests. Verify direct and wrapped mutations before switching. |
+| Response window | 15 minutes from request creation. Snapshot expiry. Reject late accepts and confirmations even when cron is delayed. |
+| Calendar | 30 local dates, 30-minute grid, minimum 30-minute turnaround, 40 km/h planning speed and 60-minute pickup departure window. See [scheduling](driver-availability-and-scheduling.md). |
+| Reminders | 24 hours and 1 hour before scheduled pickup. Skip past offsets. Invalidate prior revisions on reschedule. |
+| Jobs | Every minute expire due requests and invoke the authenticated Edge delivery worker for committed notifications and reminders. Keep daily backend cleanup. Remove offer expiry only after legacy drain. |
+
+These operational defaults require staging review. New values must not silently reprice or move existing bookings. See the [rollout sequence](migration-roadmap.md). Documentation checks must never invoke hosted deployment or type generation.

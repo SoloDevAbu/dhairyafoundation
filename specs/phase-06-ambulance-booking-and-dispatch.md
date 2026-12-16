@@ -1,5 +1,7 @@
 # Phase 6 Specification — Per-KM Fare Estimation, Ambulance Booking & Atomic Dispatch
 
+> **Historical baseline · Phase 06.** Supersede automatic assignment and waves with city invitations, comparison and selection in 15–17. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 06 of 10  
 > **Status:** Ready for Implementation  
 > **Depends On:** Phase 1, Phase 2, Phase 3, Phase 3b, Phase 4, Phase 5 Complete; `docs/architecture.md` (§5.2, §5.3), `docs/database-design.md` (§3.5, §3.8, §4.2), `docs/api-contracts.md` (§5 Phase 6), `docs/decisions/003`, `docs/decisions/006`  
