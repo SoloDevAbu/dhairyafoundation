@@ -1,5 +1,7 @@
 # Phase 8 Specification — Fare Accountability, Feedback & Complaints
 
+> **Historical baseline · Phase 08.** Retain explicit fare approval, complaints, ratings and disputes in 16 and 18–19. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 08 of 10  
 > **Status:** Ready for Implementation  
 > **Depends On:** Phase 1, Phase 2, Phase 3, Phase 3b, Phase 4, Phase 5, Phase 6, Phase 7 Complete; `docs/architecture.md` (§5.3), `docs/database-design.md` (§3.5, §3.6, §4.2), `docs/api-contracts.md` (§5 Phase 8), `docs/decisions/006`  

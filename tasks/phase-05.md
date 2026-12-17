@@ -1,5 +1,7 @@
 # Phase 5 Tasks — Online Ride Payments, Rider Commission Settlements & Public 80G Donations (Razorpay)
 
+> **Historical baseline · Phase 05.** Preserve payments and donations. Adapt fare snapshots and reconciliation in 17–18. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-05-payments-commissions-and-donations.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/005`, `docs/decisions/006`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

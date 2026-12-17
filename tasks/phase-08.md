@@ -1,5 +1,7 @@
 # Phase 8 Tasks — Fare Accountability, Feedback & Complaints
 
+> **Historical baseline · Phase 08.** Retain explicit fare approval, complaints, ratings and disputes in 16 and 18–19. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-08-fare-accountability-feedback-and-complaints.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/006`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

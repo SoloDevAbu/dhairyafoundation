@@ -1,5 +1,7 @@
 # Phase 3 Specification — Auth & Profile Management
 
+> **Historical baseline · Phase 03.** Keep authentication and role enforcement. Extend application review in 13. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Status:** Approved (Revised per ADR-006)  
 > **Scope:** Dual-auth profile synchronization, column-protection hardening, session context RPC, and audited admin account status management.  
 > **References:** `docs/architecture.md` (§5.1), `docs/database-design.md` (§3.1, §3.2, §3.8), `docs/api-contracts.md` (§5 Phase 3), `docs/decisions/004-dual-auth-and-server-side-rbac.md`, `docs/decisions/006-commission-pricing-and-online-ride-payments.md`  

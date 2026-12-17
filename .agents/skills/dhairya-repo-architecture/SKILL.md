@@ -5,7 +5,11 @@ description: Primary architectural reference for the Dhairya Foundation NGO ambu
 
 # Dhairya Foundation Repository Architecture
 
-This skill is the primary reference for all structural and architectural decisions in the Dhairya Foundation monorepo (single-city NGO ambulance and blood donation platform, 100–1,000 DAU, unified Supabase backend).
+This skill is the primary reference for all structural and architectural decisions in the Dhairya Foundation monorepo (multi-city NGO ambulance and blood donation platform, 100–1,000 DAU, unified Supabase backend).
+
+## Ambulance V2
+
+Use docs/migration-roadmap.md for phase order and docs/requirements-traceability.md for acceptance. Phases 01–10 and 03b record the baseline. Start new work at Phase 11. Multiple drivers may accept a request. Only the user confirms one driver and an available time. Keep private verification material separate from approved comparison photos. Backend phases end at 19, mobile and admin work spans 20–21, and 22 covers rollout.
 
 ## 1. Repository Structure & Directory Responsibilities
 
@@ -58,8 +62,8 @@ This skill is the primary reference for all structural and architectural decisio
 │   ├── api-contracts.md          # Standard response/error envelopes, error codes & RPC/EF catalog
 │   ├── environments.md           # Local, staging, and production configuration & migration workflow
 │   └── decisions/                # Architecture Decision Records (ADRs)
-├── specs/                        # Phase-wise detailed specifications (phase-01-*.md … phase-10-*.md)
-├── tasks/                        # Actionable phase-wise task checklists (phase-01.md … phase-10.md)
+├── specs/                        # Phase-wise detailed specifications (phase-01-*.md … phase-22-*.md)
+├── tasks/                        # Actionable phase-wise task checklists (phase-01.md … phase-22.md)
 ├── AGENTS.md                     # Concise root agent guide
 ├── package.json                  # Root pnpm scripts delegating to Turborepo & backend verification
 ├── pnpm-workspace.yaml           # Workspace globs: apps/* and packages/*
@@ -107,9 +111,9 @@ import { ... } from "../../../packages/shared/src/schemas/booking"
 - **Web (`apps/web`)**: Next.js App Router, React DOM, Tailwind CSS v4, `@workspace/ui`. Never import `react-native` or `expo-*`.
 - **Mobile (`apps/mobile`)**: Expo SDK, React Native, Expo Router. Never import `next/*` or `@workspace/ui`.
 - **Shared (`packages/shared`)**: Pure TypeScript and `zod` only. Never import DOM APIs, `react`, `react-dom`, `react-native`, `next`, `expo`, or Node-only built-ins.
-- **Backend (`supabase/`)**: Supabase-only modular monolith (PostgreSQL + PostGIS + Auth + Realtime + Storage + RLS + Edge Functions + `pg_cron`), plus Razorpay Subscriptions and FCM. Do **not** introduce Redis, Kafka, BullMQ, microservices, or separate Node/Express servers.
+- **Backend (`supabase/`)**: Supabase-only modular monolith (PostgreSQL + PostGIS + Auth + Realtime + Storage + RLS + Edge Functions + `pg_cron`), plus Razorpay Orders and FCM. Do **not** introduce Redis, Kafka, BullMQ, microservices, or separate Node/Express servers.
   - **PostgREST + RLS**: Simple authenticated reads and strictly scoped self-service profile updates.
-  - **PostgreSQL RPCs (`plpgsql`)**: All multi-table mutations, atomic dispatch (`FOR UPDATE`), state machine transitions, spatial matching, and audited admin mutations.
+  - **PostgreSQL RPCs (`plpgsql`)**: All multi-table mutations, atomic user confirmation and schedule exclusion, state transitions, pickup-city broadcast eligibility, and audited admin mutations.
   - **Edge Functions (Deno TS)**: External HTTP integrations (Razorpay API & webhooks, FCM push, Turnstile), unauthenticated public form submissions, and orchestrating RPCs + async notifications.
 - **Single App per Platform**:
   - Do NOT create a second Next.js app for admin — use `apps/web/app/(admin)/`.
@@ -132,7 +136,7 @@ Rules:
 - `apps/web` and `apps/mobile` MUST NOT depend on each other.
 - Do not introduce duplicate dependency versions across packages (e.g., keep `zod` aligned across `packages/shared` and `packages/ui`).
 - Use `pnpm` (`workspace:*`) for internal dependencies. In `apps/mobile`, prefer `npx expo install <pkg>` for Expo/React Native packages so SDK-compatible versions are resolved, then verify `pnpm-lock.yaml` at the root.
-- **Backend-Phase Freeze Rule**: During backend phases (`specs/phase-01` through `phase-10`), **do NOT create, edit, or delete files in `apps/web/**`, `apps/mobile/**`, `packages/ui/**`, `packages/eslint-config/**`, or `packages/typescript-config/**`**.
+- **Backend-Phase Freeze Rule**: During backend phases (`specs/phase-01` through `phase-19`), **do NOT create, edit, or delete files in `apps/web/**`, `apps/mobile/**`, `packages/ui/**`, `packages/eslint-config/**`, or `packages/typescript-config/**`**.
 
 ## 6. Avoiding Duplicated Logic & Unnecessary Abstractions
 

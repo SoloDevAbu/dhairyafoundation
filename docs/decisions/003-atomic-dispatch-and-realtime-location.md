@@ -1,6 +1,6 @@
 # ADR-003: Single-Row PostGIS Location, Atomic `FOR UPDATE` Dispatch, and `pg_cron` Escalation
 
-- **Status:** Accepted
+- **Status:** Partially superseded for V2 by [ADR-007](007-request-based-ambulance-booking.md), [ADR-008](008-multi-city-driver-discovery.md) and [ADR-011](011-availability-and-scheduled-bookings.md). The original text below applies to legacy dispatch. Retain atomic writes, current-location storage and scoped reads. V2 tracking begins at driver departure.
 - **Date:** 2026-12-03
 - **Deciders:** Dhairya Foundation Engineering
 

@@ -1,5 +1,7 @@
 # Phase 10 Tasks — Admin APIs, Analytics, Service Settings & Production Hardening
 
+> **Historical baseline · Phase 10.** Extend admin tools and rehearse migration in 19, 21 and 22. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-10-admin-analytics-and-hardening.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/environments.md`, `docs/decisions/001–006`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

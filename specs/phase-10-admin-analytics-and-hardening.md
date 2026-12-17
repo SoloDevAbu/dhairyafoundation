@@ -1,5 +1,7 @@
 # Phase 10 Specification — Admin APIs, Analytics, Service Settings & Production Hardening
 
+> **Historical baseline · Phase 10.** Extend admin tools and rehearse migration in 19, 21 and 22. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 10 of 10 (Final Backend Phase)  
 > **Status:** Ready for Implementation  
 > **Depends On:** Phases 1–9 Complete (including Phase 3b); `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md` (§5 Phase 10), `docs/environments.md`, `docs/decisions/001–006`  

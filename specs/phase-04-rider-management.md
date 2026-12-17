@@ -1,5 +1,7 @@
 # Phase 4 Specification — Rider Management, Applications, Documents & Eligibility
 
+> **Historical baseline · Phase 04.** Extend onboarding, primary vehicles and calendar eligibility in 12–14. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 04 of 10  
 > **Status:** Ready for Implementation (Revised per ADR-006)  
 > **Depends On:** Phase 1, Phase 2, Phase 3, Phase 3b Complete; `docs/architecture.md` (§5.1, §5.2, §5.5, §5.6), `docs/database-design.md` (§3.2, §3.3, §4, §5), `docs/api-contracts.md` (§5 Phase 4), `docs/decisions/001–006`  

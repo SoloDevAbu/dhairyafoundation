@@ -1,5 +1,7 @@
 # Phase 7 Tasks — Live Location Tracking, Ride Lifecycle & Cash-Ride Commission Accrual
 
+> **Historical baseline · Phase 07.** Replace immediate acceptance tracking with scheduled pickup and actual journey access in 18. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-07-live-location-and-ride-lifecycle.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/003`, `docs/decisions/006`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

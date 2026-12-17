@@ -1,5 +1,7 @@
 # Phase 1 Specification — Backend Foundation & Project Setup
 
+> **Historical baseline · Phase 01.** Retain backend foundations and platform boundaries. Add intake controls in 11. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Phase:** 01 of 10  
 > **Status:** Ready for Implementation  
 > **Depends On:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/001–004`  

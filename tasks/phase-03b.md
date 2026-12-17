@@ -1,7 +1,9 @@
 # Phase 3b Tasks — Forward Alignment for Per-Ride Commission, Dues Cap & Per-KM Pricing
 
+> **Historical baseline · Phase 03b.** Retain commission settings and ledger semantics. Replace global V2 pricing in 12, 16 and 17. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-03b-commission-pricing-alignment.md`  
-> **Architecture References:** `docs/decisions/006-commission-pricing-and-online-ride-payments.md`, `docs/database-design.md`, `docs/api-contracts.md`, `specs/phase-03-auth-and-profile.md`  
+> **Architecture References:** `docs/decisions/006-commission-pricing-and-online-ride-payments.md`, `docs/database-design.md`, `docs/api-contracts.md`, `specs/phase-03-auth-and-profiles.md`
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**
 
 ---

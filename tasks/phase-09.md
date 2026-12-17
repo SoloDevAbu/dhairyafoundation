@@ -1,5 +1,7 @@
 # Phase 9 Tasks — Blood Donation, Public Enquiries, Emergency SMS + Push Broadcasts & FCM Notifications
 
+> **Historical baseline · Phase 09.** Extend delivery for requests and reminders in 15–18. Preserve blood and SMS behavior. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
+
 > **Specification Reference:** `specs/phase-09-blood-donation-and-notifications.md`  
 > **Architecture References:** `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/004`, `docs/decisions/005`  
 > **Strict Execution Boundary:** **BACKEND ONLY — DO NOT TOUCH `apps/web/**`, `apps/mobile/**`, OR `packages/ui/**`.**

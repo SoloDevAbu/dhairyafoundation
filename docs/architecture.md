@@ -1,17 +1,10 @@
 # Dhairya Foundation — System Architecture
 
-> **Document Status:** Approved Baseline (Source of Truth — Revised per ADR-005 & ADR-006)  
-> **Scope:** Complete platform architecture with strict execution boundaries for backend-first, spec-driven development.
-
----
+> **V2 target design** · Phases 11–22 are pending implementation. The original dispatch design is recorded in [ADR-003](decisions/003-atomic-dispatch-and-realtime-location.md). Start with [requirements](product-requirements.md), [roadmap](migration-roadmap.md) and [acceptance matrix](requirements-traceability.md).
 
 ## 1. System Overview
 
-**dhairyafoundation** is a single-city NGO operations platform supporting **ambulance booking/dispatch**, **blood donation management**, and **public monetary donations (with optional Section 80G receipts)**.
-
-- **Target Geography:** Single city (configurable service boundary and matching radius).
-- **Expected Initial Scale:** 100–1,000 daily active users.
-- **Core Operational Philosophy:** High reliability, strict server-side security, low operational overhead, and zero premature infrastructure. Automated dispatch is always backed by manual administrator dispatch and an NGO emergency phone fallback.
+Dhairya Foundation runs ambulance bookings, blood donation and public monetary donations with optional 80G receipts on one Supabase backend. At an initial 100–1,000 DAU, V2 supports multiple service cities and intercity transfers. The user chooses from responding drivers and confirms an available time. Keep an NGO phone fallback accessible during the whole flow.
 
 ### Platform Interfaces
 
@@ -27,7 +20,7 @@ All three client surfaces share **one unified Supabase backend**:
 
 ## 2. Strict Agent Execution Boundaries (Backend-First Policy)
 
-During all backend development phases (Phases 1–10), the coding agent operates under a **strict backend-only mandate**:
+During all backend development phases (Phases 1–19), the coding agent operates under a **strict backend-only mandate**:
 
 ### Allowed Write Scope
 
@@ -88,8 +81,8 @@ project/
 │   ├── api-contracts.md              # Standard envelopes, error codes, endpoints & RPC contracts
 │   ├── environments.md               # Local/staging/production secrets & migration guide
 │   └── decisions/                    # Architecture Decision Records (ADRs 001–006+)
-├── specs/                            # Phase-wise detailed specifications (phase-01 through phase-10)
-├── tasks/                            # Phase-wise granular task checklists (phase-01 through phase-10)
+├── specs/                            # Phase-wise detailed specifications (phase-01 through phase-22)
+├── tasks/                            # Phase-wise granular task checklists (phase-01 through phase-22)
 └── .agents/skills/                   # Project & supervisor skills
 ```
 
@@ -108,13 +101,13 @@ Every backend capability MUST be placed in exactly one of three Supabase layers 
 
 | Layer                                             | Purpose                                                                                        | Mandatory Use Cases                                                                                                                                                                                                                                                                                                | Never Use For                                                                                                                                                            |
 | :------------------------------------------------ | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. PostgREST + RLS** (Direct table/view access) | Simple authenticated reads and strictly scoped self-service profile updates                    | Reading own profile, reading own booking/commission/donation history, reading admin lists, reading `public_service_settings`                                                                                                                                                                                       | Multi-table atomic state transitions, payment verification, dispatch matching, commission ledger mutations, privileged admin actions, unauthenticated public submissions |
-| **2. PostgreSQL Functions (`RPC`)**               | Atomic, transactional, data-intensive, and concurrency-critical operations                     | Atomic booking creation + PostGIS distance/fare estimation + Wave 1 offers, atomic rider acceptance (`FOR UPDATE`), ride status transitions + cash-ride commission posting & dues blocking, fare change approval & mismatch detection, rider location upsert, manual admin dispatch/reassignment, audit log writes | Calling third-party HTTP APIs (Razorpay, FCM, SMS, Turnstile), webhook signature verification                                                                            |
+| **1. PostgREST + RLS** (Direct table/view access) | Simple authenticated reads and strictly scoped self-service profile updates                    | Reading own profile, reading own booking/commission/donation history, reading admin lists, reading `public_service_settings`                                                                                                                                                                                       | Multi-table atomic state transitions, payment verification, recipient selection, commission ledger mutations, privileged admin actions, unauthenticated public submissions |
+| **2. PostgreSQL Functions (`RPC`)**               | Atomic, transactional, data-intensive, and concurrency-critical operations                     | City resolution, response quotes, atomic reservations, ride status transitions + cash-ride commission posting & dues blocking, fare change approval & mismatch detection, rider location upsert, schedule amendments, audit log writes | Calling third-party HTTP APIs (Razorpay, FCM, SMS, Turnstile), webhook signature verification                                                                            |
 | **3. Supabase Edge Functions** (Deno TypeScript)  | External integrations, webhook processing, public unauthenticated ingestion, and orchestration | Razorpay Order creation (online ride payments, rider commission settlements, public donations) & unified HMAC webhook processing, FCM + SMS dispatch, public website form ingestion (Turnstile + PostgreSQL rate limiting), multi-step orchestration combining RPCs + notifications                                | Raw SQL transactions that belong inside a single PostgreSQL RPC (Edge Functions should invoke RPCs for atomic DB mutations)                                              |
 
 ### Core Rule on Transactions
 
-Whenever an operation mutates more than one table or enforces a concurrency/accounting invariant (e.g., accepting a ride offer, completing a cash ride and updating commission dues, or processing a Razorpay payment capture), the entire database mutation MUST execute inside a **single PostgreSQL RPC transaction**. Edge Functions orchestrate external side effects (FCM/SMS) _after_ the RPC commits.
+Whenever an operation mutates more than one table or enforces a concurrency/accounting invariant (e.g., confirming an available slot, completing a cash ride and updating commission dues, or processing a Razorpay payment capture), the entire database mutation MUST execute inside a **single PostgreSQL RPC transaction**. Edge Functions orchestrate external side effects (FCM/SMS) _after_ the RPC commits.
 
 ---
 
@@ -134,55 +127,46 @@ Whenever an operation mutates more than one table or enforces a concurrency/acco
   - **Admin Role** is stored in `profiles.role` protected by column-guard triggers and RLS (never `user_metadata`).
 - **Enforcement:**
   - All authorization is enforced via PostgreSQL RLS policies and explicit checks inside `SECURITY DEFINER` RPCs / Edge Functions.
-  - Account suspension or deactivation immediately blocks new bookings, forces any linked rider offline, and denies privileged API actions.
+  - Account suspension or deactivation immediately blocks new bookings, disables any linked driver’s invitations and alerts staff about affected bookings, and denies privileged API actions.
 
-### 5.2 Ambulance Booking, Per-KM Pricing & Atomic Dispatch Engine
+### 5.2 Request, comparison and confirmation
 
-Designed for single-city reliability (100–1,000 DAU) without distributed queues:
+```mermaid
+sequenceDiagram
+    participant U as User app
+    participant DB as Supabase RPC
+    participant E as Notification worker
+    participant D as Driver apps
+    U->>DB: Submit pickup and destination
+    DB->>DB: Resolve city and distance, commit invitations
+    DB-->>E: Durable delivery intents
+    E-->>D: Notify every eligible recipient
+    D->>DB: Accept or reject individually
+    DB-->>U: Refresh eligible response cards
+    U->>DB: Get selected driver's available times
+    DB-->>U: Starts that fit route and turnaround
+    U->>DB: Confirm response and time
+    alt Conflict
+        DB-->>U: Refresh available choices
+    else Successful reservation
+        DB->>DB: Reserve time and close sibling responses
+        DB-->>U: Confirmed booking and reference
+        DB-->>E: Confirmation and reminders
+        E-->>D: Notify selected driver
+    end
+```
 
-1. **Rider Eligibility Gate (Evaluated Server-Side in SQL):**
-   A rider is eligible for automated dispatch if and only if ALL six conditions hold:
-   - `profiles.account_status = 'active'` and `riders.approval_status = 'approved'`.
-   - `riders.is_online = true`.
-   - **Within Cash-Ride Commission Cap:** `riders.is_dues_blocked = false` AND `riders.unpaid_cash_rides_count < service_settings.max_unpaid_cash_rides`.
-   - No active booking currently assigned to the rider.
-   - Fresh location record (`rider_locations.updated_at >= now() - interval '<configured_staleness_seconds>'`, default 60s).
-   - Location falls within the configured city service area and matching radius (PostGIS `ST_DWithin` / `ST_Covers` on `geography(Point, 4326)`).
+1. [Eligibility](driver-availability-and-scheduling.md) uses service city, verified driver and vehicle, opt-in, dues eligibility and future schedule. Enumerate all matches once, independent of GPS proximity. Collect parallel responses through a common deadline.
+2. [Comparison](user-booking-flow.md) uses approved display photos, facilities, ratings and a frozen driver rate against the same estimated route. Keep exact addresses private until confirmation.
+3. Only the request owner can commit a driver and free time. [Database constraints](database-design.md) protect the request, driver, ambulance and user against races. Confirmation is immediate. No second approval or payment gate.
+4. [Notifications](notification-matrix.md) are durable after commit. Use Realtime for authorized refreshes and Edge Functions for FCM. [Operations](admin-operations.md) handle failures without choosing a driver for the user.
 
-2. **Server-Side Distance & Per-KM Fare Estimation:**
-   - Admins configure `per_km_rate_paise` (e.g., `1000` paise = ₹10/km), `base_fare_paise` (default `0`), `minimum_fare_paise` (default `0`), and `road_distance_multiplier` (default `1.0`) in `service_settings`.
-   - When a user requests an ambulance with pickup & destination coordinates, the backend validates both coordinates against the city service area, computes `estimated_distance_meters` using PostGIS `ST_Distance(pickup_location, destination_location) * road_distance_multiplier`, and calculates:
-     `estimated_fare_paise = GREATEST(minimum_fare_paise, base_fare_paise + ROUND((estimated_distance_meters / 1000.0) * per_km_rate_paise))`.
-   - The booking snapshots `per_km_rate_paise_snapshot`, `base_fare_paise_snapshot`, `estimated_distance_meters`, `estimated_fare_paise`, `agreed_fare_paise = estimated_fare_paise`, and `commission_rate_bps_snapshot = service_settings.commission_rate_bps`.
-   - Updating `per_km_rate_paise` or `commission_rate_bps` in `service_settings` immediately applies to all newly created bookings without mutating existing active or completed bookings.
+### 5.3 Scheduled lifecycle and fare accountability
 
-3. **Matching & Offer Waves:**
-   - PostGIS selects the nearest eligible riders ordered by `ST_Distance` from pickup.
-   - The system creates time-bounded `booking_offers` rows (`expires_at`) and triggers FCM push notifications to offered riders showing pickup, destination, estimated distance, and estimated fare.
+Follow the [state tables](booking-state-machines.md) and [pricing policy](pricing-and-fare-policy.md). Keep request, response, booking and financial statuses separate. Preserve legacy histories through the [cutover](migration-roadmap.md).
 
-4. **Atomic First-Accept-Wins:**
-   - Rider calls `accept_booking_offer(offer_id)`.
-   - PostgreSQL RPC acquires deterministic row-level locks (`SELECT ... FOR UPDATE`) on booking, offer, and rider rows.
-   - Re-verifies inside the transaction: booking is still unassigned/open, offer is `pending` and `expires_at > now()`, rider is still eligible (including **not dues-blocked**) and has no active ride.
-   - Atomically sets booking status to `accepted`, marks winning offer `accepted`, marks sibling pending offers `superseded`, and logs `booking_events`.
-   - Concurrent second acceptances deterministically fail with `BOOKING_ALREADY_ASSIGNED`.
-
-5. **Offer Expiration, Escalation & Fallback (No Redis/Kafka):**
-   - Scheduled PostgreSQL job (`pg_cron`, every 15–30 seconds) invokes `process_expired_booking_offers()` to expire overdue pending offers and escalate to the next wave of unoffered eligible riders.
-   - If no eligible riders remain, the booking transitions to `no_rider_available`, alerts administrators, and returns the NGO emergency contact phone number.
-   - **Manual Override:** Administrators can manually assign or reassign an approved, active rider via an audited admin RPC.
-
-### 5.3 Ride Lifecycle & Fare Accountability
-
-All booking state transitions are enforced by a backend state machine (`enforce_booking_state_machine()`). Clients cannot arbitrarily patch booking statuses.
-
-- **Primary Lifecycle States:**
-  `requested` -> `offering` -> `accepted` -> `arrived_at_pickup` -> `in_progress` -> `completed`
-- **Exceptional States:**
-  `no_rider_available`, `cancelled_by_user`, `cancelled_by_rider`, `cancelled_by_admin`, `expired`
-- **Reassignment:** An admin reassignment moves an `accepted` or `arrived_at_pickup` ride to a new rider (or back to `offering`), logging previous/new rider, admin actor, and reason in `booking_events` and `audit_logs`.
 - **Fare Accountability (Cash & Online Rides):**
-  1. Initial `agreed_fare_paise` starts at the server-calculated `estimated_fare_paise` (derived from `per_km_rate_paise`).
+  1. Initial `agreed_fare_paise` equals the server-calculated `estimated_fare_paise` from the accepted driver rate.
   2. If route changes or waiting charges require an adjustment before completion, the rider submits a `fare_change_request` requiring explicit user approval before updating `agreed_fare_paise` (and recalculating `commission_amount_paise`).
   3. **For Online Rides (`payment_method = 'online'`):** The user pays `agreed_fare_paise` via Razorpay Order (`ride_payments`), verified exclusively by webhook.
   4. **For Cash Rides (`payment_method = 'cash'`):** The user pays the rider directly in cash/UPI. On completion, the rider reports `rider_reported_fare_paise` and the user confirms `user_confirmed_fare_paise`. Any mismatch between reported, confirmed, and agreed fare automatically sets `fare_mismatch = true` and opens an admin dispute review item (`fare_dispute_status = 'flagged'`).
@@ -191,27 +175,27 @@ All booking state transitions are enforced by a backend state machine (`enforce_
 
 - **Storage Pattern:** One row per rider in `rider_locations` (`rider_id` PRIMARY KEY, `location geography(Point, 4326)`, `latitude`, `longitude`, `heading`, `speed_mps`, `accuracy_meters`, `updated_at`), updated via `UPSERT`. Never insert an append-only GPS trail row per ping.
 - **Update Cadence (Configurable Defaults):**
-  - Online & idle: every 15–30 seconds (default 20s).
+  - Idle and scheduled only: no tracking required.
   - Active ride: every 5–15 seconds (default 10s).
   - Stale threshold: 45–60 seconds (default 60s, configurable via `service_settings`).
 - **Spatial Indexing:** `GIST` index on `rider_locations(location)` plus `updated_at DESC`.
 - **Realtime Delivery & Access Control:**
   - A rider can only write their own location.
-  - A regular user can ONLY read/subscribe to the assigned rider's location during an **active** booking (`accepted`, `arrived_at_pickup`, `in_progress`). Access terminates immediately upon completion or cancellation.
+  - A regular user can ONLY read/subscribe to the assigned rider's location during an **active** booking (`driver_en_route`, `arrived_at_pickup`, `in_progress`). Access terminates immediately on completion, cancellation or no-show.
   - Administrators can read active rider locations for operational monitoring.
 
 ### 5.5 Per-Ride Commission, Cash Dues Cap & Online Ride Payments (Razorpay)
 
 - **Admin-Configurable Commission Rate:** Configured in `service_settings.commission_rate_bps` (integer basis points, e.g. `200` = 2%, `300` = 3%) and `service_settings.max_unpaid_cash_rides` (e.g. `5` unpaid cash rides before block).
 - **Online Ride Payment Flow (`payment_method = 'online'`):**
-  1. User (for an active/completed online booking) invokes `create-ride-payment-order` Edge Function.
+  1. User (for a completed V2 online booking or eligible legacy ride) invokes `create-ride-payment-order` Edge Function.
   2. Backend creates a Razorpay Order for `bookings.agreed_fare_paise`, inserts `ride_payments` (`status = 'created'`), and returns `razorpay_order_id` + public key ID.
   3. On verified `razorpay-webhook` (`payment.captured` / `order.paid`), an atomic PostgreSQL RPC marks `ride_payments.status = 'captured'`, computes `commission_amount_paise` and `rider_net_amount_paise`, marks `bookings.commission_settled = true`, increments `riders.online_earnings_payable_paise`, and appends an `online_ride_commission` entry to `rider_commission_ledger`.
 - **Cash Ride Commission & Dues-Cap Blocking (`payment_method = 'cash'`):**
   1. When a cash ride transitions to `completed`, the RPC calculates `commission_amount_paise = ROUND((final_fare_paise * commission_rate_bps_snapshot) / 10000.0)` (using `COALESCE(agreed_fare_paise, rider_reported_fare_paise, estimated_fare_paise)`).
   2. Atomically increments `riders.unpaid_cash_rides_count += 1` and `riders.commission_due_paise += commission_amount_paise`, and logs a `cash_ride_commission` entry in `rider_commission_ledger`.
-  3. If `riders.unpaid_cash_rides_count >= service_settings.max_unpaid_cash_rides` AND `riders.commission_due_paise > 0`, sets `riders.is_dues_blocked = true` and forces `riders.is_online = false`.
-  4. Blocked riders receive `COMMISSION_DUES_LIMIT_REACHED` (`403`) if they attempt to go online or accept any booking offer.
+  3. If `riders.unpaid_cash_rides_count >= service_settings.max_unpaid_cash_rides` AND `riders.commission_due_paise > 0`, sets `riders.is_dues_blocked = true` and disables new request participation. Keep confirmed commitments and active tracking available.
+  4. Blocked riders receive `COMMISSION_DUES_LIMIT_REACHED` (`403`) if they attempt to enable requests or accept an invitation.
 - **Rider Commission Settlement Flow (Unblocking):**
   1. Rider invokes `create-commission-settlement-order` Edge Function to pay their full `commission_due_paise` via Razorpay Order (`rider_commission_settlements`).
   2. On verified `razorpay-webhook` capture (or via audited `admin_record_rider_commission_settlement` for offline cash handover to the NGO office), an atomic RPC credits the rider's ledger (`settlement_payment`), subtracts `commission_due_paise`, resets `unpaid_cash_rides_count = 0` and `is_dues_blocked = false` once dues are cleared, and sets `last_commission_settled_at = now()`.
@@ -259,14 +243,14 @@ All booking state transitions are enforced by a backend state machine (`enforce_
 2. **Zero Client Secret Exposure:** `SUPABASE_SERVICE_ROLE_KEY`, Razorpay secret/webhook keys, FCM private keys, and SMS provider credentials MUST NEVER appear in client bundles, migrations, seed files, logs, or committed `.env` files.
 3. **Private Document Storage:** Rider KYC documents live in a private Supabase Storage bucket (`rider-documents`) scoped to `{auth.uid()}/...` for owners and full read access for active admins.
 4. **Input Validation:** Every Edge Function validates inputs with Zod and every RPC re-validates critical bounds and authorization server-side.
-5. **Audit Logging:** Every administrative mutation (rider approval/rejection/suspension, manual dispatch/reassignment, commission settlement recording, fare dispute resolution, pricing/commission settings updates, blood request management) writes an immutable record to `audit_logs`.
+5. **Audit Logging:** Every administrative mutation (rider approval/rejection/suspension, schedule intervention, commission settlement recording, fare dispute resolution, pricing/commission settings updates, blood request management) writes an immutable record to `audit_logs`.
 
 ### 6.2 Reliability, Concurrency & Idempotency
 
-- **Idempotency Keys:** Side-effecting mutations (`create-booking`, `create-ride-payment-order`, `create-commission-settlement-order`, `create-donation-order`, `request-fare-change`) accept `Idempotency-Key` stored in `idempotency_keys` (24h TTL).
+- **Idempotency Keys:** V2 request, response and confirmation RPCs take an idempotency parameter. Side-effecting Edge mutations (`create-ride-payment-order`, `create-commission-settlement-order`, `create-donation-order`, `request-fare-change`) accept `Idempotency-Key` stored in `idempotency_keys` (24h TTL).
 - **Webhook Idempotency:** `razorpay-webhook` deduplicates strictly by unique provider `event_id` in `webhook_events` inside an atomic database transaction.
-- **Deterministic Locking:** Multi-row RPC transactions acquire `FOR UPDATE` locks in consistent order to eliminate deadlocks.
-- **Database Constraints:** Business invariants (non-negative paise, basis points `0..5000`, valid coordinates, 80G required fields, one active booking per rider/user, valid state transitions) are enforced directly in PostgreSQL.
+- **Deterministic Locking:** Multi-row RPC transactions acquire `FOR UPDATE` locks in consistent order to reduce deadlock risk.
+- **Database Constraints:** Business invariants (non-negative paise, basis points `0..5000`, valid coordinates, 80G required fields, one booking per request, disjoint scheduled intervals, one live journey per driver, vehicle and user, valid state transitions) are enforced directly in PostgreSQL.
 
 ### 6.3 Environments & Configuration
 
@@ -276,9 +260,9 @@ Environments (`Hosted Dev/Staging` active default, `Production`, and optional `l
 
 ## 7. Spec-Driven Workflow & Conflict Resolution
 
-Every backend phase follows this mandatory execution loop:
+Phases 01–10 and 03b are historical. Start V2 backend work at 11. Every backend phase follows this mandatory execution loop:
 
-1. Read `AGENTS.md`, `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/001–006`, the active `specs/phase-XX-*.md`, and `tasks/phase-XX.md`.
+1. Read `AGENTS.md`, `docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`, `docs/decisions/001–012`, the active `specs/phase-XX-*.md`, and `tasks/phase-XX.md`.
 2. Implement one task at a time in dependency order.
 3. Run automated verification (`pnpm backend:verify`) after implementation.
 4. Update `tasks/phase-XX.md` status upon verified completion.
