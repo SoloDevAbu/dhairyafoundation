@@ -12,7 +12,7 @@ import { getErrorMessage } from "./error-messages"
 export interface CallEdgeFunctionOptions {
   /** Defaults to `POST`. */
   method?: "GET" | "POST"
-  /** JSON-serialised request body (POST only). */
+  /** Request body (POST only): JSON-serialised, or sent as is when `FormData`. */
   body?: unknown
   /** Signed-in user's access token. Falls back to the anon key. */
   accessToken?: string
@@ -60,7 +60,9 @@ export async function callEdgeFunction<T>(
     apikey: supabaseAnonKey,
     Authorization: `Bearer ${options.accessToken ?? supabaseAnonKey}`,
   }
-  if (method === "POST") headers["Content-Type"] = "application/json"
+  const isForm = options.body instanceof FormData
+  // FormData sets its own multipart Content-Type with the boundary.
+  if (method === "POST" && !isForm) headers["Content-Type"] = "application/json"
   if (options.idempotencyKey)
     headers["Idempotency-Key"] = options.idempotencyKey
   if (options.turnstileToken) {
@@ -76,9 +78,11 @@ export async function callEdgeFunction<T>(
         method,
         headers,
         body:
-          method === "POST" && options.body !== undefined
-            ? JSON.stringify(options.body)
-            : undefined,
+          method !== "POST" || options.body === undefined
+            ? undefined
+            : isForm
+              ? (options.body as FormData)
+              : JSON.stringify(options.body),
         signal: options.signal,
       }
     )

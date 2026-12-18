@@ -2,21 +2,41 @@ import { Checkbox } from "@workspace/ui/components/checkbox"
 import { Label } from "@workspace/ui/components/label"
 import { Progress } from "@workspace/ui/components/progress"
 
-import type { ChecklistItem } from "@/lib/admin-aid-case-content"
+import type { ChecklistItem } from "@/lib/admin/aid-meta"
 
 import { DashboardCard } from "../dashboard-card"
 
 type CaseChecklistProps = {
   items: ChecklistItem[]
-  onToggle: (index: number, done: boolean) => void
+  /** Locked once the committee has decided. */
+  locked: boolean
+  pending: boolean
+  onToggle: (item: ChecklistItem, done: boolean) => void
 }
 
-export function CaseChecklist({ items, onToggle }: CaseChecklistProps) {
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  })
+
+export function CaseChecklist({
+  items,
+  locked,
+  pending,
+  onToggle,
+}: CaseChecklistProps) {
   const done = items.filter((i) => i.done).length
 
   return (
     <DashboardCard
       title="Verification Checklist"
+      description={
+        locked
+          ? "Locked: the committee has decided this case."
+          : "Ticking the first item moves the case to Under verification."
+      }
       action={
         <span className="font-mono text-xs font-semibold text-muted-foreground">
           {done}/{items.length} complete
@@ -30,23 +50,33 @@ export function CaseChecklist({ items, onToggle }: CaseChecklistProps) {
           className="h-2"
         />
         <ul className="grid gap-3">
-          {items.map((item, i) => {
-            const id = `check-${i}`
+          {items.map((item) => {
+            const id = `check-${item.key}`
             return (
-              <li key={item.label} className="flex items-center gap-3">
+              <li key={item.key} className="flex items-start gap-3">
                 <Checkbox
                   id={id}
+                  className="mt-0.5"
                   checked={item.done}
-                  onCheckedChange={(c) => onToggle(i, c === true)}
+                  disabled={locked || pending}
+                  onCheckedChange={(c) => onToggle(item, c === true)}
                 />
-                <Label
-                  htmlFor={id}
-                  className={
-                    item.done ? "text-muted-foreground line-through" : ""
-                  }
-                >
-                  {item.label}
-                </Label>
+                <div className="grid gap-0.5">
+                  <Label
+                    htmlFor={id}
+                    className={
+                      item.done ? "text-muted-foreground line-through" : ""
+                    }
+                  >
+                    {item.label}
+                  </Label>
+                  {item.done && item.at ? (
+                    <span className="text-xs text-muted-foreground">
+                      {item.by ? `${item.by} · ` : ""}
+                      {when(item.at)}
+                    </span>
+                  ) : null}
+                </div>
               </li>
             )
           })}

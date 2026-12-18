@@ -1,6 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils"
 
-import type { TimelineEvent } from "@/lib/admin-aid-case-content"
+import type { TimelineEvent } from "@/lib/admin/aid-meta"
 
 import { DashboardCard } from "../dashboard-card"
 import { TONE_FILL } from "../tone"
@@ -9,8 +9,8 @@ export function CaseTimeline({ events }: { events: TimelineEvent[] }) {
   return (
     <DashboardCard title="Timeline">
       <ol className="relative grid gap-5 border-l border-border pl-5">
-        {events.map((e) => (
-          <li key={`${e.at}-${e.title}`} className="relative grid gap-0.5">
+        {events.map((e, i) => (
+          <li key={`${i}-${e.at}-${e.title}`} className="relative grid gap-0.5">
             <span
               className={cn(
                 "absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full ring-4 ring-card",

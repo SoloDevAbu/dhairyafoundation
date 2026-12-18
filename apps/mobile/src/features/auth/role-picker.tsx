@@ -8,7 +8,7 @@ import { makeStyles, useTheme } from "@/lib/theme-provider"
 export type Role = "user" | "rider"
 
 const roles = [
-  { value: "user", label: "User / Patient", Icon: UserRound },
+  { value: "user", label: "User / Donor", Icon: UserRound },
   { value: "rider", label: "Driver / Rider", Icon: Truck },
 ] as const
 
@@ -22,7 +22,6 @@ export function RolePicker({
   const styles = useStyles()
   return (
     <View style={styles.wrap}>
-      <Text style={styles.heading}>Login As</Text>
       <View style={styles.row} accessibilityRole="radiogroup">
         {roles.map((r) => (
           <RoleOption
@@ -71,11 +70,6 @@ function RoleOption({
 
 const useStyles = makeStyles((colors) => ({
   wrap: { gap: 8 },
-  heading: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 13,
-    color: colors.mutedForeground,
-  },
   row: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
   option: {

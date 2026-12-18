@@ -5,7 +5,9 @@ import { Alert, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card, Input, PressableArea } from "@/components/ui"
-import { useTrip } from "@/features/ambulance/trip-context"
+import { useBooking } from "@/features/booking/booking-context"
+import { ratePerKm } from "@/features/booking/fare"
+import { formatIstTime } from "@/features/booking/schedule"
 import {
   METHOD_LABELS,
   type RidePaymentResult,
@@ -16,67 +18,44 @@ import { formatPhone, useProfile } from "@/features/profile/profile-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-/** Everything the screen needs, passed as route params by Live Trip Tracking. */
-export type TripReceiptParams = {
-  bookingId: string
-  hospital: string
-  droppedAt: string
-  km: string
-  mins: string
-  baseLabel: string
-  base: string
-  perKm: string
-  driver: string
-  vehicle: string
-  role: string
-}
-
 /** ₹1,250 (Indian digit grouping). */
 const inr = (n: number) =>
   `₹${Math.round(n)
     .toString()
     .replace(/\B(?=(\d{2})+(\d)(?!\d))/g, ",")}`
 
-/** Finite number ≥ 0 from a route param, else null (missing / "abc" / -5). */
-const nonNegative = (v: string | undefined) => {
-  if (v === undefined || v.trim() === "") return null
-  const n = Number(v)
-  return Number.isFinite(n) && n >= 0 ? n : null
-}
-
 const RATING_LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
 
 /**
- * Trip Completed: drop-off summary, payment receipt and driver rating.
- * Opened by "Complete Trip & View Receipt". Starts unpaid: Pay Now opens the
- * checkout (UPI / Card / Net Banking via mock Razorpay, or cash to the driver).
+ * Trip Completed (V2): drop-off summary, receipt for the agreed fare
+ * (driver ₹/km × distance, no base fare) and driver rating.
+ * Opened from the booking once the driver completes the trip.
  */
 export default function TripCompletedScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const p = useLocalSearchParams<TripReceiptParams>()
+  const { id } = useLocalSearchParams<{ id: string }>()
   const { profile } = useProfile()
-  const { request } = useTrip()
+  const { bookings, markPaid, markRated } = useBooking()
+  const booking = bookings.find((b) => b.id === id)
 
-  const bookingId = p.bookingId?.trim() ?? ""
-  const kmParam = nonNegative(p.km)
-  const baseParam = nonNegative(p.base)
-  const perKmParam = nonNegative(p.perKm)
-  const km = kmParam ?? 0
-  const base = baseParam ?? 0
-  const distance = Math.round((perKmParam ?? 0) * km)
-  const total = base + distance
-  const amountPaise = Math.round(total * 100)
+  const bookingId = booking?.code ?? ""
+  const km = booking?.distanceKm ?? 0
+  const amountPaise = booking?.agreedFarePaise ?? 0
+  const total = amountPaise / 100
+  const droppedAt = booking ? formatIstTime(booking.events.at(-1)?.at ?? Date.now()) : ""
   // A bad or missing fare must never turn into a ₹0 / wrong "Pay Now".
   const fareValid =
-    bookingId !== "" &&
-    kmParam !== null &&
-    baseParam !== null &&
-    perKmParam !== null &&
+    !!booking &&
+    booking.status === "completed" &&
     ridePaymentAmountSchema.safeParse(amountPaise).success
 
   const [payOpen, setPayOpen] = useState(false)
-  const [payment, setPayment] = useState<RidePaymentResult | null>(null)
+  const [payment, setPayment] = useState<RidePaymentResult | null>(
+    booking?.paid
+      ? { method: booking.paymentMethod === "cash" ? "cash" : "upi", paidAt: new Date() }
+      : null
+  )
   const paid = payment !== null
   const mustPay = fareValid && !paid
 
@@ -105,23 +84,10 @@ export default function TripCompletedScreen() {
   const onPaid = (result: RidePaymentResult) => {
     setPayment(result)
     setPayOpen(false)
+    if (booking) markPaid(booking.id)
   }
 
-  const bookAnother = () =>
-    Alert.alert(
-      "Book another ambulance?",
-      "We will send your request to the nearest free driver now.",
-      [
-        { text: "Not now", style: "cancel" },
-        {
-          text: "Book Now",
-          onPress: () => {
-            request()
-            router.replace("/trip")
-          },
-        },
-      ]
-    )
+  const bookAnother = () => router.replace("/home")
 
   return (
     <ScreenContainer
@@ -162,11 +128,10 @@ export default function TripCompletedScreen() {
           <CircleCheck size={26} color={colors.primaryForeground} />
         </View>
         <Text style={styles.heroTitle} accessibilityRole="header">
-          Reached {p.hospital ?? "the hospital"}
+          Reached {booking?.destination.name ?? "the drop"}
         </Text>
         <Text style={styles.heroText}>
-          Dropped off safely at {p.droppedAt} · {km.toFixed(1)} km in {p.mins}{" "}
-          min{p.mins === "1" ? "" : "s"}
+          Dropped off safely at {droppedAt} · {km.toFixed(1)} km
         </Text>
       </View>
 
@@ -190,14 +155,14 @@ export default function TripCompletedScreen() {
         </View>
         <View style={styles.lines}>
           <View style={styles.between}>
-            <Text style={styles.lineLabel}>{p.baseLabel}</Text>
-            <Text style={styles.amount}>{inr(base)}</Text>
+            <Text style={styles.lineLabel}>
+              {km.toFixed(1)} km × {booking ? ratePerKm(booking.ratePaisePerKm) : "—"}
+            </Text>
+            <Text style={styles.amount}>{inr(total)}</Text>
           </View>
           <View style={styles.between}>
-            <Text style={styles.lineLabel}>
-              Distance Charge ({km.toFixed(1)} km)
-            </Text>
-            <Text style={styles.amount}>{inr(distance)}</Text>
+            <Text style={styles.lineLabel}>Base fare</Text>
+            <Text style={styles.amount}>{inr(0)}</Text>
           </View>
         </View>
         <View style={[styles.between, styles.totalRow]}>
@@ -242,7 +207,11 @@ export default function TripCompletedScreen() {
         onPaid={onPaid}
       />
 
-      <Rating driver={p.driver} vehicle={p.vehicle} role={p.role} />
+      <Rating
+        driver={booking?.driver.name}
+        vehicle={booking?.driver.vehicleNumber}
+        onSent={() => booking && markRated(booking.id)}
+      />
     </ScreenContainer>
   )
 }
@@ -251,10 +220,12 @@ function Rating({
   driver,
   vehicle,
   role,
+  onSent,
 }: {
   driver?: string
   vehicle?: string
   role?: string
+  onSent?: () => void
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
@@ -314,7 +285,10 @@ function Rating({
         <Button
           label="Submit Rating"
           variant="outline"
-          onPress={() => setSent(true)}
+          onPress={() => {
+            setSent(true)
+            onSent?.()
+          }}
           style={styles.stretch}
         />
       )}

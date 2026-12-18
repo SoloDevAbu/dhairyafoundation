@@ -110,6 +110,7 @@ export const isNavGroup = (item: NavItem): item is NavGroup =>
 export const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Request Blood", href: "/request-blood" },
+  { label: "Ambulance", href: "/ambulance" },
   { label: "Medical Help", href: "/medical-help" },
   {
     label: "Get Involved",
@@ -133,6 +134,11 @@ export const NAV_ITEMS: NavItem[] = [
         label: "Donor Eligibility",
         href: "/donor-eligibility",
         description: "Check if you can donate today",
+      },
+      {
+        label: "CSR Partnership",
+        href: "/csr",
+        description: "Fund or sponsor a project as a company",
       },
     ],
   },

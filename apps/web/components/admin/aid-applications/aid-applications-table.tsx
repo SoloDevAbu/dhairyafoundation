@@ -1,8 +1,11 @@
+"use client"
+
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { IconChevronRight } from "@tabler/icons-react"
 
 import { Button } from "@workspace/ui/components/button"
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -15,126 +18,116 @@ import {
   AID_STATUS_META,
   URGENCY_META,
   type AidApplication,
-  type AidStatus,
-} from "@/lib/admin-aid-applications-content"
+} from "@/lib/admin/aid-meta"
+import { formatDateTime, timeAgo } from "@/lib/admin/rider-meta"
 
+import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
 import { formatValue } from "../format"
 import { TonePill } from "../tone-pill"
 
-/** Next step for each status: primary actions need attention now. */
-const NEXT_ACTION: Record<
-  AidStatus,
-  { label: string; variant: "default" | "outline" }
-> = {
-  new: { label: "Assign", variant: "default" },
-  under_verification: { label: "Review", variant: "default" },
-  committee_review: { label: "Review", variant: "default" },
-  approved: { label: "Pay Hospital", variant: "outline" },
-  partially_approved: { label: "View", variant: "outline" },
-  paid: { label: "Receipt", variant: "outline" },
-  closed: { label: "View", variant: "outline" },
-}
-
-const HEAD = "h-11 text-xs font-semibold whitespace-nowrap"
-
+/** Aid applications; the arrow (or the row) opens the case. */
 export function AidApplicationsTable({ items }: { items: AidApplication[] }) {
+  const router = useRouter()
+
   return (
-    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-      <Table className="min-w-[68rem]">
-        <TableHeader className="bg-secondary/70">
-          <TableRow className="hover:bg-transparent">
-            <TableHead className={cn(HEAD, "pl-4")}>Application ID</TableHead>
-            <TableHead className={HEAD}>Patient</TableHead>
-            <TableHead className={HEAD}>Hospital</TableHead>
-            <TableHead className={HEAD}>City</TableHead>
-            <TableHead className={HEAD}>Disease / Treatment</TableHead>
-            <TableHead className={cn(HEAD, "text-right")}>
-              Amount Requested
-            </TableHead>
-            <TableHead className={HEAD}>Urgency</TableHead>
-            <TableHead className={HEAD}>Status</TableHead>
-            <TableHead className={HEAD}>Assigned Verifier</TableHead>
-            <TableHead className={cn(HEAD, "text-right")}>
-              Days Pending
-            </TableHead>
-            <TableHead className={cn(HEAD, "pr-4 text-right")}>
-              Action
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.length === 0 ? (
-            <TableRow className="hover:bg-transparent">
-              <TableCell
-                colSpan={11}
-                className="py-10 text-center text-muted-foreground"
-              >
-                No applications match these filters.
+    <AdminTableCard minWidth="62rem">
+      <TableHeader>
+        <TableRow>
+          <TableHead className={ADMIN_TH}>Patient</TableHead>
+          <TableHead className={ADMIN_TH}>Treatment</TableHead>
+          <TableHead className={ADMIN_TH}>Hospital</TableHead>
+          <TableHead className={cn(ADMIN_TH, "text-right")}>
+            Requested
+          </TableHead>
+          <TableHead className={ADMIN_TH}>Urgency</TableHead>
+          <TableHead className={ADMIN_TH}>Status</TableHead>
+          <TableHead className={ADMIN_TH}>Verifier</TableHead>
+          <TableHead className={cn(ADMIN_TH, "w-12")}>
+            <span className="sr-only">Open</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((app) => {
+          const status = AID_STATUS_META[app.status]
+          const urgency = URGENCY_META[app.urgency]
+          const href = `/admin/aid-applications/${app.reference}`
+          return (
+            <TableRow
+              key={app.id}
+              className="group cursor-pointer"
+              onClick={() => router.push(href)}
+            >
+              <TableCell className="py-3">
+                <span className="grid min-w-0">
+                  <span className="truncate font-semibold">{app.patient}</span>
+                  <span className="text-xs text-muted-foreground">
+                    <span className="font-mono">{app.reference}</span> ·{" "}
+                    {app.source}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell className="max-w-56">
+                <span className="line-clamp-2 text-sm">{app.treatment}</span>
+              </TableCell>
+              <TableCell className="max-w-64">
+                <span className="grid min-w-0">
+                  <span className="truncate text-sm">{app.hospital}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {app.city}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell className="text-right font-mono whitespace-nowrap tabular-nums">
+                {formatValue(app.amountRequested, "inr")}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                <span className="grid justify-items-start gap-0.5">
+                  <TonePill size="sm" tone={urgency.tone}>
+                    {urgency.label}
+                  </TonePill>
+                  <span
+                    className="text-xs text-muted-foreground"
+                    title={formatDateTime(app.createdAt)}
+                  >
+                    {timeAgo(app.createdAt)}
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell>
+                <TonePill size="sm" tone={status.tone}>
+                  {status.label}
+                </TonePill>
+              </TableCell>
+              <TableCell className="whitespace-nowrap">
+                {app.verifier ? (
+                  <span className="text-sm">{app.verifier}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Not started
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground group-hover:bg-secondary group-hover:text-primary"
+                >
+                  <Link
+                    href={href}
+                    aria-label={`Open application ${app.reference} for ${app.patient}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <IconChevronRight aria-hidden />
+                  </Link>
+                </Button>
               </TableCell>
             </TableRow>
-          ) : (
-            items.map((app) => {
-              const status = AID_STATUS_META[app.status]
-              const urgency = URGENCY_META[app.urgency]
-              const action = NEXT_ACTION[app.status]
-              return (
-                <TableRow key={app.id}>
-                  <TableCell className="pl-4 font-mono text-xs font-semibold">
-                    <Link
-                      href={`/admin/aid-applications/${app.id}`}
-                      className="underline-offset-4 hover:text-primary hover:underline"
-                    >
-                      {app.id}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="py-3">
-                    <div className="grid gap-0.5">
-                      <span>{app.patient}</span>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Source: {app.source}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{app.hospital}</TableCell>
-                  <TableCell>{app.city}</TableCell>
-                  <TableCell>{app.treatment}</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatValue(app.amountRequested, "inr")}
-                  </TableCell>
-                  <TableCell>
-                    <TonePill tone={urgency.tone} size="sm">
-                      {urgency.label}
-                    </TonePill>
-                  </TableCell>
-                  <TableCell>
-                    <TonePill tone={status.tone} size="sm">
-                      {status.label}
-                    </TonePill>
-                  </TableCell>
-                  <TableCell
-                    className={cn(!app.verifier && "text-muted-foreground")}
-                  >
-                    {app.verifier ?? "Unassigned"}
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {app.daysPending}d
-                  </TableCell>
-                  <TableCell className="pr-4 text-right">
-                    <Button size="sm" variant={action.variant} asChild>
-                      <Link
-                        href={`/admin/aid-applications/${app.id}`}
-                        aria-label={`${action.label} ${app.id}`}
-                      >
-                        {action.label}
-                      </Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              )
-            })
-          )}
-        </TableBody>
-      </Table>
-    </div>
+          )
+        })}
+      </TableBody>
+    </AdminTableCard>
   )
 }

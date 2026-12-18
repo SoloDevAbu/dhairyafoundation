@@ -10,25 +10,24 @@ import { Alert, Text, View } from "react-native"
 
 import { ScreenContainer } from "@/components/common"
 import { Button, Card, PressableArea } from "@/components/ui"
+import { useAuth } from "@/features/auth/auth-context"
+import { homeRouteFor } from "@/features/auth/home-route"
 import { OtpCells } from "@/features/auth/otp-cells"
+import type { Role } from "@/features/auth/role-picker"
 import { useRiderVerification } from "@/features/rider/verification-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { requestPhoneOtp, verifyPhoneOtp } from "@/services/auth"
 
 export default function OtpScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const {
-    phone = "",
-    role = "user",
-    isNew,
-  } = useLocalSearchParams<{
+  const { phone = "", role = "user" } = useLocalSearchParams<{
     phone: string
     role: string
-    /** "1" when coming from Create Account. */
-    isNew?: string
   }>()
   const { startApplication } = useRiderVerification()
+  const { refresh } = useAuth()
   const [code, setCode] = useState("")
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
@@ -40,7 +39,7 @@ export default function OtpScreen() {
     return () => clearTimeout(t)
   }, [seconds])
 
-  const verify = (value = code) => {
+  const verify = async (value = code) => {
     const parsed = otpVerifySchema.safeParse({ phone, otp: value })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message)
@@ -48,16 +47,20 @@ export default function OtpScreen() {
     }
     setError(undefined)
     setLoading(true)
-    setTimeout(() => {
+    const result = await verifyPhoneOtp(parsed.data.phone, parsed.data.otp)
+    if (!result.ok) {
       setLoading(false)
-      if (role === "rider" && isNew === "1") {
-        // New driver: upload documents for admin approval before any duty.
-        startApplication()
-        router.replace("/rider-documents")
-      } else {
-        router.replace(role === "rider" ? "/duty" : "/home")
-      }
-    }, 700)
+      setError(result.error)
+      return
+    }
+    const route = homeRouteFor(
+      await refresh(),
+      role === "rider" ? "rider" : ("user" satisfies Role)
+    )
+    setLoading(false)
+    // New driver: upload documents for admin approval before any duty.
+    if (route === "/rider-documents") startApplication()
+    router.replace(route)
   }
 
   return (
@@ -116,12 +119,15 @@ export default function OtpScreen() {
               <PressableArea
                 hitSlop={12}
                 accessibilityRole="button"
-                onPress={() => {
+                onPress={async () => {
                   setCode("")
                   setSeconds(OTP_RESEND_SECONDS)
+                  const result = await requestPhoneOtp(phone)
                   Alert.alert(
-                    "Code sent",
-                    `A new code was sent to +91 ${phone} (mock).`
+                    result.ok ? "Code sent" : "Code not sent",
+                    result.ok
+                      ? `A new code was sent to +91 ${phone}.`
+                      : result.error
                   )
                 }}
               >

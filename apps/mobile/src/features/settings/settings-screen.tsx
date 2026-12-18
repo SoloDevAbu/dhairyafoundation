@@ -13,24 +13,26 @@ import {
   Sun,
   SunMoon,
   Truck,
+  Info,
 } from "lucide-react-native"
 import { type ReactNode, useCallback, useState } from "react"
 import { Alert, Linking, Text, View } from "react-native"
 
 import { ScreenContainer, TabHeader } from "@/components/common"
 import { Avatar, Badge, PressableArea, Switch } from "@/components/ui"
-import { AMBULANCE_TYPE_LABELS } from "@/features/ambulance/ambulance-types"
 import {
   formatPhone,
   type ThemeMode,
   useProfile,
 } from "@/features/profile/profile-context"
-import { MOCK_RIDER, SHORT_TYPE } from "@/features/rider/rider-context"
+import { CATEGORY_LABELS } from "@/features/booking/catalog"
+import { MOCK_RIDER } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
 import { REQUIRED_DOCUMENTS } from "@/features/rider/documents"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { signOut as authSignOut } from "@/services/auth"
 
 const THEMES: {
   mode: ThemeMode
@@ -113,17 +115,22 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
   }
 
   const signOut = () =>
-    Alert.alert("Sign out?", "You'll need your mobile OTP to sign in again.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Sign Out",
-        style: "destructive",
-        onPress: async () => {
-          await clear()
-          router.replace("/login")
+    Alert.alert(
+      "Sign out?",
+      "You'll need your email and password to sign in again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign Out",
+          style: "destructive",
+          onPress: async () => {
+            await authSignOut()
+            await clear()
+            router.replace("/login")
+          },
         },
-      },
-    ])
+      ]
+    )
 
   const editProfile = () => {
     if (!rider) {
@@ -151,7 +158,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
         title="Settings"
         right={
           <Badge
-            label={`${rider ? SHORT_TYPE[MOCK_RIDER.type] : (profile.bloodGroup ?? "—")} · ${firstName}`}
+            label={`${rider ? CATEGORY_LABELS[MOCK_RIDER.category] : (profile.bloodGroup ?? "—")} · ${firstName}`}
           />
         }
       />
@@ -171,7 +178,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             <Text style={styles.rowTitle}>{name}</Text>
             <Text style={styles.mono}>
               {rider
-                ? `${MOCK_RIDER.vehicleNumber} · ${AMBULANCE_TYPE_LABELS[MOCK_RIDER.type]}`
+                ? `${MOCK_RIDER.vehicleNumber} · ${CATEGORY_LABELS[MOCK_RIDER.category]}`
                 : `${profile.bloodGroup ?? "—"} · +91 ${formatPhone(profile.phone)}`}
             </Text>
             {rider && (
@@ -292,12 +299,18 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             mono
             onPress={() => Linking.openURL(`tel:${NGO_HELPLINE_E164}`)}
           />
+          <Row
+            Icon={Info}
+            title="About"
+            body="Dhairya Social Welfare Foundation"
+            onPress={() => router.push("/about")}
+          />
           <Row Icon={LogOut} title="Sign Out" danger onPress={signOut} />
         </View>
       </Section>
 
       <Text style={[styles.mono, styles.center]}>
-        dhairyafoundation · v{version}
+        Dhairya Helpline · v{version}
       </Text>
     </Container>
   )

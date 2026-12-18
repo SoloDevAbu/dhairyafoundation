@@ -315,6 +315,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"medical_aid_applications": {
+                  Row: {
+                    "address": string,"admin_notes": string | null,"admission_status": string,"alt_phone": string | null,"amount_requested_paise": number,"applicant_name": string,"approved_amount_paise": number | null,"checklist": NonNullable<Json>,"city": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_notes": string | null,"diagnosis": string,"email": string | null,"estimated_cost_paise": number,"family_members": number,"hospital_city": string,"hospital_name": string,"id": string,"monthly_income_paise": number,"other_support": string | null,"paid_amount_paise": number | null,"paid_by": string | null,"paid_on": string | null,"patient_age": number,"patient_gender": string,"patient_name": string,"payment_reference": string | null,"phone": string,"reference": string,"relation": string,"source": string,"status": Database["public"]['Enums']["aid_application_status"],"treating_doctor": string,"updated_at": string,"urgency": Database["public"]['Enums']["blood_request_urgency"],"user_id": string | null,"verifier_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address": string,"admin_notes"?: string | null,"admission_status": string,"alt_phone"?: string | null,"amount_requested_paise": number,"applicant_name": string,"approved_amount_paise"?: number | null,"checklist"?: NonNullable<Json>,"city": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_notes"?: string | null,"diagnosis": string,"email"?: string | null,"estimated_cost_paise": number,"family_members": number,"hospital_city": string,"hospital_name": string,"id"?: string,"monthly_income_paise": number,"other_support"?: string | null,"paid_amount_paise"?: number | null,"paid_by"?: string | null,"paid_on"?: string | null,"patient_age": number,"patient_gender": string,"patient_name": string,"payment_reference"?: string | null,"phone": string,"reference": string,"relation": string,"source"?: string,"status"?: Database["public"]['Enums']["aid_application_status"],"treating_doctor": string,"updated_at"?: string,"urgency"?: Database["public"]['Enums']["blood_request_urgency"],"user_id"?: string | null,"verifier_id"?: string | null
+                  }
+                  Update: {
+                    "address"?: string,"admin_notes"?: string | null,"admission_status"?: string,"alt_phone"?: string | null,"amount_requested_paise"?: number,"applicant_name"?: string,"approved_amount_paise"?: number | null,"checklist"?: NonNullable<Json>,"city"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_notes"?: string | null,"diagnosis"?: string,"email"?: string | null,"estimated_cost_paise"?: number,"family_members"?: number,"hospital_city"?: string,"hospital_name"?: string,"id"?: string,"monthly_income_paise"?: number,"other_support"?: string | null,"paid_amount_paise"?: number | null,"paid_by"?: string | null,"paid_on"?: string | null,"patient_age"?: number,"patient_gender"?: string,"patient_name"?: string,"payment_reference"?: string | null,"phone"?: string,"reference"?: string,"relation"?: string,"source"?: string,"status"?: Database["public"]['Enums']["aid_application_status"],"treating_doctor"?: string,"updated_at"?: string,"urgency"?: Database["public"]['Enums']["blood_request_urgency"],"user_id"?: string | null,"verifier_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "medical_aid_applications_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "medical_aid_applications_paid_by_fkey"
+      columns: ["paid_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "medical_aid_applications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "medical_aid_applications_verifier_id_fkey"
+      columns: ["verifier_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"medical_aid_documents": {
+                  Row: {
+                    "application_id": string,"created_at": string,"file_name": string,"id": string,"kind": string,"mime_type": string,"reviewed_at": string | null,"reviewed_by": string | null,"size_bytes": number,"status": string,"storage_path": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"created_at"?: string,"file_name": string,"id"?: string,"kind": string,"mime_type": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"size_bytes": number,"status"?: string,"storage_path": string
+                  }
+                  Update: {
+                    "application_id"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"kind"?: string,"mime_type"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"size_bytes"?: number,"status"?: string,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "medical_aid_documents_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "medical_aid_applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "medical_aid_documents_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notifications": {
                   Row: {
                     "body": string,"created_at": string,"data": NonNullable<Json>,"fcm_error": string | null,"fcm_status": Database["public"]['Enums']["notification_delivery_status"],"id": string,"read_at": string | null,"sms_error": string | null,"sms_provider_message_id": string | null,"sms_status": Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"user_id": string
@@ -670,11 +734,20 @@ isOneToOne: false
 "admin_list_riders":
 { Args: { "p_approval_status"?: Database["public"]['Enums']["rider_approval_status"],"p_is_dues_blocked"?: boolean,"p_is_online"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: Json
                            },
+"admin_record_aid_decision":
+{ Args: { "p_approved_amount_paise": number,"p_decision": Database["public"]['Enums']["aid_application_status"],"p_id": string,"p_notes": string }; Returns: Json
+                           },
+"admin_record_aid_payment":
+{ Args: { "p_amount_paise": number,"p_id": string,"p_paid_on": string,"p_reference": string }; Returns: Json
+                           },
 "admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
                            },
 "admin_resolve_fare_dispute":
 { Args: { "p_booking_id": string,"p_notes": string,"p_status": Database["public"]['Enums']["fare_dispute_status"] }; Returns: Json
+                           },
+"admin_review_aid_document":
+{ Args: { "p_document_id": string,"p_status": string }; Returns: Json
                            },
 "admin_review_rider_application":
 { Args: { "p_application_id": string,"p_decision": Database["public"]['Enums']["rider_approval_status"],"p_linked_user_id"?: string,"p_reason"?: string }; Returns: Json
@@ -682,11 +755,17 @@ isOneToOne: false
 "admin_search_blood_donors":
 { Args: { "p_blood_group"?: Database["public"]['Enums']["blood_group"],"p_city_area"?: string,"p_only_available"?: boolean,"p_only_eligible_cooldown"?: boolean,"p_only_verified"?: boolean,"p_page"?: number,"p_page_size"?: number }; Returns: Json
                            },
+"admin_set_aid_checklist_item":
+{ Args: { "p_done": boolean,"p_id": string,"p_key": string }; Returns: Json
+                           },
 "admin_set_rider_status":
 { Args: { "p_approval_status": Database["public"]['Enums']["rider_approval_status"],"p_reason"?: string,"p_rider_id": string }; Returns: Json
                            },
 "admin_update_account_status":
 { Args: { "p_reason"?: string,"p_status": Database["public"]['Enums']["account_status"],"p_target_user_id": string }; Returns: Json
+                           },
+"admin_update_aid_application_status":
+{ Args: { "p_id": string,"p_notes"?: string,"p_status": Database["public"]['Enums']["aid_application_status"] }; Returns: Json
                            },
 "admin_update_blood_donor":
 { Args: { "p_donor_id": string,"p_is_available"?: boolean,"p_is_verified"?: boolean,"p_last_donated_on"?: string,"p_notes"?: string }; Returns: Json
@@ -705,6 +784,12 @@ isOneToOne: false
                            },
 "admin_verify_rider_document":
 { Args: { "p_document_id": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["document_verification_status"] }; Returns: Json
+                           },
+"aid_audit":
+{ Args: { "p_action": string,"p_actor_id": string,"p_after": Json,"p_application_id": string,"p_before": Json,"p_reason"?: string }; Returns: undefined
+                           },
+"aid_require_admin_actor":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "auth_can_view_rider_location":
 { Args: { "target_rider_id": string }; Returns: boolean
@@ -741,6 +826,9 @@ isOneToOne: false
                            },
 "create_booking_and_dispatch_wave":
 { Args: { "p_destination_address": string,"p_destination_lat": number,"p_destination_lng": number,"p_emergency_notes"?: string,"p_patient_name"?: string,"p_patient_phone"?: string,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_pickup_address": string,"p_pickup_landmark"?: string,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
+                           },
+"create_medical_aid_application":
+{ Args: { "p_application": Json,"p_documents": Json }; Returns: Json
                            },
 "deactivate_device_token":
 { Args: { "p_fcm_token": string }; Returns: Json
@@ -843,7 +931,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_status": "active"|"suspended"|"deactivated","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin"
+            "account_status": "active"|"suspended"|"deactivated","aid_application_status": "new"|"under_verification"|"committee_review"|"approved"|"partially_approved"|"rejected"|"paid"|"closed","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -959,7 +1047,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_status": ["active", "suspended", "deactivated"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"]
+            "account_status": ["active", "suspended", "deactivated"],"aid_application_status": ["new", "under_verification", "committee_review", "approved", "partially_approved", "rejected", "paid", "closed"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"]
           }
         }
 } as const

@@ -5,20 +5,14 @@ import { Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card } from "@/components/ui"
-import { AMBULANCE_TYPE_LABELS } from "@/features/ambulance/ambulance-types"
-import {
-  inr,
-  MOCK_RIDER,
-  RIDER_RATE_CARDS,
-  todayTrips,
-  useRider,
-} from "@/features/rider/rider-context"
+import { inr, todayTrips, useRider } from "@/features/rider/rider-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 /**
- * Driver Ride Receipt: opens after "Complete Ride". Shows what the driver earned
- * (base + km × per km), trip details and today's total. Mock data.
+ * Driver Ride Receipt: opens after "Complete Trip". Shows the fare
+ * (km × your ₹/km, no base fare), the NGO commission due, trip details and
+ * today's total. Mock data.
  */
 export default function RideReceiptScreen() {
   const styles = useStyles()
@@ -35,7 +29,7 @@ export default function RideReceiptScreen() {
         style={styles.flex}
       />
       <Button
-        label="Back to Duty"
+        label="Back to Today"
         onPress={() => router.replace("/duty")}
         style={styles.flex}
       />
@@ -59,8 +53,7 @@ export default function RideReceiptScreen() {
     )
   }
 
-  const rate = RIDER_RATE_CARDS[MOCK_RIDER.type]
-  const distance = trip.payout - rate.base
+  const perKm = trip.km > 0 ? trip.payout / trip.km : 0
   const today = todayTrips(trips)
   const todayTotal = today.reduce((s, t) => s + t.payout, 0)
   const time = trip.when.replace(/^Today, /, "")
@@ -81,7 +74,7 @@ export default function RideReceiptScreen() {
         <View style={styles.heroIcon}>
           <CircleCheck size={26} color={colors.primaryForeground} />
         </View>
-        <Text style={styles.heroLabel}>You earned</Text>
+        <Text style={styles.heroLabel}>Trip fare</Text>
         <Text style={styles.heroAmount} accessibilityRole="header">
           {inr(trip.payout)}
         </Text>
@@ -92,22 +85,19 @@ export default function RideReceiptScreen() {
 
       <Card>
         <View style={styles.between}>
-          <Text style={styles.cardTitle}>Payout Breakdown</Text>
+          <Text style={styles.cardTitle}>Fare Breakdown</Text>
           <Badge tone="success" label="Added to Earnings" />
         </View>
         <View style={styles.lines}>
           <Line
-            label={`Base Dispatch (${AMBULANCE_TYPE_LABELS[MOCK_RIDER.type]})`}
-            value={inr(rate.base)}
+            label={`Distance ${trip.km} km × ${inr(perKm)}/km`}
+            value={inr(trip.payout)}
           />
-          <Line
-            label={`Distance ${trip.km} km × ${inr(rate.perKm)}`}
-            value={inr(distance)}
-          />
+          <Line label="NGO commission due (10%)" value={`− ${inr(trip.commission)}`} />
         </View>
         <View style={[styles.between, styles.totalRow]}>
-          <Text style={styles.cardTitle}>Total Earned</Text>
-          <Text style={styles.total}>{inr(trip.payout)}</Text>
+          <Text style={styles.cardTitle}>You keep</Text>
+          <Text style={styles.total}>{inr(trip.payout - trip.commission)}</Text>
         </View>
       </Card>
 
@@ -141,8 +131,8 @@ export default function RideReceiptScreen() {
       <View style={styles.note}>
         <Landmark size={16} color={colors.mutedForeground} />
         <Text style={[styles.muted, styles.flex]}>
-          Dhairya Foundation settles your payout to your bank account every
-          week.
+          Pay commission dues from Earnings. New requests pause when dues pass
+          the NGO limit.
         </Text>
       </View>
     </ScreenContainer>

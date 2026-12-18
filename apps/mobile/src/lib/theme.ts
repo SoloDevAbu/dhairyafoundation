@@ -30,6 +30,12 @@ export const lightColors = {
   overlay: "rgba(0,0,0,0.4)",
   mapCircleStroke: "rgba(185,28,28,0.25)",
   mapCircleFill: "rgba(185,28,28,0.05)",
+  /** Road route line (dark, Uber-style), its outline and the part already driven. */
+  mapRoute: "#231918",
+  mapRouteCasing: "#ffffff",
+  mapRouteTravelled: "#b9aeac",
+  /** Ambulance body on the map (top-down vehicle). */
+  mapVehicle: "#ffffff",
 }
 
 export type Colors = { [K in keyof typeof lightColors]: string }
@@ -58,6 +64,10 @@ export const darkColors: Colors = {
   overlay: "rgba(0,0,0,0.6)",
   mapCircleStroke: "rgba(222,59,61,0.35)",
   mapCircleFill: "rgba(222,59,61,0.10)",
+  mapRoute: "#f8f4f4",
+  mapRouteCasing: "#130e0e",
+  mapRouteTravelled: "#5a4b4a",
+  mapVehicle: "#f8f4f4",
 }
 
 export const radius = { sm: 8, md: 12, lg: 16, full: 999 } as const

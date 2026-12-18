@@ -31,7 +31,7 @@ export function AppHeader() {
           />
         </View>
         <View>
-          <Text style={styles.name}>dhairyafoundation</Text>
+          <Text style={styles.name}>Dhairya Helpline</Text>
           <Text style={styles.tag}>24/7 Ambulance Dispatch</Text>
         </View>
       </View>

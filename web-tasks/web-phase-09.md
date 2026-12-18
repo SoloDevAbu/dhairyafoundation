@@ -17,8 +17,9 @@ This is a **draft tracker**. When the blocker is cleared, expand each task with 
 - [ ] **Task W9.1:** Get the NGO/Abu decision on v1 scope; if out of scope, hand over to W10 to hide the modules
 - [ ] **Task W9.2:** Once the backend exists: public `/camps` on real data + `Event` structured data
 - [ ] **Task W9.3:** Admin Camps & Events CRUD
-- [ ] **Task W9.4:** Public `/medical-help` application flow
-- [ ] **Task W9.5:** Admin Aid Applications + Aid Case workflow
+- [x] **Task W9.4:** Public `/medical-help` application flow (local Supabase; Phase 09c draft)
+- [x] **Task W9.5:** Admin Aid Applications + Aid Case workflow (local Supabase; Phase 09c draft)
+- [ ] **Task W9.5b:** Follow-ups: the sidebar "pending" badge and the dashboard critical-aid list still come from mock data; the "Track Aid Application" box on `/medical-help` is not connected; there is no admin manual-entry form
 - [ ] **Task W9.6:** Disbursements, Aid Reports and Hospital Directory on real data
 - [ ] **Task W9.7:** Full verification, mock cleanup, boundary audit & Completion Report
 

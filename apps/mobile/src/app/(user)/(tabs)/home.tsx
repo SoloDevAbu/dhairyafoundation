@@ -1,73 +1,87 @@
-import { LocateFixed, MapPin, Phone } from "lucide-react-native"
-import { type ComponentRef, useEffect, useRef } from "react"
+import { router } from "expo-router"
+import {
+  ArrowRight,
+  Clock,
+  Hospital,
+  LocateFixed,
+  Navigation,
+  Phone,
+  Route as RouteIcon,
+  Search,
+  Users,
+} from "lucide-react-native"
+import { useMemo } from "react"
 import {
   ActivityIndicator,
   Alert,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native"
-import MapView, { Circle, Marker, Polyline } from "react-native-maps"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { callSos, SOS_NUMBER } from "@/components/common"
-import { PressableArea } from "@/components/ui"
-import { AmbulanceMarker } from "@/features/ambulance/ambulance-marker"
-import { DARK_MAP_STYLE } from "@/features/ambulance/map-style"
 import {
-  EnRoute,
-  NoRider,
-  Searching,
-  Trip,
-  RequestPanel,
-} from "@/features/ambulance/booking-panel"
-import { MATCH_RADIUS_KM } from "@/features/ambulance/geo"
-import { useTrip } from "@/features/ambulance/trip-context"
+  BookingCard,
+  HelplineButton,
+  RouteSummary,
+} from "@/components/ambulance"
+import { callSos, SOS_NUMBER } from "@/components/common"
+import { Button, PressableArea } from "@/components/ui"
+import {
+  BOOKING_ERROR_TEXT,
+  useBooking,
+} from "@/features/booking/booking-context"
+import { PLACES, resolveServiceCity } from "@/features/booking/catalog"
+import { countdown, useNow } from "@/features/booking/use-now"
+import { distanceKm, formatDuration, formatKm } from "@/features/maps/geo"
+import { IdleVehicleMarker } from "@/features/maps/map-markers"
+import { RouteMap } from "@/features/maps/route-map"
+import { useRoute } from "@/features/maps/use-route"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-/** Ambulance tab: map of nearby ambulances + Uber-style request flow (mock). */
-export default function UserHomeScreen() {
+/**
+ * Ambulance tab (V2): where you are, where to go, the shortest road route,
+ * then one request that reaches every verified driver in the pickup city.
+ */
+export default function AmbulanceHomeScreen() {
   const styles = useStyles()
-  const { colors, scheme } = useTheme()
-  const map = useRef<ComponentRef<typeof MapView>>(null)
+  const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const now = useNow()
   const {
     pickup,
     locating,
     locate,
-    fleet,
-    nearby,
-    state,
-    request,
-    cancel,
-    reset,
-  } = useTrip()
+    destination,
+    setDestination,
+    cityDrivers,
+    activeRequest,
+    liveBooking,
+    bookings,
+    createRequest,
+  } = useBooking()
 
-  // Keep driver and pickup both in view once a driver is assigned.
-  const driverPosition =
-    state.status === "accepted" || state.status === "arrived_at_pickup"
-      ? state.driverPosition
-      : null
-  const assignedId =
-    state.status === "accepted" || state.status === "arrived_at_pickup"
-      ? state.driver.id
-      : null
-  useEffect(() => {
-    if (!assignedId || !pickup || !driverPosition) return
-    map.current?.fitToCoordinates([driverPosition, pickup.coords], {
-      edgePadding: { top: 140, right: 60, bottom: 460, left: 60 },
-      animated: true,
-    })
-    // Only re-fit when a driver is first assigned.
-  }, [assignedId])
+  const { route, loading: routing } = useRoute(
+    pickup?.coords,
+    destination?.coords
+  )
+  const city = pickup ? resolveServiceCity(pickup.coords) : null
 
-  const confirmCancel = () =>
-    Alert.alert("Cancel this request?", "The driver will be informed.", [
-      { text: "Keep", style: "cancel" },
-      { text: "Cancel Request", style: "destructive", onPress: cancel },
-    ])
+  const nextBooking = bookings
+    .filter((b) => b.status === "confirmed")
+    .sort((a, b) => a.scheduledStart - b.scheduledStart)[0]
+
+  const nearbyHospitals = useMemo(
+    () =>
+      pickup
+        ? PLACES.filter((p) => p.kind === "hospital")
+            .map((p) => ({ p, km: distanceKm(pickup.coords, p.coords) }))
+            .sort((a, b) => a.km - b.km)
+            .slice(0, 3)
+        : [],
+    [pickup]
+  )
 
   if (!pickup) {
     return (
@@ -78,76 +92,98 @@ export default function UserHomeScreen() {
     )
   }
 
-  const idle = state.status === "idle"
-  const visibleFleet = idle ? fleet : fleet.filter((a) => a.id === assignedId)
+  const submit = () => {
+    if (!route) return
+    const res = createRequest(route)
+    if (!res.ok) {
+      Alert.alert("Cannot send request", BOOKING_ERROR_TEXT[res.error])
+      return
+    }
+    router.push({ pathname: "/request/[id]", params: { id: res.value } })
+  }
+
+  const openSearch = (mode: "pickup" | "drop") =>
+    router.push({ pathname: "/book/place", params: { mode } })
+
+  const sheetBottom = 330
 
   return (
     <View style={styles.flex}>
-      <MapView
-        ref={map}
-        style={StyleSheet.absoluteFill}
-        customMapStyle={scheme === "dark" ? DARK_MAP_STYLE : []}
-        initialRegion={{
-          ...pickup.coords,
-          latitudeDelta: 0.09,
-          longitudeDelta: 0.09,
+      <RouteMap
+        pickup={pickup.coords}
+        drop={destination?.coords}
+        dropLabel={destination ? shortName(destination.name) : undefined}
+        route={route?.path}
+        showUserLocation={pickup.live}
+        padding={{
+          top: insets.top + 150,
+          right: 56,
+          bottom: sheetBottom + 24,
+          left: 56,
         }}
-        showsUserLocation={pickup.live}
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-        mapPadding={{ top: insets.top + 70, right: 0, bottom: 320, left: 0 }}
       >
-        {!pickup.live && (
-          <Marker
-            coordinate={pickup.coords}
-            title="Pickup"
-            pinColor={colors.primary}
-          />
-        )}
-        {idle && (
-          <Circle
-            center={pickup.coords}
-            radius={MATCH_RADIUS_KM * 1000 * 0.6}
-            strokeColor={colors.mapCircleStroke}
-            fillColor={colors.mapCircleFill}
-          />
-        )}
-        {visibleFleet.map((a) => (
-          <AmbulanceMarker
-            key={a.id}
-            ambulance={a}
-            position={
-              a.id === assignedId ? (driverPosition ?? undefined) : undefined
-            }
-            highlighted={a.id === assignedId}
-          />
-        ))}
-        {driverPosition && (
-          <Polyline
-            coordinates={[driverPosition, pickup.coords]}
-            strokeColor={colors.primary}
-            strokeWidth={4}
-            lineDashPattern={[8, 6]}
-          />
-        )}
-      </MapView>
+        {!destination &&
+          cityDrivers.map((d, i) => (
+            <IdleVehicleMarker
+              key={d.riderId}
+              position={d.base}
+              heading={(i * 67) % 360}
+            />
+          ))}
+      </RouteMap>
 
-      {/* Top: pickup location + SOS */}
+      {/* Top: pickup / destination search card + emergency */}
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.pickup}>
-          <MapPin size={18} color={colors.primary} />
+        <View style={styles.searchCard}>
+          <View style={styles.rail}>
+            <View style={styles.dot} />
+            <View style={styles.railLine} />
+            <View style={styles.square} />
+          </View>
           <View style={styles.flex}>
-            <Text style={styles.pickupLabel}>Pickup</Text>
-            <Text style={styles.pickupText} numberOfLines={1}>
-              {pickup.label}
-            </Text>
+            <PressableArea
+              onPress={() => openSearch("pickup")}
+              style={styles.field}
+              accessibilityRole="button"
+              accessibilityLabel={`Pickup: ${pickup.name}. Change pickup`}
+            >
+              <Text style={styles.fieldLabel}>Pickup</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>
+                {pickup.name}
+              </Text>
+            </PressableArea>
+            <View style={styles.divider} />
+            <PressableArea
+              onPress={() => openSearch("drop")}
+              style={styles.field}
+              accessibilityRole="button"
+              accessibilityLabel={
+                destination
+                  ? `Drop: ${destination.name}. Change drop`
+                  : "Where to? Choose hospital or drop"
+              }
+            >
+              {destination ? (
+                <>
+                  <Text style={styles.fieldLabel}>Drop</Text>
+                  <Text style={styles.fieldValue} numberOfLines={1}>
+                    {destination.name}
+                  </Text>
+                </>
+              ) : (
+                <View style={styles.whereTo}>
+                  <Search size={16} color={colors.mutedForeground} />
+                  <Text style={styles.whereText}>Where to? Hospital or city</Text>
+                </View>
+              )}
+            </PressableArea>
           </View>
           <PressableArea
             onPress={locate}
-            disabled={locating || !idle}
+            disabled={locating}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Refresh my location"
+            accessibilityLabel="Use my current location as pickup"
             style={styles.iconBtn}
           >
             {locating ? (
@@ -168,37 +204,178 @@ export default function UserHomeScreen() {
         </PressableArea>
       </View>
 
-      {/* Bottom: booking panel */}
-      <View style={[styles.sheet, { paddingBottom: 16 }]}>
+      {/* Bottom sheet */}
+      <View style={[styles.sheet, { maxHeight: sheetBottom + 140 }]}>
         <View style={styles.handle} />
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.sheetContent}
         >
-          {state.status === "idle" && (
-            <RequestPanel
-              available={nearby.available}
-              nearestKm={nearby.nearestKm}
-              onRequest={request}
-            />
-          )}
-          {(state.status === "requested" || state.status === "offering") && (
-            <Searching state={state} onCancel={confirmCancel} />
-          )}
-          {(state.status === "accepted" ||
-            state.status === "arrived_at_pickup") && (
-            <Trip state={state} onCancel={confirmCancel} onDone={reset} />
-          )}
-          {state.status === "in_progress" && <EnRoute state={state} />}
-          {state.status === "no_rider_available" && (
-            <NoRider onRetry={request} onClose={reset} />
+          {liveBooking ? (
+            <View style={styles.block}>
+              <Text style={styles.title}>Your ambulance is on the move</Text>
+              <Text style={styles.sub}>
+                {liveBooking.driver.name} · {liveBooking.code}
+              </Text>
+              <Button
+                label="Track Live"
+                icon={<Navigation size={18} color={colors.primaryForeground} />}
+                onPress={() =>
+                  router.push({
+                    pathname: "/booking/track/[id]",
+                    params: { id: liveBooking.id },
+                  })
+                }
+              />
+            </View>
+          ) : activeRequest ? (
+            <View style={styles.block}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.title}>Request open</Text>
+                <View style={styles.timer}>
+                  <Clock size={14} color={colors.primary} />
+                  <Text style={styles.timerText}>
+                    {countdown(activeRequest.expiresAt, now)}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.sub}>
+                {activeRequest.responses.filter((r) => r.status === "accepted").length}{" "}
+                of {activeRequest.recipients} drivers accepted · compare and choose
+              </Text>
+              <RouteSummary
+                pickup={activeRequest.pickup.name}
+                drop={activeRequest.destination.name}
+                compact
+              />
+              <Button
+                label="View Responses"
+                icon={<ArrowRight size={18} color={colors.primaryForeground} />}
+                onPress={() =>
+                  router.push({
+                    pathname: "/request/[id]",
+                    params: { id: activeRequest.id },
+                  })
+                }
+              />
+            </View>
+          ) : destination ? (
+            <View style={styles.block}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.title}>Trip preview</Text>
+                <PressableArea
+                  onPress={() => setDestination(null)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.link}>Clear</Text>
+                </PressableArea>
+              </View>
+              <View style={styles.stats}>
+                <View style={styles.stat}>
+                  <RouteIcon size={16} color={colors.mutedForeground} />
+                  <Text style={styles.statValue}>
+                    {route ? formatKm(route.distanceKm) : "—"}
+                  </Text>
+                  <Text style={styles.statLabel}>shortest road</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Clock size={16} color={colors.mutedForeground} />
+                  <Text style={styles.statValue}>
+                    {route ? formatDuration(route.durationMin) : "—"}
+                  </Text>
+                  <Text style={styles.statLabel}>drive time</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Users size={16} color={colors.mutedForeground} />
+                  <Text style={styles.statValue}>{city ? cityDrivers.length : 0}</Text>
+                  <Text style={styles.statLabel}>drivers</Text>
+                </View>
+              </View>
+              {route && !route.onRoad ? (
+                <Text style={styles.note}>
+                  Road map unavailable: showing an approximate route.
+                </Text>
+              ) : null}
+              {city ? (
+                <Text style={styles.sub}>
+                  Your request goes to every verified ambulance in{" "}
+                  <Text style={styles.strong}>{city.name}</Text>. Drivers send
+                  their price, then you choose the driver and a time.
+                </Text>
+              ) : (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>
+                    We do not serve this pickup area yet. Call our helpline and
+                    we will arrange help.
+                  </Text>
+                  <HelplineButton />
+                </View>
+              )}
+              <Button
+                label={routing ? "Finding shortest route…" : "Request Ambulance"}
+                loading={routing}
+                disabled={!route || !city}
+                onPress={submit}
+              />
+            </View>
+          ) : (
+            <View style={styles.block}>
+              <Text style={styles.title}>Where should we take you?</Text>
+              <Text style={styles.sub}>
+                {city
+                  ? `${cityDrivers.length} verified ambulances serve ${city.name}.`
+                  : "Choose a pickup inside a service city."}
+              </Text>
+              <View style={styles.quick}>
+                {nearbyHospitals.map(({ p, km }) => (
+                  <PressableArea
+                    key={p.id}
+                    onPress={() => setDestination(p)}
+                    style={styles.quickRow}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Go to ${p.name}`}
+                  >
+                    <View style={styles.quickIcon}>
+                      <Hospital size={18} color={colors.primary} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.quickName} numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                      <Text style={styles.quickDetail} numberOfLines={1}>
+                        {p.detail}
+                      </Text>
+                    </View>
+                    <Text style={styles.quickKm}>{formatKm(km)}</Text>
+                  </PressableArea>
+                ))}
+              </View>
+              {nextBooking ? (
+                <>
+                  <Text style={styles.section}>Next booking</Text>
+                  <BookingCard
+                    booking={nextBooking}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/booking/[id]",
+                        params: { id: nextBooking.id },
+                      })
+                    }
+                  />
+                </>
+              ) : null}
+            </View>
           )}
         </ScrollView>
       </View>
     </View>
   )
 }
+
+const shortName = (name: string) =>
+  name.length > 22 ? `${name.slice(0, 21)}…` : name
 
 const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
@@ -209,80 +386,70 @@ const useStyles = makeStyles((colors) => ({
     gap: 12,
     backgroundColor: colors.background,
   },
-  loadingText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 14,
-    color: colors.mutedForeground,
-  },
+  loadingText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.mutedForeground },
   top: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
     top: 0,
     flexDirection: "row",
+    alignItems: "flex-start",
     gap: 8,
   },
-  pickup: {
+  searchCard: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    minHeight: 56,
-    paddingLeft: 12,
+    paddingLeft: 14,
     paddingRight: 4,
-    borderRadius: radius.md,
+    paddingVertical: 4,
+    borderRadius: radius.lg,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    elevation: 3,
+    elevation: 6,
   },
-  pickupLabel: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    color: colors.mutedForeground,
+  rail: { alignItems: "center", alignSelf: "stretch", paddingVertical: 20 },
+  dot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 3,
+    borderColor: colors.success,
   },
-  pickupText: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 14,
-    color: colors.foreground,
-  },
-  iconBtn: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  railLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 3 },
+  square: { width: 10, height: 10, borderRadius: 2, backgroundColor: colors.mapRoute },
+  field: { minHeight: 48, justifyContent: "center" },
+  fieldLabel: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.mutedForeground },
+  fieldValue: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.foreground },
+  divider: { height: 1, backgroundColor: colors.border },
+  whereTo: { flexDirection: "row", alignItems: "center", gap: 8 },
+  whereText: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.mutedForeground },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   sos: {
-    minWidth: 56,
-    minHeight: 56,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
+    width: 56,
+    height: 56,
+    borderRadius: radius.lg,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    flexDirection: "row",
-    gap: 4,
-    elevation: 3,
+    gap: 2,
+    elevation: 6,
   },
-  sosText: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 14,
-    color: colors.primaryForeground,
-  },
+  sosText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.primaryForeground },
   sheet: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: "62%",
     backgroundColor: colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     paddingHorizontal: 16,
     paddingTop: 8,
-    elevation: 12,
+    elevation: 14,
   },
-  sheetContent: { paddingTop: 8, paddingBottom: 4 },
   handle: {
     alignSelf: "center",
     width: 40,
@@ -290,4 +457,55 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: 2,
     backgroundColor: colors.border,
   },
+  sheetContent: { paddingTop: 12, paddingBottom: 16 },
+  block: { gap: 14 },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { fontFamily: fonts.title, fontSize: 20, color: colors.foreground },
+  sub: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.mutedForeground },
+  strong: { fontFamily: fonts.bodySemi, color: colors.foreground },
+  link: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.primary },
+  note: { fontFamily: fonts.body, fontSize: 12, color: colors.warning },
+  timer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.secondary,
+  },
+  timerText: { fontFamily: fonts.mono, fontSize: 13, color: colors.primary },
+  stats: {
+    flexDirection: "row",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.blush,
+  },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 12, gap: 2 },
+  statValue: { fontFamily: fonts.title, fontSize: 17, color: colors.foreground },
+  statLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.mutedForeground },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondary,
+  },
+  errorText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.destructive },
+  quick: { gap: 4 },
+  quickRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
+  quickIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickName: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.foreground },
+  quickDetail: { fontFamily: fonts.body, fontSize: 12, color: colors.mutedForeground },
+  quickKm: { fontFamily: fonts.mono, fontSize: 12, color: colors.mutedForeground },
+  section: { fontFamily: fonts.titleSemi, fontSize: 16, color: colors.foreground, marginTop: 4 },
 }))

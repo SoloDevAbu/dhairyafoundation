@@ -8,17 +8,16 @@ import {
 } from "lucide-react-native"
 import { type ColorValue, View } from "react-native"
 
-import { useTrip } from "@/features/ambulance/trip-context"
+import { useBooking } from "@/features/booking/booking-context"
 import { MOCK_DONOR_ALERTS } from "@/features/blood/mock-donor-alerts"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-/** Red dot on the Live Trip tab while a request or trip is active. */
+/** Red dot on the My Trips tab while a request is open or a trip is live. */
 function TripIcon({ color, size }: { color: ColorValue; size: number }) {
   const styles = useStyles()
-  const { state } = useTrip()
-  const active =
-    state.status !== "idle" && state.status !== "no_rider_available"
+  const { activeRequest, liveBooking } = useBooking()
+  const active = !!activeRequest || !!liveBooking
   return (
     <View>
       <Route size={size} color={color as string} />
@@ -73,7 +72,7 @@ export default function UserTabsLayout() {
       <Tabs.Screen
         name="trip"
         options={{
-          title: "Live Trip",
+          title: "My Trips",
           tabBarIcon: ({ color, size }) => (
             <TripIcon size={size} color={color} />
           ),

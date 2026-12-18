@@ -19,6 +19,7 @@ import { useRiderVerification } from "@/features/rider/verification-context"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { type Colors, fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { signOut } from "@/services/auth"
 
 type StepState = "done" | "current" | "failed" | "todo"
 
@@ -120,7 +121,13 @@ export default function RiderVerificationScreen() {
     if (openedFromSettings) return router.back()
     Alert.alert("Sign out?", "You can sign in again to check your status.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", onPress: () => router.replace("/login") },
+      {
+        text: "Sign Out",
+        onPress: async () => {
+          await signOut()
+          router.replace("/login")
+        },
+      },
     ])
   }
 

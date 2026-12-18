@@ -9,6 +9,13 @@
 
 ---
 
+> **Update (2026-12-17):** the **medical aid** part now has a draft backend, [ADR-015](../docs/decisions/015-medical-aid-applications.md) / [Phase 09c](../specs/phase-09c-medical-aid.md), built and tested on **local Supabase only**. The website is connected to it:
+>
+> - `/medical-help` submits to `public-aid-application`.
+> - Admin Aid Applications and the case review read real data and act through RPCs.
+>
+> Still waiting on Abu's review and the push to hosted. Camps, the hospital directory, disbursements and aid reports remain blocked.
+
 ## 1. Why This Phase Is Blocked
 
 The website and admin portal already contain complete UIs for **medical financial aid**, **blood donation camps/events** and a **hospital directory**, but the backend docs (`docs/architecture.md`, `docs/database-design.md`, `docs/api-contracts.md`) have **no tables, RPCs or Edge Functions** for them. A new ADR and backend phase are needed first. This draft lists what the UI needs so Abu can design it.

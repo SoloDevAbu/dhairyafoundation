@@ -10,8 +10,8 @@ import { Button } from "@workspace/ui/components/button"
 import {
   AID_STATUS_META,
   URGENCY_META,
-} from "@/lib/admin-aid-applications-content"
-import type { AidCase } from "@/lib/admin-aid-case-content"
+  type AidCase,
+} from "@/lib/admin/aid-meta"
 
 import { TonePill } from "../tone-pill"
 
@@ -34,7 +34,7 @@ export function CaseHeader({ aidCase }: { aidCase: AidCase }) {
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-xl font-semibold sm:text-2xl">
-              {aidCase.id}
+              {aidCase.reference}
             </h1>
             <TonePill tone={urgency.tone} size="sm">
               {urgency.label}

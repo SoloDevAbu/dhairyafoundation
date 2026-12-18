@@ -1,140 +1,198 @@
 import { router } from "expo-router"
-import { Power } from "lucide-react-native"
-import { Text, View } from "react-native"
+import { BellRing, CircleAlert, Pencil } from "lucide-react-native"
+import { useState } from "react"
+import { Alert, Modal, Text, View } from "react-native"
 
-import { Button, Card } from "@/components/ui"
-import { AMBULANCE_TYPE_LABELS } from "@/features/ambulance/ambulance-types"
+import { FacilityChips } from "@/components/ambulance"
+import { Button, Card, Input, PressableArea } from "@/components/ui"
+import { CATEGORY_LABELS } from "@/features/booking/catalog"
+import { ratePerKm } from "@/features/booking/fare"
+import { JourneyCard } from "@/features/rider/journey-card"
 import {
   inr,
   MOCK_RIDER,
-  RIDER_RATE_CARDS,
   todayTrips,
   useRider,
 } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
-import { ActiveRideCard, RideRequestCard } from "@/features/rider/ride-cards"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-/** Driver home: rate card, today's earnings and trips, and the newest emergency ride. */
+const BLOCK_TEXT = {
+  requests_off: "Requests are off. Turn them on in the header to get new requests.",
+  no_hours: "Add working hours in Calendar so users can book you.",
+  dues: "Pay NGO commission dues to get new requests.",
+}
+
+/** Driver home: eligibility, your ₹/km card, today's numbers, next journey, new requests. */
 export default function DutyScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { onDuty, setOnDuty, requests, active, trips } = useRider()
-  const rate = RIDER_RATE_CARDS[MOCK_RIDER.type]
+  const {
+    ratePaisePerKm,
+    setRate,
+    trips,
+    duesRupees,
+    journeys,
+    activeJourney,
+    pendingCount,
+    eligibility,
+  } = useRider()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(String(ratePaisePerKm / 100))
+
   const today = todayTrips(trips)
   const earned = today.reduce((s, t) => s + t.payout, 0)
-  const km = today.reduce((s, t) => s + t.km, 0)
-  const next = requests[0]
+  const next = journeys
+    .filter((j) => j.status === "confirmed")
+    .sort((a, b) => a.start - b.start)[0]
+
+  const saveRate = () => {
+    const rupees = Number(draft)
+    if (!Number.isFinite(rupees) || rupees <= 0 || Math.round(rupees * 100) !== rupees * 100) {
+      Alert.alert("Invalid rate", "Enter a positive amount per km, up to 2 decimals.")
+      return
+    }
+    setRate(Math.round(rupees * 100))
+    setEditing(false)
+  }
 
   return (
     <RiderScreen>
+      {eligibility.map((e) => (
+        <View key={e} style={styles.block}>
+          <CircleAlert size={18} color={colors.destructive} />
+          <Text style={styles.blockText}>{BLOCK_TEXT[e]}</Text>
+        </View>
+      ))}
+
       <View style={styles.rateCard}>
         <View style={styles.between}>
-          <Text style={styles.overline}>YOUR ACTIVE RATE CARD</Text>
-          <View style={styles.typeTag}>
-            <Text style={styles.typeTagText}>
-              {AMBULANCE_TYPE_LABELS[MOCK_RIDER.type]}
-            </Text>
+          <Text style={styles.overline}>YOUR AMBULANCE CARD</Text>
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>{CATEGORY_LABELS[MOCK_RIDER.category]}</Text>
           </View>
         </View>
-        <View style={styles.row}>
-          <View style={styles.rateBox}>
-            <Text style={styles.small}>Per Km Charge</Text>
-            <Text style={styles.rateRed}>
-              {inr(rate.perKm)}
-              <Text style={styles.unit}>/km</Text>
-            </Text>
+        <View style={styles.between}>
+          <View>
+            <Text style={styles.small}>Your rate</Text>
+            <Text style={styles.rate}>{ratePerKm(ratePaisePerKm)}</Text>
           </View>
-          <View style={styles.rateBox}>
-            <Text style={styles.small}>Base Dispatch</Text>
-            <Text style={styles.rate}>{inr(rate.base)}</Text>
-          </View>
+          <PressableArea
+            onPress={() => {
+              setDraft(String(ratePaisePerKm / 100))
+              setEditing(true)
+            }}
+            style={styles.edit}
+            accessibilityRole="button"
+            accessibilityLabel="Change your rate per km"
+          >
+            <Pencil size={16} color={colors.primary} />
+            <Text style={styles.editText}>Change</Text>
+          </PressableArea>
         </View>
+        <FacilityChips facilities={MOCK_RIDER.facilities} />
         <Text style={styles.muted}>
-          You earn{" "}
-          <Text style={styles.bold}>
-            {inr(rate.base)} base + {inr(rate.perKm)} per km
-          </Text>{" "}
-          for every km from pickup to hospital.
+          Users see this card with your photo and rating. Estimate = trip km × your
+          rate. No base fare. Rate changes apply to new acceptances only.
         </Text>
       </View>
 
       <View style={styles.row}>
         <Card style={styles.stat}>
-          <Text style={styles.small}>Today&apos;s Earnings</Text>
+          <Text style={styles.small}>Today&apos;s fares</Text>
           <Text style={styles.statGreen}>{inr(earned)}</Text>
+          <Text style={styles.muted}>
+            {today.length} trip{today.length === 1 ? "" : "s"}
+          </Text>
         </Card>
         <Card style={styles.stat}>
-          <Text style={styles.small}>Completed Trips</Text>
-          <Text style={styles.statValue}>
-            {today.length} Trip{today.length === 1 ? "" : "s"} ·{" "}
-            {Math.round(km)} km
-          </Text>
+          <Text style={styles.small}>NGO dues</Text>
+          <Text style={styles.statValue}>{inr(duesRupees)}</Text>
+          <Text style={styles.muted}>10% commission</Text>
         </Card>
       </View>
 
-      {active ? (
-        <ActiveRideCard />
-      ) : !onDuty ? (
-        <Card style={styles.center}>
-          <Power size={28} color={colors.mutedForeground} />
-          <Text style={styles.title}>You are off duty</Text>
-          <Text style={[styles.muted, styles.textCenter]}>
-            Go on duty to start getting emergency rides near you.
-          </Text>
-          <Button
-            label="Go On Duty"
-            variant="success"
-            onPress={() => setOnDuty(true)}
-            style={styles.stretch}
-          />
-        </Card>
+      {pendingCount > 0 ? (
+        <PressableArea
+          onPress={() => router.navigate("/requests")}
+          style={styles.inbox}
+          accessibilityRole="button"
+        >
+          <BellRing size={22} color={colors.primaryForeground} />
+          <View style={styles.flex}>
+            <Text style={styles.inboxTitle}>
+              {pendingCount} new request{pendingCount === 1 ? "" : "s"}
+            </Text>
+            <Text style={styles.inboxText}>Accept with your rate. The user picks a time.</Text>
+          </View>
+        </PressableArea>
+      ) : null}
+
+      {activeJourney ? (
+        <>
+          <Text style={styles.section}>Live journey</Text>
+          <JourneyCard journey={activeJourney} />
+        </>
       ) : next ? (
-        <RideRequestCard
-          ride={next}
-          onView={() => router.navigate("/requests")}
-        />
+        <>
+          <Text style={styles.section}>Next journey</Text>
+          <JourneyCard journey={next} />
+        </>
       ) : (
         <Card style={styles.center}>
-          <Text style={styles.title}>Waiting for rides</Text>
+          <Text style={styles.title}>No journeys booked</Text>
           <Text style={[styles.muted, styles.textCenter]}>
-            Stay on duty. New emergency rides near you appear here.
+            When a user chooses you, the journey appears here and in Calendar.
           </Text>
         </Card>
       )}
+
+      <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.dialog}>
+            <Text style={styles.title}>Your rate per km</Text>
+            <Input
+              label="₹ per km"
+              value={draft}
+              onChangeText={setDraft}
+              keyboardType="decimal-pad"
+              mono
+              autoFocus
+            />
+            <Text style={styles.muted}>
+              Requests you already accepted keep the old rate.
+            </Text>
+            <View style={styles.row}>
+              <Button label="Cancel" variant="secondary" onPress={() => setEditing(false)} style={styles.flex} />
+              <Button label="Save" onPress={saveRate} style={styles.flex} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </RiderScreen>
   )
 }
 
 const useStyles = makeStyles((colors) => ({
+  flex: { flex: 1 },
   row: { flexDirection: "row", gap: 12 },
-  between: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
+  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   center: { alignItems: "center" },
   textCenter: { textAlign: "center" },
-  stretch: { alignSelf: "stretch" },
-  bold: { fontFamily: fonts.bodySemi, color: colors.foreground },
-  title: {
-    fontFamily: fonts.titleSemi,
-    fontSize: 17,
-    color: colors.foreground,
+  title: { fontFamily: fonts.titleSemi, fontSize: 17, color: colors.foreground },
+  section: { fontFamily: fonts.titleSemi, fontSize: 16, color: colors.foreground, marginTop: 4 },
+  muted: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.mutedForeground },
+  small: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.mutedForeground },
+  block: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondary,
   },
-  muted: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.mutedForeground,
-  },
-  small: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 12,
-    color: colors.mutedForeground,
-  },
+  blockText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.destructive },
   rateCard: {
     gap: 12,
     padding: 16,
@@ -143,40 +201,34 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.primary,
     backgroundColor: colors.card,
   },
-  overline: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 12,
-    letterSpacing: 0.4,
-    color: colors.primary,
-  },
-  typeTag: {
-    backgroundColor: colors.secondary,
-    borderRadius: radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  typeTagText: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 11,
-    color: colors.primary,
-  },
-  rateBox: {
-    flex: 1,
-    gap: 4,
-    padding: 12,
+  overline: { fontFamily: fonts.bodySemi, fontSize: 12, letterSpacing: 0.4, color: colors.primary },
+  tag: { backgroundColor: colors.secondary, borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 3 },
+  tagText: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.primary },
+  rate: { fontFamily: fonts.mono, fontSize: 28, color: colors.primary },
+  edit: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.blush,
   },
-  rateRed: { fontFamily: fonts.mono, fontSize: 24, color: colors.primary },
-  rate: { fontFamily: fonts.mono, fontSize: 24, color: colors.foreground },
-  unit: { fontFamily: fonts.mono, fontSize: 12, color: colors.primary },
+  editText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.primary },
   stat: { flex: 1, gap: 4 },
-  statGreen: {
-    fontFamily: fonts.mono,
-    fontSize: 20,
-    color: colors.successText,
+  statGreen: { fontFamily: fonts.mono, fontSize: 20, color: colors.successText },
+  statValue: { fontFamily: fonts.mono, fontSize: 20, color: colors.foreground },
+  inbox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
   },
-  statValue: { fontFamily: fonts.mono, fontSize: 18, color: colors.foreground },
+  inboxTitle: { fontFamily: fonts.titleSemi, fontSize: 16, color: colors.primaryForeground },
+  inboxText: { fontFamily: fonts.body, fontSize: 13, color: colors.primaryForeground },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: "center", padding: 20 },
+  dialog: { gap: 14, padding: 20, borderRadius: radius.lg, backgroundColor: colors.card },
 }))

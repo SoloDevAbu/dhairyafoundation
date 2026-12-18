@@ -6,6 +6,7 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconCheck,
+  IconCircleCheck,
   IconPhone,
   IconSend,
 } from "@tabler/icons-react"
@@ -22,7 +23,10 @@ import {
   aidFinancialSchema,
   aidHospitalSchema,
   aidPatientSchema,
+  MEDICAL_AID_FILE_TYPES,
   medicalAidApplicationSchema,
+  type MedicalAidApplication,
+  type PublicMedicalAidApplicationResponse,
 } from "@workspace/shared/schemas"
 import {
   Alert,
@@ -51,9 +55,17 @@ import {
   NativeSelectOption,
 } from "@workspace/ui/components/native-select"
 import { Progress } from "@workspace/ui/components/progress"
+import { Spinner } from "@workspace/ui/components/spinner"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { TurnstileWidget } from "@/components/turnstile-widget"
+import { callEdgeFunction } from "@/lib/api/edge-function"
+import {
+  getBrowserAccessToken,
+  publicFormError,
+  serverFieldErrors,
+} from "@/lib/api/public-form"
 import { SITE } from "@/lib/site-content"
 
 type Errors = Record<string, string>
@@ -68,22 +80,30 @@ const CHECKBOXES = [
 const DOCUMENT_FIELDS = [
   {
     name: "costEstimate",
+    api: "cost_estimate",
+    max: 1,
     label: "Hospital cost estimate or interim bill",
     description: "On hospital letterhead.",
   },
   {
     name: "medicalReports",
+    api: "medical_reports",
+    max: 5,
     label: "Medical reports & treating doctor's letter",
-    description: "You can attach several files.",
+    description: "You can attach up to 5 files.",
     multiple: true,
   },
   {
     name: "idIncomeProof",
+    api: "id_income_proof",
+    max: 5,
     label: "Aadhaar card + income proof or ration card",
-    description: "Of the patient or applicant.",
+    description: "Of the patient or applicant. Up to 5 files.",
     multiple: true,
   },
 ] as const
+
+const FILE_TYPES: readonly string[] = MEDICAL_AID_FILE_TYPES
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 
@@ -102,11 +122,46 @@ function validateDocuments(form: HTMLFormElement): Errors {
       .getAll(field.name)
       .filter((file): file is File => file instanceof File && file.size > 0)
     if (files.length === 0) errors[field.name] = "Please attach this document."
+    else if (files.length > field.max)
+      errors[field.name] =
+        `Attach at most ${field.max} file${field.max === 1 ? "" : "s"}.`
     else if (files.some((file) => file.size > MAX_FILE_BYTES))
       errors[field.name] = "Each file must be 5 MB or smaller."
+    else if (files.some((file) => !FILE_TYPES.includes(file.type)))
+      errors[field.name] = "Use PDF, JPG, PNG or WebP files."
   }
   return errors
 }
+
+/** Form values → `public-aid-application` payload (snake_case, rupees). */
+function toPayload(d: MedicalAidApplication) {
+  return {
+    applicant_name: d.applicantName,
+    relation: d.relation,
+    phone: d.phone,
+    alt_phone: d.altPhone ?? null,
+    email: d.email ?? null,
+    city: d.city,
+    address: d.address,
+    patient_name: d.patientName,
+    patient_age: d.patientAge,
+    patient_gender: d.patientGender,
+    diagnosis: d.diagnosis,
+    admission_status: d.admissionStatus,
+    hospital_name: d.hospitalName,
+    hospital_city: d.hospitalCity,
+    treating_doctor: d.treatingDoctor,
+    estimated_cost: d.estimatedCost,
+    monthly_income: d.monthlyIncome,
+    family_members: d.familyMembers,
+    amount_requested: d.amountRequested,
+    other_support: d.otherSupport ?? null,
+  }
+}
+
+/** Backend field name (snake_case) → form field name (camelCase). */
+const toFieldName = (key: string) =>
+  key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
 
 const STEPS = [
   {
@@ -136,7 +191,11 @@ export function AidApplicationForm() {
   const [reached, setReached] = React.useState(0)
   const [errors, setErrors] = React.useState<Errors>({})
   const [review, setReview] = React.useState<Values>({})
-  const [submitted, setSubmitted] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+  const [token, setToken] = React.useState<string | null>(null)
+  const [widgetKey, setWidgetKey] = React.useState(0)
+  const [created, setCreated] =
+    React.useState<PublicMedicalAidApplicationResponse | null>(null)
 
   const total = STEPS.length
   const current = STEPS[step]!
@@ -179,8 +238,9 @@ export function AidApplicationForm() {
     goTo(step + 1)
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     if (step < total - 1) return handleNext()
 
     // Re-check every step so nothing slipped through.
@@ -206,8 +266,65 @@ export function AidApplicationForm() {
       )
       return
     }
+    if (!token) {
+      setErrors({
+        _root: "Please wait a moment for the security check to finish.",
+      })
+      return
+    }
+
+    const form = event.currentTarget
+    const files = new FormData(form)
+    const body = new FormData()
+    body.set("payload", JSON.stringify(toPayload(result.data)))
+    for (const field of DOCUMENT_FIELDS) {
+      for (const file of files.getAll(field.name)) {
+        if (file instanceof File && file.size > 0) body.append(field.api, file)
+      }
+    }
+
     setErrors({})
-    setSubmitted(true)
+    setPending(true)
+    const response =
+      await callEdgeFunction<PublicMedicalAidApplicationResponse>(
+        "public-aid-application",
+        {
+          body,
+          turnstileToken: token,
+          accessToken: await getBrowserAccessToken(),
+        }
+      )
+    setPending(false)
+    // Turnstile tokens are single use: get a fresh one for any retry.
+    setToken(null)
+    setWidgetKey((key) => key + 1)
+
+    if (!response.ok) {
+      const fields: Errors = {}
+      for (const [key, message] of Object.entries(
+        serverFieldErrors<string>(response)
+      )) {
+        if (message) fields[toFieldName(key)] = message
+      }
+      const firstField = Object.keys(fields)[0]
+      const index = firstField
+        ? STEPS.findIndex((s) =>
+            s.schema
+              ? firstField in s.schema.shape
+              : DOCUMENT_FIELDS.some((d) => d.name === firstField)
+          )
+        : -1
+      if (index >= 0 && index !== step) goTo(index)
+      requestAnimationFrame(() =>
+        setErrors({ ...fields, _root: publicFormError(response) })
+      )
+      return
+    }
+
+    setCreated(response.data)
+    requestAnimationFrame(() =>
+      headingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    )
   }
 
   const fieldProps = (name: string) => ({
@@ -298,20 +415,21 @@ export function AidApplicationForm() {
     </Field>
   )
 
-  if (submitted) {
+  if (created) {
     return (
-      <Alert variant="destructive" className="px-5 py-5" tabIndex={-1}>
-        <IconAlertTriangle aria-hidden />
+      <Alert className="px-5 py-5" tabIndex={-1}>
+        <IconCircleCheck aria-hidden className="text-success" />
         <AlertTitle className="text-base font-semibold">
-          Online applications are not connected yet. Please call us.
+          Application received. Your reference is{" "}
+          <span className="font-mono">{created.reference}</span>
         </AlertTitle>
         <AlertDescription className="text-foreground">
           <p>
-            Your details were checked and are complete, but they have not been
-            sent to our team. Call the 24/7 desk and our verifier will take your
-            application over the phone and tell you where to send the documents.
+            Our verifier will call you within 2 working days to confirm the
+            details with the hospital. Keep this reference number; quote it when
+            you call us. Any sanctioned aid is paid directly to the hospital.
           </p>
-          <Button asChild size="lg" className="mt-1 h-11">
+          <Button asChild variant="outline" size="lg" className="mt-1 h-11">
             <a href={SITE.helplineHref} className="no-underline!">
               <IconPhone aria-hidden />
               Call {SITE.helpline}
@@ -527,7 +645,7 @@ export function AidApplicationForm() {
                 {label(doc.name, doc.label)}
                 <Input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept=".pdf,image/jpeg,image/png,image/webp"
                   multiple={"multiple" in doc}
                   className="h-11 cursor-pointer bg-secondary py-2 file:mr-3 file:h-7 file:rounded-md file:border file:bg-background file:px-2.5"
                   {...fieldProps(doc.name)}
@@ -583,7 +701,21 @@ export function AidApplicationForm() {
               "consentVerification",
               "I allow Dhairya Foundation to verify these details with the hospital and to pay any sanctioned aid directly to the hospital."
             )}
+            <TurnstileWidget
+              key={widgetKey}
+              onToken={setToken}
+              onExpire={() => setToken(null)}
+              onError={() => setToken(null)}
+              className="min-h-[65px]"
+            />
           </FieldGroup>
+
+          {errors._root ? (
+            <Alert variant="destructive" className="mt-5" role="alert">
+              <IconAlertTriangle aria-hidden />
+              <AlertDescription>{errors._root}</AlertDescription>
+            </Alert>
+          ) : null}
         </CardContent>
 
         <CardFooter className="mt-6 justify-between gap-3 border-t-0 bg-transparent">
@@ -612,9 +744,14 @@ export function AidApplicationForm() {
               <IconArrowRight aria-hidden />
             </Button>
           ) : (
-            <Button type="submit" size="lg" className="h-11 px-5">
-              <IconSend aria-hidden />
-              Submit Application
+            <Button
+              type="submit"
+              size="lg"
+              className="h-11 px-5"
+              disabled={pending}
+            >
+              {pending ? <Spinner aria-hidden /> : <IconSend aria-hidden />}
+              {pending ? "Sending…" : "Submit Application"}
             </Button>
           )}
         </CardFooter>

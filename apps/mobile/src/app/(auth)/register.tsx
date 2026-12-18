@@ -8,39 +8,37 @@ import {
   Button,
   Card,
   Checkbox,
-  ChipGroup,
   Input,
   PasswordInput,
 } from "@/components/ui"
+import { useAuth } from "@/features/auth/auth-context"
+import { homeRouteFor } from "@/features/auth/home-route"
 import { JoinAsPicker } from "@/features/auth/join-as-picker"
 import {
-  BLOOD_GROUPS,
-  compact,
-  DEFAULT_CITY,
   type RegisterErrors,
   type RegisterValues,
   validateRegister,
 } from "@/features/auth/register-form"
+import { useRiderVerification } from "@/features/rider/verification-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { signUpWithEmail } from "@/services/auth"
 
 export default function RegisterScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ role?: string }>()
+  const { refresh } = useAuth()
+  const { startApplication } = useRiderVerification()
   const [values, setValues] = useState<RegisterValues>({
     role: params.role === "rider" ? "rider" : "user",
     fullName: "",
-    phone: "",
     email: "",
     password: "",
-    city: DEFAULT_CITY,
-    area: "",
-    vehicleNumber: "",
-    licenceNumber: "",
     terms: false,
   })
   const [errors, setErrors] = useState<RegisterErrors>({})
+  const [formError, setFormError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const isDriver = values.role === "rider"
 
@@ -52,9 +50,10 @@ export default function RegisterScreen() {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  const submit = () => {
+  const submit = async () => {
     const next = validateRegister(values)
     setErrors(next)
+    setFormError(undefined)
     if (Object.keys(next).length) {
       Alert.alert(
         "Check the form",
@@ -63,14 +62,38 @@ export default function RegisterScreen() {
       return
     }
     setLoading(true)
-    // Mock: no backend in the UI phase. Verify the number next.
-    setTimeout(() => {
+    const result = await signUpWithEmail({
+      fullName: values.fullName.trim(),
+      email: values.email.trim(),
+      password: values.password,
+    })
+    if (!result.ok) {
       setLoading(false)
-      router.push({
-        pathname: "/otp",
-        params: { phone: values.phone, role: values.role, isNew: "1" },
-      })
-    }, 700)
+      setFormError(result.error)
+      return
+    }
+    if (result.needsEmailConfirmation) {
+      setLoading(false)
+      Alert.alert(
+        "Confirm your email",
+        `We sent a link to ${values.email.trim()}. Open it to confirm your account, then sign in here.`,
+        [
+          {
+            text: "Go to Sign In",
+            onPress: () =>
+              router.replace({
+                pathname: "/login",
+                params: { role: values.role },
+              }),
+          },
+        ]
+      )
+      return
+    }
+    const route = homeRouteFor(await refresh(), values.role)
+    setLoading(false)
+    if (route === "/rider-documents") startApplication()
+    router.replace(route)
   }
 
   return (
@@ -104,19 +127,6 @@ export default function RegisterScreen() {
           textContentType="name"
           error={errors.fullName}
         />
-        <Input
-          label="Mobile Number (OTP)"
-          required
-          prefix="+91"
-          mono
-          value={values.phone}
-          onChangeText={(t) => set("phone", t.replace(/\D/g, "").slice(0, 10))}
-          placeholder="98XXXXXXXX"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          maxLength={10}
-          error={errors.phone}
-        />
         <View style={styles.group}>
           <Input
             label="Email & Password"
@@ -139,90 +149,15 @@ export default function RegisterScreen() {
             error={errors.password}
           />
         </View>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Input
-              label="City"
-              required
-              value={values.city}
-              onChangeText={(t) => set("city", t)}
-              placeholder="City"
-              autoComplete="postal-address-locality"
-              error={errors.city}
-            />
-          </View>
-          <View style={styles.flex}>
-            <Input
-              label="Area / Locality"
-              required
-              value={values.area}
-              onChangeText={(t) => set("area", t)}
-              placeholder="e.g. Tilak Nagar"
-              error={errors.area}
-            />
-          </View>
+        <View style={styles.note}>
+          <Info size={16} color={colors.primary} />
+          <Text style={styles.noteText}>
+            {isDriver
+              ? "After sign-up you'll add your ambulance details and upload your licence, RC, insurance and permit. Our team verifies them before you can accept trips."
+              : "Use the same email and password on our website. To register as a blood donor, visit our website."}
+          </Text>
         </View>
-
-        {!isDriver && (
-          <View style={styles.group}>
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>
-                Blood Group<Text style={styles.req}>*</Text>
-              </Text>
-              <Text style={styles.hint}>For nearby SMS alerts</Text>
-            </View>
-            <ChipGroup
-              options={BLOOD_GROUPS}
-              value={values.bloodGroup}
-              onChange={(g) => set("bloodGroup", g)}
-              error={!!errors.bloodGroup}
-              accessibilityLabel="Blood group"
-            />
-            {errors.bloodGroup && (
-              <Text style={styles.error}>{errors.bloodGroup}</Text>
-            )}
-          </View>
-        )}
       </Card>
-
-      {isDriver && (
-        <Card>
-          <Text style={styles.sectionTitle}>Ambulance & Licence</Text>
-          <Input
-            label="Vehicle Number"
-            required
-            mono
-            value={values.vehicleNumber}
-            onChangeText={(t) => set("vehicleNumber", t.toUpperCase())}
-            onBlur={() =>
-              values.vehicleNumber &&
-              set("vehicleNumber", compact(values.vehicleNumber))
-            }
-            placeholder="MH29AB1234"
-            autoCapitalize="characters"
-            maxLength={13}
-            error={errors.vehicleNumber}
-          />
-          <Input
-            label="Driving Licence Number"
-            required
-            mono
-            value={values.licenceNumber}
-            onChangeText={(t) => set("licenceNumber", t.toUpperCase())}
-            placeholder="MH2920110012345"
-            autoCapitalize="characters"
-            maxLength={18}
-            error={errors.licenceNumber}
-          />
-          <View style={styles.note}>
-            <Info size={16} color={colors.primary} />
-            <Text style={styles.noteText}>
-              After sign-up, upload your licence, RC, insurance and ambulance
-              permit. Our team verifies them before you can accept trips.
-            </Text>
-          </View>
-        </Card>
-      )}
 
       <Checkbox
         checked={values.terms}
@@ -231,37 +166,25 @@ export default function RegisterScreen() {
         label={
           isDriver
             ? "I agree to the Terms of Service and Privacy Policy, and confirm my documents are genuine."
-            : "I agree to the Terms of Service and Privacy Policy, and to receive SMS alerts for nearby blood requests."
+            : "I agree to the Terms of Service and Privacy Policy."
         }
       />
+
+      {formError && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {formError}
+        </Text>
+      )}
     </ScreenContainer>
   )
 }
 
 const useStyles = makeStyles((colors) => ({
   group: { gap: 8 },
-  row: { flexDirection: "row", gap: 10 },
-  flex: { flex: 1 },
-  labelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  label: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.foreground },
-  req: { color: colors.primary },
-  hint: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    color: colors.mutedForeground,
-  },
-  sectionTitle: {
-    fontFamily: fonts.titleSemi,
-    fontSize: 16,
-    color: colors.foreground,
-  },
   error: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
+    lineHeight: 19,
     color: colors.destructive,
   },
   note: {

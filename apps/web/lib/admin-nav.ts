@@ -1,5 +1,6 @@
 import {
   IconAmbulance,
+  IconBriefcase,
   IconChartBar,
   IconCreditCard,
   IconDroplet,
@@ -27,6 +28,12 @@ export type AdminBadges = {
   bloodRequests?: number | null
   /** Open contact enquiries. */
   enquiries?: number | null
+  /** New medical aid applications. */
+  aidApplications?: number | null
+  /** Aid cases waiting for verification. */
+  aidVerification?: number | null
+  /** Aid cases waiting for the committee. */
+  aidCommittee?: number | null
 }
 
 export type AdminNavSubItem = {
@@ -57,9 +64,21 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: IconFirstAidKit,
     defaultOpen: true,
     children: [
-      { label: "Aid Applications", href: "/admin/aid-applications", badge: 14 },
-      { label: "Verification Queue" },
-      { label: "Committee Approvals" },
+      {
+        label: "Aid Applications",
+        href: "/admin/aid-applications",
+        badgeKey: "aidApplications",
+      },
+      {
+        label: "Verification Queue",
+        href: "/admin/aid-verification",
+        badgeKey: "aidVerification",
+      },
+      {
+        label: "Committee Approvals",
+        href: "/admin/aid-committee",
+        badgeKey: "aidCommittee",
+      },
       { label: "Disbursements", href: "/admin/disbursements" },
       { label: "Hospital Directory", href: "/admin/hospital-directory" },
       { label: "Aid Reports", href: "/admin/aid-reports" },
@@ -90,6 +109,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: IconAmbulance,
     defaultOpen: true,
     children: [
+      { label: "Requests", href: "/admin/requests" },
+      { label: "Bookings", href: "/admin/bookings" },
       { label: "Users", href: "/admin/users" },
       { label: "Riders (Drivers)", href: "/admin/riders" },
       {
@@ -97,6 +118,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
         href: "/admin/rider-approvals",
         badgeKey: "riderApprovals",
       },
+      { label: "Service Cities", href: "/admin/service-cities" },
+      { label: "Facilities", href: "/admin/facilities" },
     ],
   },
   { label: "Volunteers", icon: IconHeartHandshake, href: "/admin/volunteers" },
@@ -105,6 +128,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: IconMail,
     href: "/admin/enquiries",
     badgeKey: "enquiries",
+  },
+  {
+    label: "CSR Partnerships",
+    icon: IconBriefcase,
+    children: [
+      { label: "Company Requests", href: "/admin/csr/requests" },
+      { label: "Projects & Events", href: "/admin/csr/projects" },
+      { label: "Completed Events", href: "/admin/csr/events" },
+      { label: "Annual Reports", href: "/admin/csr/reports" },
+    ],
   },
   {
     label: "Finance",

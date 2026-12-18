@@ -690,6 +690,80 @@ Deno.test("Phase 9 E2E: Blood Donation, Public Enquiries, Emergency SMS + Push B
 
     await t.step("3. Non-emergency & auto_broadcast_blood_requests=false + admin-broadcast-blood-request RBAC, duplicate 409 & force_rebroadcast", async () => {
       const laterIso = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+
+      // ADR-014: an active signed-in caller may submit without Turnstile;
+      // anonymous and suspended callers still need the Turnstile token.
+      const plannedPayload = (phonePrefix: string) =>
+        JSON.stringify({
+          requester_name: "App Requester",
+          requester_phone: randomIndianPhone(phonePrefix),
+          patient_name: "App Planned Patient",
+          blood_group: "O+",
+          units_required: 1,
+          urgency: "normal",
+          hospital_name: "SMCH",
+          hospital_address: "Ghungoor, Silchar, Assam",
+          needed_by: laterIso,
+        });
+
+      const signedInNoTokenRes = await fetch(
+        `${env.functionsUrl}/public-blood-request`,
+        {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${requesterUser.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: plannedPayload("62"),
+        },
+      );
+      const signedInNoTokenBody = await signedInNoTokenRes.json();
+      assertEquals(
+        signedInNoTokenRes.status,
+        201,
+        JSON.stringify(signedInNoTokenBody),
+      );
+      assertEquals(
+        signedInNoTokenBody.data.emergency_broadcast.broadcasted,
+        false,
+      );
+      const signedInReqId = signedInNoTokenBody.data.blood_request_id as string;
+      createdBloodRequestIds.push(signedInReqId);
+      const { data: signedInRow } = await adminClient
+        .from("blood_requests")
+        .select("user_id")
+        .eq("id", signedInReqId)
+        .single();
+      assertEquals(signedInRow?.user_id, requesterUser.id);
+
+      const anonNoTokenRes = await fetch(
+        `${env.functionsUrl}/public-blood-request`,
+        {
+          method: "POST",
+          headers: { Apikey: env.anonKey, "Content-Type": "application/json" },
+          body: plannedPayload("63"),
+        },
+      );
+      const anonNoTokenBody = await anonNoTokenRes.json();
+      assertEquals(anonNoTokenRes.status, 403);
+      assertEquals(anonNoTokenBody.error.code, "TURNSTILE_FAILED");
+
+      const suspendedNoTokenRes = await fetch(
+        `${env.functionsUrl}/public-blood-request`,
+        {
+          method: "POST",
+          headers: {
+            Apikey: env.anonKey,
+            Authorization: `Bearer ${suspendedUser.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: plannedPayload("64"),
+        },
+      );
+      const suspendedNoTokenBody = await suspendedNoTokenRes.json();
+      assertEquals(suspendedNoTokenRes.status, 403);
+      assertEquals(suspendedNoTokenBody.error.code, "TURNSTILE_FAILED");
       const nonEmergRes = await fetch(
         `${env.functionsUrl}/public-blood-request`,
         {

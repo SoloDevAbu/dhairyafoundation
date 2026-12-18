@@ -12,6 +12,7 @@ import {
   countOpenEnquiries,
   countUnverifiedDonors,
 } from "@/lib/admin/blood"
+import { countAidQueues } from "@/lib/admin/aid"
 import { countPendingApplications } from "@/lib/admin/riders"
 import type { AdminBadges } from "@/lib/admin-nav"
 import type { AdminIdentity } from "@/lib/auth/admin-identity"
@@ -55,18 +56,22 @@ export default async function AdminLayout({
     memberSince: profile.created_at.slice(0, 10),
     roleLabel: "Admin",
   }
-  const [riderApprovals, donorApplications, bloodRequests, enquiries] =
+  const [riderApprovals, donorApplications, bloodRequests, enquiries, aid] =
     await Promise.all([
       countPendingApplications(),
       countUnverifiedDonors(),
       countOpenBloodRequests(),
       countOpenEnquiries(),
+      countAidQueues(),
     ])
   const badges: AdminBadges = {
     riderApprovals,
     donorApplications,
     bloodRequests,
     enquiries,
+    aidApplications: aid.applications,
+    aidVerification: aid.verification,
+    aidCommittee: aid.committee,
   }
 
   return (

@@ -35,13 +35,34 @@ async function resolveOptionalActorId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+/** Only an active (not suspended or deactivated) account may skip Turnstile. */
+async function isActiveAccount(
+  serviceClient: ReturnType<typeof createServiceClient>,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await serviceClient
+    .from("profiles")
+    .select("account_status")
+    .eq("id", userId)
+    .maybeSingle();
+  return !error && data?.account_status === "active";
+}
+
 Deno.serve(
   createEdgeHandler({
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
-      await verifyTurnstileToken(req);
-
+      // Signed-in callers (the mobile app, or a signed-in website visitor)
+      // are identified by their JWT and rate-limited per account, so the
+      // Turnstile check is only required for anonymous callers (ADR-014).
       const serviceClient = createServiceClient();
+      const actorId = await resolveOptionalActorId(req);
+      const trustedActor = actorId !== null &&
+        await isActiveAccount(serviceClient, actorId);
+      if (!trustedActor) {
+        await verifyTurnstileToken(req);
+      }
+
       const clientIp = extractClientIp(req);
       const parsedIpLimit = Number(
         getOptionalEnv(
@@ -60,6 +81,15 @@ Deno.serve(
         windowSeconds: 900,
       });
 
+      if (trustedActor && actorId) {
+        await enforceRateLimit(serviceClient, {
+          scope: "public-blood-request:user",
+          identifier: actorId,
+          maxRequests: 5,
+          windowSeconds: 3600,
+        });
+      }
+
       const input = await parseJsonBody(req, publicBloodRequestSchema);
 
       await enforceRateLimit(serviceClient, {
@@ -68,8 +98,6 @@ Deno.serve(
         maxRequests: 3,
         windowSeconds: 3600,
       });
-
-      const actorId = await resolveOptionalActorId(req);
 
       const { data: inserted, error: insertErr } = await serviceClient
         .from("blood_requests")

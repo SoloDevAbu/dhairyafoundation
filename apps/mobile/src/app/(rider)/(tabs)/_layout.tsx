@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from "expo-router"
-import { BellRing, LayoutGrid, Settings, Wallet } from "lucide-react-native"
+import { BellRing, CalendarDays, LayoutGrid, Settings, Wallet } from "lucide-react-native"
 
 import { useRider } from "@/features/rider/rider-context"
 import { useRiderVerification } from "@/features/rider/verification-context"
@@ -7,13 +7,13 @@ import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 /**
- * Driver bottom tabs: Duty · Requests · Earnings · Settings (no role switch).
+ * Driver bottom tabs: Today · Requests · Calendar · Earnings · Settings (no role switch).
  * Only for approved drivers: others go to Upload Documents / Verification Status.
  */
 export default function RiderTabs() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { requests } = useRider()
+  const { pendingCount } = useRider()
   const { state, loaded } = useRiderVerification()
 
   if (!loaded) return null
@@ -36,7 +36,7 @@ export default function RiderTabs() {
       <Tabs.Screen
         name="duty"
         options={{
-          title: "Duty",
+          title: "Today",
           tabBarIcon: ({ color, size }) => (
             <LayoutGrid size={size} color={color} />
           ),
@@ -49,8 +49,17 @@ export default function RiderTabs() {
           tabBarIcon: ({ color, size }) => (
             <BellRing size={size} color={color} />
           ),
-          tabBarBadge: requests.length || undefined,
+          tabBarBadge: pendingCount || undefined,
           tabBarBadgeStyle: styles.badge,
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: "Calendar",
+          tabBarIcon: ({ color, size }) => (
+            <CalendarDays size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen

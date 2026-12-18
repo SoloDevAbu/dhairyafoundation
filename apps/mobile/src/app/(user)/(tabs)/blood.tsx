@@ -1,11 +1,9 @@
 import {
   BLOOD_GROUPS,
   type BloodGroup,
-  MAX_UNITS_PER_REQUEST,
-  URGENCY_LABELS,
-  URGENCY_LEVELS,
+  type BloodRequestUrgency,
 } from "@workspace/shared/constants"
-import { bloodRequestSchema } from "@workspace/shared/schemas"
+import { publicBloodRequestSchema } from "@workspace/shared/schemas"
 import { router } from "expo-router"
 import { CheckCircle2, Minus, Phone, Plus } from "lucide-react-native"
 import { useState } from "react"
@@ -21,49 +19,68 @@ import {
   Input,
   PressableArea,
 } from "@/components/ui"
-import { DEFAULT_CITY } from "@/features/auth/register-form"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { createBloodRequest } from "@/services/blood"
 
-type Urgency = (typeof URGENCY_LEVELS)[number]
+/** Same fields, limits and wording as the website form (`/request-blood`). */
+const MAX_UNITS = 20
+
+/** Backend urgency values, most urgent first, with the website's labels. */
+const URGENCIES = ["critical", "urgent", "normal"] as const satisfies readonly BloodRequestUrgency[]
+const URGENCY_TEXT: Record<BloodRequestUrgency, string> = {
+  critical: "Critical",
+  urgent: "Within 24 hrs",
+  normal: "Planned",
+}
+const URGENCY_HINT: Record<BloodRequestUrgency, string> = {
+  critical: "Needed now: ICU, trauma or surgery",
+  urgent: "Needed within the next 24 hours",
+  normal: "Planned: more than a day away",
+}
 
 type Form = {
-  patientName: string
-  bloodGroup?: BloodGroup
-  units: number
-  hospital: string
-  city: string
-  area: string
-  contactPerson: string
-  phone: string
-  urgency?: Urgency
+  patient_name: string
+  blood_group?: BloodGroup
+  units_required: number
+  urgency?: BloodRequestUrgency
+  hospital_name: string
+  hospital_address: string
+  requester_name: string
+  requester_phone: string
   consent: boolean
 }
 
-type Errors = Partial<Record<keyof Form, string>>
-
-/** Mock hospital shortcuts in Yavatmal. */
-const HOSPITALS = [
-  "VNMC Government Medical College & Hospital",
-  "Criticare Hospital",
-  "District Women Hospital",
-]
+type Errors = Partial<Record<keyof Form | "_root", string>>
 
 const initial: Form = {
-  patientName: "",
-  units: 1,
-  hospital: "",
-  city: DEFAULT_CITY,
-  area: "",
-  contactPerson: "",
-  phone: "",
+  patient_name: "",
+  units_required: 1,
+  hospital_name: "",
+  hospital_address: "",
+  requester_name: "",
+  requester_phone: "",
   consent: false,
 }
 
-type Sent = { id: string; donors: number; group: BloodGroup; units: number }
+/** Plain wording for schema messages that are technical. */
+const FRIENDLY: Partial<Record<keyof Form, string>> = {
+  blood_group: "Please choose the blood group.",
+  requester_phone: "Enter a valid 10-digit mobile number.",
+  urgency: "Please choose the urgency level.",
+}
+const TECHNICAL = /E\.164|invalid option|expected/i
 
-/** Blood tab: request blood; nearby matching donors get an SMS (mock). */
+type Sent = {
+  id: string
+  notified: number
+  broadcasted: boolean
+  group: BloodGroup
+  units: number
+}
+
+/** Blood tab: request blood. Same backend as the website; admins see it at once. */
 export default function BloodScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
@@ -77,48 +94,68 @@ export default function BloodScreen() {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  const submit = () => {
-    const parsed = bloodRequestSchema.safeParse(form)
+  const submit = async () => {
+    if (loading) return
+    const parsed = publicBloodRequestSchema.safeParse({
+      requester_name: form.requester_name,
+      requester_phone: form.requester_phone,
+      patient_name: form.patient_name,
+      blood_group: form.blood_group,
+      units_required: form.units_required,
+      urgency: form.urgency,
+      hospital_name: form.hospital_name,
+      hospital_address: form.hospital_address,
+    })
+    const next: Errors = {}
     if (!parsed.success) {
-      const next: Errors = {}
       for (const issue of parsed.error.issues) {
         const key = issue.path[0] as keyof Form
-        next[key] ??= issue.message
+        next[key] ??= TECHNICAL.test(issue.message)
+          ? (FRIENDLY[key] ?? issue.message)
+          : issue.message
       }
-      setErrors(next)
-      Alert.alert(
-        "Check the form",
-        "Some required fields are missing or invalid."
-      )
+    }
+    if (!form.urgency) next.urgency = FRIENDLY.urgency
+    if (!form.consent) next.consent = "Please confirm this is a genuine requirement."
+    setErrors(next)
+    if (!parsed.success || Object.keys(next).length > 0) {
+      Alert.alert("Check the form", "Some required fields are missing or invalid.")
       return
     }
+
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
-      setSent({
-        id: `REQ-${Math.floor(9000 + Math.random() * 999)}`,
-        donors: 6 + Math.floor(Math.random() * 10),
-        group: parsed.data.bloodGroup,
-        units: parsed.data.units,
-      })
-    }, 900)
+    const result = await createBloodRequest(parsed.data)
+    setLoading(false)
+    if (!result.ok) {
+      setErrors({ ...result.fieldErrors, _root: result.message })
+      return
+    }
+    const broadcast = result.data.emergency_broadcast
+    setSent({
+      id: result.data.blood_request_id,
+      notified: broadcast?.notified_users_count ?? 0,
+      broadcasted: broadcast?.broadcasted ?? false,
+      group: parsed.data.blood_group,
+      units: parsed.data.units_required,
+    })
   }
 
   if (sent) {
+    const shortId = sent.id.slice(0, 8).toUpperCase()
     return (
       <ScreenContainer inTabs>
         <View style={styles.done}>
           <CheckCircle2 size={56} color={colors.success} />
           <Text style={styles.doneTitle}>Request sent</Text>
-          <Badge label={sent.id} />
+          <Badge label={`Request ${shortId}`} />
           <Text style={styles.doneText}>
-            We sent an SMS to {sent.donors} verified {sent.group} donors near{" "}
-            {form.area || form.city}. Donors who can help will call{" "}
-            {form.contactPerson} on +91 {form.phone}.
+            {sent.broadcasted
+              ? `We alerted ${sent.notified} matching ${sent.group} donor${sent.notified === 1 ? "" : "s"}. Donors who can help will call ${form.requester_name} on +91 ${form.requester_phone}.`
+              : `Our team has your request for ${sent.units} unit${sent.units === 1 ? "" : "s"} of ${sent.group} and will contact donors and call you on +91 ${form.requester_phone}.`}
           </Text>
           <Text style={styles.doneText}>
-            Keep your Request ID to track it. Our team also follows up on every
-            request.
+            Our team follows up on every request. For anything urgent, call the
+            helpline.
           </Text>
         </View>
         <Button
@@ -127,12 +164,12 @@ export default function BloodScreen() {
             router.push({
               pathname: "/blood-request/[id]",
               params: {
-                id: sent.id,
-                patient: form.patientName,
+                id: shortId,
+                patient: form.patient_name,
                 group: sent.group,
                 units: String(sent.units),
-                hospital: form.hospital,
-                donors: String(sent.donors),
+                hospital: form.hospital_name,
+                donors: String(sent.notified),
               },
             })
           }
@@ -149,6 +186,7 @@ export default function BloodScreen() {
           onPress={() => {
             setSent(null)
             setForm(initial)
+            setErrors({})
           }}
         />
       </ScreenContainer>
@@ -159,60 +197,63 @@ export default function BloodScreen() {
     <ScreenContainer inTabs>
       <TabHeader
         title="Need Blood Urgently?"
-        subtitle={`Submit a request and we SMS nearby donors in ${DEFAULT_CITY}.`}
+        subtitle="Submit a request and we alert matching donors near the hospital."
       />
 
       <Card>
         <Input
-          label="Patient Name"
+          label="Patient name"
           required
-          value={form.patientName}
-          onChangeText={(t) => set("patientName", t)}
-          placeholder="Full name of the patient"
-          error={errors.patientName}
+          value={form.patient_name}
+          onChangeText={(t) => set("patient_name", t)}
+          placeholder="e.g. Suresh Verma"
+          error={errors.patient_name}
         />
 
         <View style={styles.group}>
           <Text style={styles.label}>
-            Blood Group Needed<Text style={styles.req}>*</Text>
+            Blood group needed<Text style={styles.req}>*</Text>
           </Text>
           <ChipGroup
             options={BLOOD_GROUPS}
-            value={form.bloodGroup}
-            onChange={(g) => set("bloodGroup", g)}
-            error={!!errors.bloodGroup}
+            value={form.blood_group}
+            onChange={(g) => set("blood_group", g)}
+            error={!!errors.blood_group}
             accessibilityLabel="Blood group needed"
           />
-          {errors.bloodGroup && (
-            <Text style={styles.error}>{errors.bloodGroup}</Text>
+          {errors.blood_group && (
+            <Text style={styles.error}>{errors.blood_group}</Text>
           )}
         </View>
 
         <View style={styles.unitsRow}>
           <View style={styles.flex}>
             <Text style={styles.label}>
-              Units<Text style={styles.req}>*</Text>
+              Units needed<Text style={styles.req}>*</Text>
             </Text>
-            <Text style={styles.hint}>
-              Up to {MAX_UNITS_PER_REQUEST}; more → call helpline
-            </Text>
+            <Text style={styles.hint}>1 to {MAX_UNITS} units.</Text>
           </View>
           <View style={styles.stepper}>
             <PressableArea
-              onPress={() => set("units", Math.max(1, form.units - 1))}
-              disabled={form.units <= 1}
+              onPress={() =>
+                set("units_required", Math.max(1, form.units_required - 1))
+              }
+              disabled={form.units_required <= 1}
               style={styles.stepBtn}
               accessibilityRole="button"
               accessibilityLabel="Fewer units"
             >
               <Minus size={18} color={colors.foreground} />
             </PressableArea>
-            <Text style={styles.units}>{form.units}</Text>
+            <Text style={styles.units}>{form.units_required}</Text>
             <PressableArea
               onPress={() =>
-                set("units", Math.min(MAX_UNITS_PER_REQUEST, form.units + 1))
+                set(
+                  "units_required",
+                  Math.min(MAX_UNITS, form.units_required + 1)
+                )
               }
-              disabled={form.units >= MAX_UNITS_PER_REQUEST}
+              disabled={form.units_required >= MAX_UNITS}
               style={styles.stepBtn}
               accessibilityRole="button"
               accessibilityLabel="More units"
@@ -221,98 +262,95 @@ export default function BloodScreen() {
             </PressableArea>
           </View>
         </View>
+        {errors.units_required && (
+          <Text style={styles.error}>{errors.units_required}</Text>
+        )}
+      </Card>
 
+      <Card>
+        <Input
+          label="Hospital name"
+          required
+          value={form.hospital_name}
+          onChangeText={(t) => set("hospital_name", t)}
+          placeholder="e.g. Government Medical College & Hospital"
+          error={errors.hospital_name}
+        />
+        <Input
+          label="Hospital address"
+          required
+          value={form.hospital_address}
+          onChangeText={(t) => set("hospital_address", t)}
+          placeholder="e.g. Ward 4, Civil Lines, Yavatmal"
+          multiline
+          error={errors.hospital_address}
+        />
+      </Card>
+
+      <Card>
+        <Input
+          label="Your name"
+          required
+          value={form.requester_name}
+          onChangeText={(t) => set("requester_name", t)}
+          placeholder="e.g. Ananya Verma"
+          autoComplete="name"
+          error={errors.requester_name}
+        />
+        <Input
+          label="Your mobile number"
+          required
+          prefix="+91"
+          mono
+          value={form.requester_phone}
+          onChangeText={(t) =>
+            set("requester_phone", t.replace(/\D/g, "").slice(0, 10))
+          }
+          placeholder="99001 44556"
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          maxLength={10}
+          error={errors.requester_phone}
+        />
+      </Card>
+
+      <Card>
         <View style={styles.group}>
           <Text style={styles.label}>
-            Urgency<Text style={styles.req}>*</Text>
+            How urgent is it?<Text style={styles.req}>*</Text>
           </Text>
           <ChipGroup
-            options={URGENCY_LEVELS}
-            labels={URGENCY_LABELS}
+            options={URGENCIES}
+            labels={URGENCY_TEXT}
             columns={3}
             value={form.urgency}
             onChange={(u) => set("urgency", u)}
             error={!!errors.urgency}
             accessibilityLabel="Urgency"
           />
+          {form.urgency && (
+            <Text style={styles.hint}>{URGENCY_HINT[form.urgency]}</Text>
+          )}
           {errors.urgency && <Text style={styles.error}>{errors.urgency}</Text>}
         </View>
       </Card>
 
-      <Card>
-        <View style={styles.group}>
-          <Input
-            label="Hospital"
-            required
-            value={form.hospital}
-            onChangeText={(t) => set("hospital", t)}
-            placeholder="Where is the patient admitted?"
-            error={errors.hospital}
-          />
-          <View style={styles.chips}>
-            {HOSPITALS.map((h) => (
-              <PressableArea
-                key={h}
-                onPress={() => set("hospital", h)}
-                style={styles.chip}
-              >
-                <Text style={styles.chipText} numberOfLines={1}>
-                  {h.split(" ").slice(0, 2).join(" ")}
-                </Text>
-              </PressableArea>
-            ))}
-          </View>
-        </View>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Input
-              label="City"
-              required
-              value={form.city}
-              onChangeText={(t) => set("city", t)}
-              error={errors.city}
-            />
-          </View>
-          <View style={styles.flex}>
-            <Input
-              label="Area"
-              required
-              value={form.area}
-              onChangeText={(t) => set("area", t)}
-              placeholder="e.g. Civil Lines"
-              error={errors.area}
-            />
-          </View>
-        </View>
-        <Input
-          label="Contact Person"
-          required
-          value={form.contactPerson}
-          onChangeText={(t) => set("contactPerson", t)}
-          placeholder="Who should donors call?"
-          error={errors.contactPerson}
-        />
-        <Input
-          label="Contact Mobile"
-          required
-          prefix="+91"
-          mono
-          value={form.phone}
-          onChangeText={(t) => set("phone", t.replace(/\D/g, "").slice(0, 10))}
-          placeholder="98XXXXXXXX"
-          keyboardType="phone-pad"
-          maxLength={10}
-          error={errors.phone}
-        />
-      </Card>
-
+      <Text style={styles.hint}>
+        We contact registered donors near the hospital. Donor details are
+        shared only with their consent.
+      </Text>
       <Checkbox
         checked={form.consent}
         onChange={(c) => set("consent", c)}
         error={errors.consent}
-        label="I confirm this is a genuine medical requirement."
+        label="I confirm this is a genuine medical blood requirement and agree that Dhairya Foundation may coordinate with hospitals and donors on my behalf."
       />
 
+      {errors._root && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {errors._root}
+        </Text>
+      )}
       <Button label="Send Blood Request" onPress={submit} loading={loading} />
       <Text style={[styles.hint, styles.center]}>
         Helpline 24/7: {NGO_HELPLINE}
@@ -323,7 +361,6 @@ export default function BloodScreen() {
 
 const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
-  row: { flexDirection: "row", gap: 10 },
   group: { gap: 8 },
   label: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.foreground },
   req: { color: colors.primary },
@@ -356,15 +393,6 @@ const useStyles = makeStyles((colors) => ({
     textAlign: "center",
     color: colors.foreground,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    justifyContent: "center",
-    borderRadius: radius.full,
-    backgroundColor: colors.secondary,
-  },
-  chipText: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.primary },
   done: { alignItems: "center", gap: 12, paddingTop: 32 },
   doneTitle: {
     fontFamily: fonts.title,

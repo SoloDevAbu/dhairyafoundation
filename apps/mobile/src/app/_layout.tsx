@@ -14,6 +14,7 @@ import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
 
+import { AuthProvider } from "@/features/auth/auth-context"
 import { ProfileProvider } from "@/features/profile/profile-context"
 import { RiderVerificationProvider } from "@/features/rider/verification-context"
 import { ThemeProvider, useTheme } from "@/lib/theme-provider"
@@ -37,13 +38,15 @@ export default function RootLayout() {
   if (!loaded && !error) return null
 
   return (
-    <ProfileProvider>
-      <ThemeProvider>
-        <RiderVerificationProvider>
-          <AppStack />
-        </RiderVerificationProvider>
-      </ThemeProvider>
-    </ProfileProvider>
+    <AuthProvider>
+      <ProfileProvider>
+        <ThemeProvider>
+          <RiderVerificationProvider>
+            <AppStack />
+          </RiderVerificationProvider>
+        </ThemeProvider>
+      </ProfileProvider>
+    </AuthProvider>
   )
 }
 

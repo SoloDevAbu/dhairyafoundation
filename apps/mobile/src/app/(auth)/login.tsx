@@ -1,30 +1,26 @@
-import { emailLoginSchema, otpRequestSchema } from "@workspace/shared/schemas"
-import { Link, router } from "expo-router"
-import { Eye, EyeOff } from "lucide-react-native"
+import { emailLoginSchema } from "@workspace/shared/schemas"
+import { Link, router, useLocalSearchParams } from "expo-router"
+import { Eye, EyeOff, Smartphone } from "lucide-react-native"
 import { useState } from "react"
 import { Alert, Text, View } from "react-native"
 
 import { AppHeader, ScreenContainer } from "@/components/common"
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  PressableArea,
-  SegmentedControl,
-} from "@/components/ui"
+import { Button, Card, Input, PressableArea } from "@/components/ui"
+import { useAuth } from "@/features/auth/auth-context"
+import { homeRouteFor } from "@/features/auth/home-route"
 import { type Role, RolePicker } from "@/features/auth/role-picker"
-import { skipToEmergency } from "@/features/auth/skip-to-emergency"
-import { TrustRow } from "@/features/auth/trust-row"
+import { useRiderVerification } from "@/features/rider/verification-context"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-
-type Method = "otp" | "email"
+import { signInWithEmail } from "@/services/auth"
 
 export default function LoginScreen() {
   const styles = useStyles()
-  const [role, setRole] = useState<Role>("user")
-  const [method, setMethod] = useState<Method>("otp")
+  const { colors } = useTheme()
+  const params = useLocalSearchParams<{ role?: string }>()
+  const [role, setRole] = useState<Role>(
+    params.role === "rider" ? "rider" : "user"
+  )
 
   return (
     <ScreenContainer>
@@ -32,108 +28,47 @@ export default function LoginScreen() {
 
       <View style={styles.main}>
         <View style={styles.hero}>
-          <Badge label="Avg Arrival: 6–8 mins" />
           <Text style={styles.title} accessibilityRole="header">
-            Emergency Ambulance at Your Doorstep
+            Welcome back
           </Text>
           <Text style={styles.subtitle}>
-            Book ICU, Oxygen, or Basic ambulances with live GPS tracking and
-            zero hidden fees.
+            Book an ambulance: compare verified drivers, pick a time, pay after
+            the trip.
           </Text>
         </View>
 
         <View>
           <Card>
             <RolePicker value={role} onChange={setRole} />
-            <SegmentedControl
-              value={method}
-              onChange={setMethod}
-              options={[
-                { value: "otp", label: "Mobile OTP" },
-                { value: "email", label: "Email & Password" },
-              ]}
-            />
+            <EmailForm role={role} />
 
-            {method === "otp" ? (
-              <OtpForm key="otp" role={role} />
-            ) : (
-              <EmailForm key="email" role={role} />
-            )}
+            <View style={styles.divider}>
+              <View style={styles.line} />
+              <Text style={styles.or}>or</Text>
+              <View style={styles.line} />
+            </View>
 
             <Button
-              label="Skip & Book Emergency Now"
+              label="Continue with Phone Number"
               variant="outline"
-              onPress={skipToEmergency}
+              icon={<Smartphone size={18} color={colors.primary} />}
+              onPress={() =>
+                router.push({ pathname: "/phone", params: { role } })
+              }
             />
 
             <View style={styles.footer}>
               <Text style={styles.footerText}>New here? </Text>
               <Link href={{ pathname: "/register", params: { role } }} asChild>
                 <PressableArea hitSlop={12} accessibilityRole="link">
-                  <Text style={styles.link}>
-                    Create account as User or Driver
-                  </Text>
+                  <Text style={styles.link}>Create account</Text>
                 </PressableArea>
               </Link>
             </View>
           </Card>
         </View>
       </View>
-
-      <TrustRow />
     </ScreenContainer>
-  )
-}
-
-function OtpForm({ role }: { role: Role }) {
-  const styles = useStyles()
-  const [phone, setPhone] = useState("")
-  const [error, setError] = useState<string>()
-  const [loading, setLoading] = useState(false)
-
-  const submit = () => {
-    const parsed = otpRequestSchema.safeParse({ phone })
-    if (!parsed.success) {
-      setError(
-        parsed.error.issues[0]?.message ?? "Enter a valid mobile number."
-      )
-      return
-    }
-    setError(undefined)
-    setLoading(true)
-    // Mock request: no backend in the UI phase.
-    setTimeout(() => {
-      setLoading(false)
-      router.push({
-        pathname: "/otp",
-        params: { phone: parsed.data.phone, role },
-      })
-    }, 700)
-  }
-
-  return (
-    <View style={styles.form}>
-      <Input
-        label="Enter Mobile Number"
-        required
-        prefix="+91"
-        mono
-        value={phone}
-        onChangeText={(t) => {
-          setPhone(t.replace(/\D/g, "").slice(0, 10))
-          if (error) setError(undefined)
-        }}
-        placeholder="98XXXXXXXX"
-        keyboardType="phone-pad"
-        textContentType="telephoneNumber"
-        autoComplete="tel"
-        maxLength={10}
-        returnKeyType="done"
-        onSubmitEditing={submit}
-        error={error}
-      />
-      <Button label="Continue with OTP" onPress={submit} loading={loading} />
-    </View>
   )
 }
 
@@ -147,8 +82,11 @@ function EmailForm({ role }: { role: Role }) {
     {}
   )
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string>()
+  const { refresh } = useAuth()
+  const { startApplication } = useRiderVerification()
 
-  const submit = () => {
+  const submit = async () => {
     const parsed = emailLoginSchema.safeParse({ email: email.trim(), password })
     if (!parsed.success) {
       const next: typeof errors = {}
@@ -160,11 +98,22 @@ function EmailForm({ role }: { role: Role }) {
       return
     }
     setErrors({})
+    setFormError(undefined)
     setLoading(true)
-    setTimeout(() => {
+    const result = await signInWithEmail(
+      parsed.data.email,
+      parsed.data.password
+    )
+    if (!result.ok) {
       setLoading(false)
-      router.replace(role === "rider" ? "/duty" : "/home")
-    }, 700)
+      setFormError(result.error)
+      return
+    }
+    const route = homeRouteFor(await refresh(), role)
+    setLoading(false)
+    // A new driver starts the document upload for admin approval.
+    if (route === "/rider-documents") startApplication()
+    router.replace(route)
   }
 
   return (
@@ -228,6 +177,11 @@ function EmailForm({ role }: { role: Role }) {
       >
         <Text style={styles.link}>Forgot password?</Text>
       </PressableArea>
+      {formError && (
+        <Text style={styles.formError} accessibilityRole="alert">
+          {formError}
+        </Text>
+      )}
       <Button label="Login" onPress={submit} loading={loading} />
     </View>
   )
@@ -235,21 +189,30 @@ function EmailForm({ role }: { role: Role }) {
 
 const useStyles = makeStyles((colors) => ({
   main: { flex: 1, justifyContent: "center", gap: 16 },
-  hero: { gap: 10 },
   title: {
     fontFamily: fonts.title,
     fontSize: 28,
     lineHeight: 34,
     color: colors.foreground,
   },
+  hero: { gap: 6 },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
     color: colors.mutedForeground,
   },
+  divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+  line: { flex: 1, height: 1, backgroundColor: colors.border },
+  or: { fontFamily: fonts.body, fontSize: 13, color: colors.mutedForeground },
   form: { gap: 12 },
   forgot: { alignSelf: "flex-end" },
+  formError: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.destructive,
+  },
   footer: {
     flexDirection: "row",
     flexWrap: "wrap",

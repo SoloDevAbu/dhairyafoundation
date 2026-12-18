@@ -84,10 +84,10 @@ Rules:
 
 ## Animation (Splash only)
 
-- **Animation only on the Splash screen** (first screen, `src/app/index.tsx`): logo intro, fade-in text, progress bar. Built with `react-native-reanimated`; components live in `apps/mobile/src/components/animated` (`FadeInView`, `AnimatedProgressBar`) and `features/splash/animated-logo.tsx`.
+- **Animation only on the Splash screen** (first screen, `src/app/index.tsx`, ≤ 2.6 s): soft red radial glow + rising particles, an ECG trace draws across, the logo (red tile · white drop · cross bars, traced from `splash-icon.png`) flies in as four pieces on curved paths and locks with a shockwave ring and a heartbeat, ambulance / drop / heartbeat / heart chips sweep in and are absorbed, then the name and the tagline "Connecting Lives. Saving Lives." slide up. Tap anywhere skips. With the system Reduce Motion setting it shows the finished logo and continues after 0.7 s. Built with `react-native-reanimated` + `react-native-svg` (transform / opacity only); pieces live in `features/splash/` (`timeline.ts` holds every timing).
 - **All other screens: no animation.** No fade-ins, pulses, shakes, sliding tabs or press-scale. Taps use `PressableArea` / `Button` (standard pressed dim only).
 - **Between screens:** the standard native stack transition `animation: "slide_from_right"` (set once in the Stack layouts). Do not add custom transitions per screen.
-- Keep using `motion` timings from `lib/theme.ts` for the splash.
+- Splash timings live in `features/splash/timeline.ts`; navigation still waits for the auth check (signed in → home, else Login).
 
 ## Layout & type
 
@@ -96,9 +96,24 @@ Rules:
 - SafeAreaView, ScrollView/FlatList, KeyboardAvoidingView; no hardcoded screen sizes.
 - Every screen handles loading (skeleton), empty, error (retry), success and disabled states.
 
+## Ambulance V2 screens (mock, replaces the V1 dispatch screens below)
+
+V2 rules: [product requirements](product-requirements.md). The V1 bullets under **Screens** that describe instant dispatch, OTP, Ambulance Assigned, Live Trip Tracking, ON/OFF duty and the base-fare rate card are superseded. Mock state only until backend Phases 12–19 exist.
+
+- User (`features/booking/booking-context.tsx`, `BookingProvider` in the root layout): **Ambulance** tab (`(user)/(tabs)/home.tsx`, full-screen map, Pickup / Where to?, shortest road route preview, Request Ambulance) → `book/place` search → `request/[id]` compare drivers (sort Earliest / Price / Rating, category filter, 15-min countdown) → `request/driver/[responseId]` → `request/schedule/[responseId]` (IST 30-min slots, 30 days) → `request/review` (Confirm) → `booking/[id]` (change time, cancel with reason) → `booking/track/[id]` (live map from driver departure) → `trip-completed?id=` (pay after trip, rate). **My Trips** tab (`trip.tsx`): live, open request, Upcoming / Past.
+- Driver (`features/rider/rider-context.tsx`): tabs **Today · Requests · Calendar · Earnings · Settings**. Header toggle = new requests ON/OFF (not GPS duty). Requests inbox New / Awaiting / Closed (accept freezes your ₹/km quote; the user decides). Calendar: 14 days, block days, weekly hours. Journey (`journey/[id].tsx`): map, Navigate (Google Maps directions), Start Pickup → Arrived → Start Trip → Complete → Ride Receipt (km × rate, NGO commission due).
+- Shared components: `components/ambulance/*` (response card, driver avatar, rating, facility chips, route summary, status timeline, booking card, helpline button).
+
+## Maps & routing
+
+- `features/maps/`: `RouteMap` (fit to route, recenter, light/dark map style from the theme), `VehicleMarker` (top-down ambulance rotated by heading), `PickupMarker` / `DropMarker`, `useRoute(from, to)`.
+- Route line looks like ride-hailing apps: dark line on a light casing; the travelled part turns grey. Colours are theme tokens `mapRoute`, `mapRouteCasing`, `mapRouteTravelled`, `mapVehicle`.
+- `getRoute` asks OSRM for up to 3 alternatives and keeps the **shortest by distance**, then decodes the polyline. It caches results, times out after 8 s and falls back to a curved line (`onRoad: false`).
+- **Development only:** it calls the public OSRM demo server (no key, rate limited, no SLA). Before release route requests go through a Supabase Edge Function that holds the provider key server-side (Google Routes API or a hosted OSRM). Never ship a routing or Maps web-service key in the app.
+
 ## Screens
 
-- `(auth)`: Splash · Welcome · Login (phone + OTP) · Create Account · OTP verify. No separate location page: sign-in goes straight to Ambulance home (users) or Duty (drivers).
+- `(auth)`: Splash · Login (email, or phone → OTP) · Create Account · OTP verify. No separate location page: sign-in goes straight to Ambulance home (users) or Duty (drivers).
   - **Location permission pop-up** (`features/location/location-prompt.tsx`, `LocationPrompt`, mounted in both `(user)/_layout.tsx` and `(rider)/_layout.tsx`): a centred modal over the app whenever location permission is off: illustration (phone with crossed-out pin + lock), "Location permission is not enabled", a role-specific reason, **Enable Location** (real Android permission via `expo-location`; blocked → Open Settings; GPS off → Android's own turn-on dialog) and **Select location manually** (city field, pre-filled Yavatmal; hides the pop-up for this session; users get the city centre as pickup). The dim backdrop fades in and the card slides up from the bottom to the middle (plain 280 ms Reanimated `SlideInDown`, no spring). Checks again when the app returns from the phone's Settings.
   - **Create Account** (`src/app/(auth)/register.tsx`): fixed header (back, title) and fixed bottom button. All fields required:
     - Both roles: join as (User / Donor or Ambulance Driver cards), full name, mobile (OTP), email + password (min 8), city (pre-filled Yavatmal) + area / locality, terms checkbox.
@@ -110,8 +125,8 @@ Rules:
     - **Verification Status** (`rider-verification.tsx`): status card (Under review · Action needed · Approved · Not approved with the admin's reason), Progress steps (Account created → Documents submitted → Admin review → Ready to drive), per-document status list, helpline. Footer: Call Helpline (waiting) · Re-upload Documents (some rejected) · Apply Again (rejected) · **Start Driving** (approved → Duty).
     - Gate: `(rider)/(tabs)/_layout.tsx` sends a driver who is not approved to Upload Documents / Verification Status, also after sign-in. The existing mock driver is already approved.
     - Admin approves or rejects on the web panel (`admin_verify_rider_document`, `admin_review_rider_application`). Until that is wired, a **dev-only** card on Verification Status (Approve all · Reject driving licence · Reject application) stands in for the admin.
-  - **Splash** (`src/app/index.tsx`, first screen on every launch): animated logo (tile springs in, asterisk spins in, halo beats like a heart), name + tagline fade in, progress bar fills, then auto-continues to Welcome. No buttons or loading text.
-  - **Welcome / Onboarding** (`src/app/(auth)/welcome.tsx`): 3 swipeable slides (Ambulance in minutes · Track it live · Blood when it matters) with page dots and the **Get Started** button → Login. Slides auto-change every 3.5 s and loop; the timer resets when the user swipes or taps a dot, and pauses while the screen is hidden. No other animation; Back from Login returns here. Native splash background is `#fff8f7` so there is no colour flash.
+  - **Splash** (`src/app/index.tsx`, first screen on every launch): cinematic logo reveal (see Animation), then auto-continues to Login (or home if signed in). No buttons; tap to skip.
+  - No onboarding slides: after the splash a signed-out user goes straight to Login. Native splash background is `#fff8f7` so there is no colour flash.
 - `(user)/home` **Map home (built, mock)** (`src/app/(user)/home.tsx`, opened right after sign-in for users):
   - Full-screen `react-native-maps` map: user location (or Yavatmal centre if location is off), matching-radius circle, custom ambulance markers (red = free, grey = on a trip).
   - Top: pickup address + refresh location, red 108 call button. Bottom panel: how many ambulances are free nearby, the nearest one's distance + ETA, and one **Request Ambulance** button. **No ambulance-type choice and no confirm dialog**: the request goes straight to the nearest free driver (any type).

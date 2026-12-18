@@ -8,11 +8,11 @@ import { RiderScreen } from "@/features/rider/rider-header"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
-/** Today / recent totals and each completed trip's payout (mock). */
+/** Today's fares, NGO commission due and each completed trip (mock). */
 export default function EarningsScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { trips } = useRider()
+  const { trips, duesRupees } = useRider()
   const today = todayTrips(trips)
   const sum = (list: typeof trips) => list.reduce((s, t) => s + t.payout, 0)
 
@@ -31,10 +31,10 @@ export default function EarningsScreen() {
           </Text>
         </Card>
         <Card style={styles.stat}>
-          <Text style={styles.small}>Recent Total</Text>
-          <Text style={styles.value}>{inr(sum(trips))}</Text>
+          <Text style={styles.small}>NGO commission due</Text>
+          <Text style={styles.value}>{inr(duesRupees)}</Text>
           <Text style={styles.muted}>
-            {trips.length} trip{trips.length === 1 ? "" : "s"}
+            on {inr(sum(trips))} in fares
           </Text>
         </Card>
       </View>
@@ -68,7 +68,8 @@ export default function EarningsScreen() {
         ))}
       </Card>
       <Text style={styles.muted}>
-        Payouts are settled to your bank account weekly by the NGO.
+        You collect the fare (cash, or online through the app). The NGO commission
+        is settled from Earnings; new requests pause when dues pass the limit.
       </Text>
     </RiderScreen>
   )

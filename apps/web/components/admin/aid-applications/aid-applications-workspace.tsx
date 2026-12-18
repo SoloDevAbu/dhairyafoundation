@@ -1,86 +1,106 @@
 "use client"
 
-import * as React from "react"
-import { IconPlus } from "@tabler/icons-react"
+import { usePathname } from "next/navigation"
+import { IconHeartHandshake } from "@tabler/icons-react"
 
-import { Button } from "@workspace/ui/components/button"
-
+import type { AidCounts } from "@/lib/admin/aid"
+import type { Paged } from "@/lib/admin/blood"
 import {
-  AID_STAGES,
-  AMOUNT_RANGES,
+  AID_FILTER_TABS,
   type AidApplication,
-  type AidStageKey,
-} from "@/lib/admin-aid-applications-content"
+  type AidFilter,
+} from "@/lib/admin/aid-meta"
 
+import { AdminEmptyState } from "../admin-empty-state"
+import { AdminFilterTabs, AdminListToolbar } from "../admin-filter-tabs"
+import { AdminPagination } from "../admin-pagination"
+import { AdminSearch } from "../admin-search"
 import { SectionHeader } from "../section-header"
 import { AidApplicationsTable } from "./aid-applications-table"
-import { ALL, AidFilters, type AidFilterState } from "./aid-filters"
-import { AidPipeline } from "./aid-pipeline"
+import { AidUrgencyFilter } from "./aid-urgency-filter"
 
 export function AidApplicationsWorkspace({
-  applications,
+  data,
+  query,
+  filter,
+  urgency,
+  counts,
 }: {
-  applications: AidApplication[]
+  data: Paged<AidApplication>
+  query: string
+  filter: AidFilter
+  urgency: string | null
+  counts: AidCounts | null
 }) {
-  const [filters, setFilters] = React.useState<AidFilterState>({
-    stage: ALL,
-    city: ALL,
-    urgency: ALL,
-    amount: ALL,
-    receivedFrom: "",
-  })
+  const pathname = usePathname()
+  const filtered = Boolean(query) || Boolean(urgency) || filter !== "active"
 
-  const cities = React.useMemo(
-    () => [...new Set(applications.map((a) => a.city))].sort(),
-    [applications]
-  )
-
-  const visible = React.useMemo(() => {
-    const stage = AID_STAGES.find((s) => s.key === filters.stage)
-    const range = AMOUNT_RANGES.find((r) => r.key === filters.amount)
-    return applications.filter(
-      (a) =>
-        (!stage || (stage.statuses as readonly string[]).includes(a.status)) &&
-        (filters.city === ALL || a.city === filters.city) &&
-        (filters.urgency === ALL || a.urgency === filters.urgency) &&
-        (!range ||
-          (a.amountRequested >= range.min && a.amountRequested < range.max)) &&
-        // ISO dates compare correctly as strings.
-        (!filters.receivedFrom || a.receivedOn >= filters.receivedFrom)
-    )
-  }, [applications, filters])
-
-  const activeStage =
-    filters.stage === ALL ? null : (filters.stage as AidStageKey)
+  const listHref = (next: { filter?: AidFilter; page?: number }) => {
+    const params = new URLSearchParams()
+    const f = next.filter ?? filter
+    if (query) params.set("q", query)
+    if (urgency) params.set("urgency", urgency)
+    if (f !== "active") params.set("status", f)
+    if (next.page && next.page > 1) params.set("page", String(next.page))
+    const qs = params.toString()
+    return qs ? `${pathname}?${qs}` : pathname
+  }
 
   return (
     <>
       <SectionHeader
         as="page"
         title="Medical Aid Applications"
-        description="Verify documents, route to committee, and disburse funds directly to hospitals"
-        action={
-          // TODO(admin): open the manual-entry form for phone / walk-in cases.
-          <Button type="button" size="lg">
-            <IconPlus data-icon="inline-start" aria-hidden />
-            Add application manually
-          </Button>
-        }
+        description="Applications from the website. Open one to check documents, complete the checklist, record the committee decision and pay the hospital."
       />
 
-      <AidPipeline
-        active={activeStage}
-        onSelect={(stage) => setFilters((f) => ({ ...f, stage: stage ?? ALL }))}
-      />
+      <AdminListToolbar>
+        <AdminFilterTabs
+          label="Filter applications by status"
+          tabs={AID_FILTER_TABS.map((tab) => ({
+            label: tab.label,
+            href: listHref({ filter: tab.value, page: 1 }),
+            selected: tab.value === filter,
+            count: counts?.[tab.value],
+          }))}
+        />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <AidUrgencyFilter />
+          <AdminSearch
+            className="sm:w-72"
+            placeholder="Search ID, patient, hospital or phone"
+            label="Search aid applications by reference, patient, applicant, hospital, treatment or phone"
+          />
+        </div>
+      </AdminListToolbar>
 
-      <AidFilters value={filters} onChange={setFilters} cities={cities} />
-
-      <AidApplicationsTable items={visible} />
-
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        Showing {visible.length} of {applications.length} applications on this
-        page.
-      </p>
+      <div className="grid gap-4">
+        {data.rows.length === 0 ? (
+          <AdminEmptyState
+            icon={IconHeartHandshake}
+            title={
+              filtered
+                ? "No applications match these filters"
+                : "No active applications"
+            }
+            description={
+              filtered
+                ? undefined
+                : "New applications from the website appear here."
+            }
+            clearHref={filtered ? pathname : undefined}
+          />
+        ) : (
+          <AidApplicationsTable items={data.rows} />
+        )}
+        <AdminPagination
+          page={data.page}
+          pageSize={data.pageSize}
+          total={data.total}
+          hrefFor={(page) => listHref({ page })}
+          itemLabel="applications"
+        />
+      </div>
     </>
   )
 }

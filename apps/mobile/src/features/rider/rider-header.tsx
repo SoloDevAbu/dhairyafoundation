@@ -11,42 +11,37 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { PressableArea } from "@/components/ui"
-import {
-  MOCK_RIDER,
-  SHORT_TYPE,
-  useRider,
-} from "@/features/rider/rider-context"
+import { CATEGORY_LABELS } from "@/features/booking/catalog"
+import { MOCK_RIDER, useRider } from "@/features/rider/rider-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles } from "@/lib/theme-provider"
 
 /**
  * Dark driver bar on every driver tab: initials (tap → Settings),
- * name, vehicle · type, and the On Duty / Off Duty switch.
+ * name, vehicle · category, and the Requests on / off switch (V2 opt-in to
+ * city invitations; confirmed journeys stay either way).
  */
 export function RiderHeader() {
   const styles = useStyles()
-  const { onDuty, setOnDuty, active } = useRider()
+  const { requestsEnabled: onDuty, setRequestsEnabled: setOnDuty } = useRider()
   const initials = MOCK_RIDER.name
     .split(" ")
     .map((p) => p[0])
     .join("")
 
   const toggleDuty = () => {
-    if (onDuty && active) {
-      Alert.alert(
-        "Finish your ride first",
-        "You can go off duty after the current ride is complete."
-      )
-      return
-    }
     if (!onDuty) {
       setOnDuty(true)
       return
     }
-    Alert.alert("Go off duty?", "You will stop getting new emergency rides.", [
-      { text: "Stay On Duty", style: "cancel" },
-      { text: "Go Off Duty", onPress: () => setOnDuty(false) },
-    ])
+    Alert.alert(
+      "Stop new requests?",
+      "You will not get new requests and open interest is withdrawn. Your confirmed journeys stay.",
+      [
+        { text: "Keep On", style: "cancel" },
+        { text: "Turn Off", onPress: () => setOnDuty(false) },
+      ]
+    )
   }
 
   return (
@@ -65,7 +60,7 @@ export function RiderHeader() {
           {MOCK_RIDER.name}
         </Text>
         <Text style={styles.sub}>
-          {MOCK_RIDER.vehicleNumber} · {SHORT_TYPE[MOCK_RIDER.type]}
+          {MOCK_RIDER.vehicleNumber} · {CATEGORY_LABELS[MOCK_RIDER.category]}
         </Text>
       </View>
       <PressableArea
@@ -74,10 +69,10 @@ export function RiderHeader() {
         hitSlop={8}
         accessibilityRole="switch"
         accessibilityState={{ checked: onDuty }}
-        accessibilityLabel="On duty"
+        accessibilityLabel="Receive new requests"
       >
         <View style={[styles.dot, !onDuty && styles.dotOff]} />
-        <Text style={styles.dutyText}>{onDuty ? "ON DUTY" : "OFF DUTY"}</Text>
+        <Text style={styles.dutyText}>{onDuty ? "REQUESTS ON" : "REQUESTS OFF"}</Text>
       </PressableArea>
     </View>
   )
