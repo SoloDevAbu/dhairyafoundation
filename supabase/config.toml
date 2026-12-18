@@ -111,6 +111,9 @@ verify_jwt = false
 [functions.public-blood-request]
 verify_jwt = false
 
+[functions.public-aid-application]
+verify_jwt = false
+
 [functions.admin-broadcast-blood-request]
 verify_jwt = false
 

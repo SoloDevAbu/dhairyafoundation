@@ -37,6 +37,8 @@ Historical task marks record prior activity only. Do not run old reset or deploy
 | [07](../tasks/phase-07.md) | Replace immediate acceptance tracking with scheduled pickup and actual journey access in 18. |
 | [08](../tasks/phase-08.md) | Retain explicit fare approval, complaints, ratings and disputes in 16 and 18–19. |
 | [09](../tasks/phase-09.md) | Extend delivery for requests and reminders in 15–18. Preserve blood and SMS behavior. |
+| [09b](../tasks/phase-09b.md) | Proposed, independent of V2: donation photo proof before a blood request is fulfilled ([ADR-013](decisions/013-blood-donation-proof.md)). |
+| [09c](../tasks/phase-09c.md) | Draft, independent of V2: medical aid applications backend ([ADR-015](decisions/015-medical-aid-applications.md)). Built on local Supabase only, waiting for Abu's review. |
 | [10](../tasks/phase-10.md) | Extend admin tools and rehearse migration in 19, 21 and 22. |
 
 ## Decision index
@@ -48,6 +50,7 @@ Historical task marks record prior activity only. Do not run old reset or deploy
 - [ADR-010 · Driver-defined pricing](decisions/010-driver-pricing-and-fare-estimation.md)
 - [ADR-011 · Availability and scheduled confirmation](decisions/011-availability-and-scheduled-bookings.md)
 - [ADR-012 · Forward-only migration from dispatch](decisions/012-legacy-dispatch-migration.md)
+- [ADR-013 · Donation photo proof (proposed, blood)](decisions/013-blood-donation-proof.md)
 
 ## Cutover and recovery
 
