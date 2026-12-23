@@ -9,7 +9,129 @@ export type Database = {
   }
   "public": {
           Tables: {
-            "audit_logs": {
+            "ambulance_facilities": {
+                  Row: {
+                    "code": string,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"label": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ambulance_facilities_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_facilities_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ambulance_facility_assignments": {
+                  Row: {
+                    "ambulance_id": string,"created_at": string,"facility_id": string,"id": string,"rejection_reason": string | null,"updated_at": string,"verification_status": Database["public"]['Enums']["document_verification_status"],"verified_at": string | null,"verified_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambulance_id": string,"created_at"?: string,"facility_id": string,"id"?: string,"rejection_reason"?: string | null,"updated_at"?: string,"verification_status"?: Database["public"]['Enums']["document_verification_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Update: {
+                    "ambulance_id"?: string,"created_at"?: string,"facility_id"?: string,"id"?: string,"rejection_reason"?: string | null,"updated_at"?: string,"verification_status"?: Database["public"]['Enums']["document_verification_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ambulance_facility_assignments_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_facility_assignments_facility_id_fkey"
+      columns: ["facility_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_facilities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_facility_assignments_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ambulance_photos": {
+                  Row: {
+                    "ambulance_id": string,"created_at": string,"file_size_bytes": number,"id": string,"is_current": boolean,"mime_type": string,"rejection_reason": string | null,"review_status": Database["public"]['Enums']["rider_approval_status"],"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"storage_path": string,"superseded_at": string | null,"superseded_by_id": string | null,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambulance_id": string,"created_at"?: string,"file_size_bytes": number,"id"?: string,"is_current"?: boolean,"mime_type": string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id": string,"storage_path": string,"superseded_at"?: string | null,"superseded_by_id"?: string | null,"updated_at"?: string,"version": number
+                  }
+                  Update: {
+                    "ambulance_id"?: string,"created_at"?: string,"file_size_bytes"?: number,"id"?: string,"is_current"?: boolean,"mime_type"?: string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string,"storage_path"?: string,"superseded_at"?: string | null,"superseded_by_id"?: string | null,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ambulance_photos_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_photos_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_photos_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_photos_superseded_by_id_fkey"
+      columns: ["superseded_by_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_photos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ambulances": {
+                  Row: {
+                    "category": Database["public"]['Enums']["ambulance_category"],"created_at": string,"id": string,"is_primary": boolean,"model": string,"registration_number": string,"rejection_reason": string | null,"review_status": Database["public"]['Enums']["rider_approval_status"],"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": Database["public"]['Enums']["ambulance_category"],"created_at"?: string,"id"?: string,"is_primary"?: boolean,"model": string,"registration_number": string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "category"?: Database["public"]['Enums']["ambulance_category"],"created_at"?: string,"id"?: string,"is_primary"?: boolean,"model"?: string,"registration_number"?: string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ambulances_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulances_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_logs": {
                   Row: {
                     "action": string,"actor_id": string | null,"actor_role": string,"after_state": Json | null,"before_state": Json | null,"created_at": string,"entity_id": string | null,"entity_type": string,"id": string,"reason": string | null,"request_id": string | null
                   }
@@ -124,6 +246,44 @@ isOneToOne: false
       columns: ["rider_id"]
 isOneToOne: false
       referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"booking_schedule_blocks": {
+                  Row: {
+                    "ambulance_id": string,"booking_id": string,"created_at": string,"id": string,"occupied_range": unknown,"released_at": string | null,"rider_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambulance_id": string,"booking_id": string,"created_at"?: string,"id"?: string,"occupied_range": unknown,"released_at"?: string | null,"rider_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "ambulance_id"?: string,"booking_id"?: string,"created_at"?: string,"id"?: string,"occupied_range"?: unknown,"released_at"?: string | null,"rider_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_schedule_blocks_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_schedule_blocks_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_schedule_blocks_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_schedule_blocks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -263,6 +423,148 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_application_reviews": {
+                  Row: {
+                    "application_id": string,"audit_log_id": string | null,"created_at": string,"decision": Database["public"]['Enums']["rider_approval_status"],"id": string,"item_decisions": NonNullable<Json>,"overall_reason": string | null,"review_round": number,"reviewer_id": string | null,"rider_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"audit_log_id"?: string | null,"created_at"?: string,"decision": Database["public"]['Enums']["rider_approval_status"],"id"?: string,"item_decisions"?: NonNullable<Json>,"overall_reason"?: string | null,"review_round": number,"reviewer_id"?: string | null,"rider_id": string
+                  }
+                  Update: {
+                    "application_id"?: string,"audit_log_id"?: string | null,"created_at"?: string,"decision"?: Database["public"]['Enums']["rider_approval_status"],"id"?: string,"item_decisions"?: NonNullable<Json>,"overall_reason"?: string | null,"review_round"?: number,"reviewer_id"?: string | null,"rider_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_application_reviews_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "rider_applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_application_reviews_audit_log_id_fkey"
+      columns: ["audit_log_id"]
+isOneToOne: false
+      referencedRelation: "audit_logs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_application_reviews_reviewer_id_fkey"
+      columns: ["reviewer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_application_reviews_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"driver_availability_exceptions": {
+                  Row: {
+                    "created_at": string,"end_at": string,"id": string,"reason": string | null,"rider_id": string,"start_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"end_at": string,"id"?: string,"reason"?: string | null,"rider_id": string,"start_at": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"end_at"?: string,"id"?: string,"reason"?: string | null,"rider_id"?: string,"start_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_availability_exceptions_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"driver_availability_rules": {
+                  Row: {
+                    "created_at": string,"end_minute": number,"id": string,"rider_id": string,"start_minute": number,"updated_at": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"end_minute": number,"id"?: string,"rider_id": string,"start_minute": number,"updated_at"?: string,"weekday": number
+                  }
+                  Update: {
+                    "created_at"?: string,"end_minute"?: number,"id"?: string,"rider_id"?: string,"start_minute"?: number,"updated_at"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_availability_rules_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"driver_portraits": {
+                  Row: {
+                    "created_at": string,"file_size_bytes": number,"id": string,"is_current": boolean,"mime_type": string,"rejection_reason": string | null,"review_status": Database["public"]['Enums']["rider_approval_status"],"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"storage_path": string,"superseded_at": string | null,"superseded_by_id": string | null,"updated_at": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"file_size_bytes": number,"id"?: string,"is_current"?: boolean,"mime_type": string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id": string,"storage_path": string,"superseded_at"?: string | null,"superseded_by_id"?: string | null,"updated_at"?: string,"version": number
+                  }
+                  Update: {
+                    "created_at"?: string,"file_size_bytes"?: number,"id"?: string,"is_current"?: boolean,"mime_type"?: string,"rejection_reason"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string,"storage_path"?: string,"superseded_at"?: string | null,"superseded_by_id"?: string | null,"updated_at"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_portraits_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_portraits_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_portraits_superseded_by_id_fkey"
+      columns: ["superseded_by_id"]
+isOneToOne: false
+      referencedRelation: "driver_portraits"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"driver_service_locations": {
+                  Row: {
+                    "approval_status": Database["public"]['Enums']["rider_approval_status"],"city_id": string,"created_at": string,"id": string,"is_active": boolean,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_status"?: Database["public"]['Enums']["rider_approval_status"],"city_id": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "approval_status"?: Database["public"]['Enums']["rider_approval_status"],"city_id"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_service_locations_city_id_fkey"
+      columns: ["city_id"]
+isOneToOne: false
+      referencedRelation: "service_cities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_service_locations_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_service_locations_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fare_change_requests": {
                   Row: {
                     "booking_id": string,"created_at": string,"id": string,"previous_fare_paise": number | null,"proposed_fare_paise": number,"reason": string,"requested_by_rider_id": string,"responded_at": string | null,"responded_by_user_id": string | null,"status": Database["public"]['Enums']["fare_change_status"],"updated_at": string
@@ -312,6 +614,44 @@ isOneToOne: false
       columns: ["actor_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"legacy_vehicle_reviews": {
+                  Row: {
+                    "application_id": string | null,"assigned_category": Database["public"]['Enums']["ambulance_category"] | null,"conflict_reason": string | null,"created_at": string,"id": string,"legacy_vehicle_model": string | null,"legacy_vehicle_number": string,"legacy_vehicle_type": string,"mapped_ambulance_id": string | null,"normalized_registration_number": string,"notes": string | null,"review_status": Database["public"]['Enums']["rider_approval_status"],"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id"?: string | null,"assigned_category"?: Database["public"]['Enums']["ambulance_category"] | null,"conflict_reason"?: string | null,"created_at"?: string,"id"?: string,"legacy_vehicle_model"?: string | null,"legacy_vehicle_number": string,"legacy_vehicle_type": string,"mapped_ambulance_id"?: string | null,"normalized_registration_number": string,"notes"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "application_id"?: string | null,"assigned_category"?: Database["public"]['Enums']["ambulance_category"] | null,"conflict_reason"?: string | null,"created_at"?: string,"id"?: string,"legacy_vehicle_model"?: string | null,"legacy_vehicle_number"?: string,"legacy_vehicle_type"?: string,"mapped_ambulance_id"?: string | null,"normalized_registration_number"?: string,"notes"?: string | null,"review_status"?: Database["public"]['Enums']["rider_approval_status"],"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "legacy_vehicle_reviews_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "rider_applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "legacy_vehicle_reviews_mapped_ambulance_id_fkey"
+      columns: ["mapped_ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "legacy_vehicle_reviews_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "legacy_vehicle_reviews_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
       referencedColumns: ["id"]
     }
                   ]
@@ -429,21 +769,57 @@ isOneToOne: false
                   ]
                 },"rider_applications": {
                   Row: {
-                    "city_area": string,"created_at": string,"driving_license_number": string,"email": string | null,"experience_years": number | null,"full_name": string,"id": string,"notes": string | null,"phone": string,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source": string,"status": Database["public"]['Enums']["rider_approval_status"],"updated_at": string,"user_id": string | null,"vehicle_number": string,"vehicle_type": string
+                    "ambulance_category": Database["public"]['Enums']["ambulance_category"] | null,"ambulance_id": string | null,"ambulance_photo_id": string | null,"city_area": string,"city_id": string | null,"created_at": string,"document_ids": NonNullable<Json>,"driving_license_number": string,"email": string | null,"emergency_contact_phone": string | null,"experience_years": number | null,"facility_ids": (string)[],"full_name": string,"id": string,"is_v2": boolean,"notes": string | null,"phone": string,"portrait_asset_id": string | null,"previous_application_id": string | null,"rate_paise_per_km": number | null,"rejection_reason": string | null,"review_summary": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string | null,"source": string,"status": Database["public"]['Enums']["rider_approval_status"],"updated_at": string,"user_id": string | null,"vehicle_model": string | null,"vehicle_number": string,"vehicle_type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_area": string,"created_at"?: string,"driving_license_number": string,"email"?: string | null,"experience_years"?: number | null,"full_name": string,"id"?: string,"notes"?: string | null,"phone": string,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source": string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_number": string,"vehicle_type": string
+                    "ambulance_category"?: Database["public"]['Enums']["ambulance_category"] | null,"ambulance_id"?: string | null,"ambulance_photo_id"?: string | null,"city_area": string,"city_id"?: string | null,"created_at"?: string,"document_ids"?: NonNullable<Json>,"driving_license_number": string,"email"?: string | null,"emergency_contact_phone"?: string | null,"experience_years"?: number | null,"facility_ids"?: (string)[],"full_name": string,"id"?: string,"is_v2"?: boolean,"notes"?: string | null,"phone": string,"portrait_asset_id"?: string | null,"previous_application_id"?: string | null,"rate_paise_per_km"?: number | null,"rejection_reason"?: string | null,"review_summary"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string | null,"source": string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_model"?: string | null,"vehicle_number": string,"vehicle_type": string
                   }
                   Update: {
-                    "city_area"?: string,"created_at"?: string,"driving_license_number"?: string,"email"?: string | null,"experience_years"?: number | null,"full_name"?: string,"id"?: string,"notes"?: string | null,"phone"?: string,"rejection_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_number"?: string,"vehicle_type"?: string
+                    "ambulance_category"?: Database["public"]['Enums']["ambulance_category"] | null,"ambulance_id"?: string | null,"ambulance_photo_id"?: string | null,"city_area"?: string,"city_id"?: string | null,"created_at"?: string,"document_ids"?: NonNullable<Json>,"driving_license_number"?: string,"email"?: string | null,"emergency_contact_phone"?: string | null,"experience_years"?: number | null,"facility_ids"?: (string)[],"full_name"?: string,"id"?: string,"is_v2"?: boolean,"notes"?: string | null,"phone"?: string,"portrait_asset_id"?: string | null,"previous_application_id"?: string | null,"rate_paise_per_km"?: number | null,"rejection_reason"?: string | null,"review_summary"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"rider_id"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["rider_approval_status"],"updated_at"?: string,"user_id"?: string | null,"vehicle_model"?: string | null,"vehicle_number"?: string,"vehicle_type"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "rider_applications_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_ambulance_photo_id_fkey"
+      columns: ["ambulance_photo_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_photos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_city_id_fkey"
+      columns: ["city_id"]
+isOneToOne: false
+      referencedRelation: "service_cities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_portrait_asset_id_fkey"
+      columns: ["portrait_asset_id"]
+isOneToOne: false
+      referencedRelation: "driver_portraits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_previous_application_id_fkey"
+      columns: ["previous_application_id"]
+isOneToOne: false
+      referencedRelation: "rider_applications"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "rider_applications_reviewed_by_fkey"
       columns: ["reviewed_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rider_applications_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "rider_applications_user_id_fkey"
@@ -565,14 +941,14 @@ isOneToOne: true
                   ]
                 },"riders": {
                   Row: {
-                    "application_id": string | null,"approval_status": Database["public"]['Enums']["rider_approval_status"],"approved_at": string | null,"approved_by": string | null,"commission_due_paise": number,"created_at": string,"driving_license_number": string,"emergency_contact_phone": string | null,"id": string,"is_dues_blocked": boolean,"is_online": boolean,"last_commission_settled_at": string | null,"last_online_at": string | null,"online_earnings_payable_paise": number,"suspension_reason": string | null,"unpaid_cash_rides_count": number,"updated_at": string,"user_id": string,"vehicle_model": string | null,"vehicle_number": string,"vehicle_type": string
+                    "application_id": string | null,"approval_status": Database["public"]['Enums']["rider_approval_status"],"approved_at": string | null,"approved_by": string | null,"approved_portrait_id": string | null,"commission_due_paise": number,"created_at": string,"driving_license_number": string | null,"emergency_contact_phone": string | null,"id": string,"is_dues_blocked": boolean,"is_online": boolean,"last_commission_settled_at": string | null,"last_online_at": string | null,"online_earnings_payable_paise": number,"rate_paise_per_km": number | null,"requests_enabled": boolean,"schedule_revision": number,"suspension_reason": string | null,"unpaid_cash_rides_count": number,"updated_at": string,"user_id": string,"vehicle_model": string | null,"vehicle_number": string | null,"vehicle_type": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"commission_due_paise"?: number,"created_at"?: string,"driving_license_number": string,"emergency_contact_phone"?: string | null,"id"?: string,"is_dues_blocked"?: boolean,"is_online"?: boolean,"last_commission_settled_at"?: string | null,"last_online_at"?: string | null,"online_earnings_payable_paise"?: number,"suspension_reason"?: string | null,"unpaid_cash_rides_count"?: number,"updated_at"?: string,"user_id": string,"vehicle_model"?: string | null,"vehicle_number": string,"vehicle_type": string
+                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"approved_portrait_id"?: string | null,"commission_due_paise"?: number,"created_at"?: string,"driving_license_number"?: string | null,"emergency_contact_phone"?: string | null,"id"?: string,"is_dues_blocked"?: boolean,"is_online"?: boolean,"last_commission_settled_at"?: string | null,"last_online_at"?: string | null,"online_earnings_payable_paise"?: number,"rate_paise_per_km"?: number | null,"requests_enabled"?: boolean,"schedule_revision"?: number,"suspension_reason"?: string | null,"unpaid_cash_rides_count"?: number,"updated_at"?: string,"user_id": string,"vehicle_model"?: string | null,"vehicle_number"?: string | null,"vehicle_type"?: string | null
                   }
                   Update: {
-                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"commission_due_paise"?: number,"created_at"?: string,"driving_license_number"?: string,"emergency_contact_phone"?: string | null,"id"?: string,"is_dues_blocked"?: boolean,"is_online"?: boolean,"last_commission_settled_at"?: string | null,"last_online_at"?: string | null,"online_earnings_payable_paise"?: number,"suspension_reason"?: string | null,"unpaid_cash_rides_count"?: number,"updated_at"?: string,"user_id"?: string,"vehicle_model"?: string | null,"vehicle_number"?: string,"vehicle_type"?: string
+                    "application_id"?: string | null,"approval_status"?: Database["public"]['Enums']["rider_approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"approved_portrait_id"?: string | null,"commission_due_paise"?: number,"created_at"?: string,"driving_license_number"?: string | null,"emergency_contact_phone"?: string | null,"id"?: string,"is_dues_blocked"?: boolean,"is_online"?: boolean,"last_commission_settled_at"?: string | null,"last_online_at"?: string | null,"online_earnings_payable_paise"?: number,"rate_paise_per_km"?: number | null,"requests_enabled"?: boolean,"schedule_revision"?: number,"suspension_reason"?: string | null,"unpaid_cash_rides_count"?: number,"updated_at"?: string,"user_id"?: string,"vehicle_model"?: string | null,"vehicle_number"?: string | null,"vehicle_type"?: string | null
                   }
                   Relationships: [
                     {
@@ -588,6 +964,12 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "riders_approved_portrait_id_fkey"
+      columns: ["approved_portrait_id"]
+isOneToOne: false
+      referencedRelation: "driver_portraits"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "riders_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
@@ -595,16 +977,42 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"service_settings": {
+                },"service_cities": {
                   Row: {
-                    "active_ride_location_interval_seconds": number,"auto_broadcast_blood_requests": boolean,"base_fare_paise": number,"city_name": string,"commission_rate_bps": number,"donation_preset_amounts_paise": (number)[],"emergency_phone": string,"id": number,"idle_location_interval_seconds": number,"initial_matching_radius_meters": number,"location_stale_seconds": number,"max_matching_radius_meters": number,"max_offer_waves": number,"max_unpaid_cash_rides": number,"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"ngo_pan": string | null,"offer_batch_size": number,"offer_timeout_seconds": number,"per_km_rate_paise": number,"road_distance_multiplier": number,"service_center": unknown,"service_polygon": unknown,"service_radius_meters": number,"updated_at": string,"updated_by": string | null
+                    "boundary": unknown,"code": string,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"label": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"city_name": string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"emergency_phone": string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"road_distance_multiplier"?: number,"service_center": unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "boundary": unknown,"code": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"city_name"?: string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"emergency_phone"?: string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"road_distance_multiplier"?: number,"service_center"?: unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "boundary"?: unknown,"code"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "service_cities_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "service_cities_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"service_settings": {
+                  Row: {
+                    "active_ride_location_interval_seconds": number,"auto_broadcast_blood_requests": boolean,"base_fare_paise": number,"calendar_horizon_days": number,"calendar_timezone": string,"city_name": string,"commission_rate_bps": number,"donation_preset_amounts_paise": (number)[],"earliest_pickup_departure_minutes": number,"emergency_phone": string,"id": number,"idle_location_interval_seconds": number,"initial_matching_radius_meters": number,"intake_mode": Database["public"]['Enums']["intake_mode"],"location_stale_seconds": number,"max_matching_radius_meters": number,"max_offer_waves": number,"max_unpaid_cash_rides": number,"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"ngo_pan": string | null,"offer_batch_size": number,"offer_timeout_seconds": number,"per_km_rate_paise": number,"planning_speed_kmh": number,"road_distance_multiplier": number,"service_center": unknown,"service_polygon": unknown,"service_radius_meters": number,"slot_grid_minutes": number,"turnaround_minutes": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name": string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone": string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"road_distance_multiplier"?: number,"service_center": unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name"?: string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone"?: string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"road_distance_multiplier"?: number,"service_center"?: unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -634,14 +1042,14 @@ isOneToOne: false
           Views: {
             "public_service_settings": {
                   Row: {
-                    "active_ride_location_interval_seconds": number,"base_fare_paise": number,"city_name": string,"donation_preset_amounts_paise": (number)[],"emergency_phone": string,"idle_location_interval_seconds": number,"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"per_km_rate_paise": number,"road_distance_multiplier": number
+                    "active_ride_location_interval_seconds": number,"base_fare_paise": number,"city_name": string,"donation_preset_amounts_paise": (number)[],"emergency_phone": string,"idle_location_interval_seconds": number,"intake_mode": Database["public"]['Enums']["intake_mode"],"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"per_km_rate_paise": number,"road_distance_multiplier": number
                   }
                   ComputedFields: never
                   Insert: {
-                           "active_ride_location_interval_seconds"?: number | null,"base_fare_paise"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"minimum_fare_paise"?: number | null,"ngo_80g_registration_number"?: string | null,"per_km_rate_paise"?: number | null,"road_distance_multiplier"?: number | null
+                           "active_ride_location_interval_seconds"?: number | null,"base_fare_paise"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"intake_mode"?: Database["public"]['Enums']["intake_mode"] | null,"minimum_fare_paise"?: number | null,"ngo_80g_registration_number"?: string | null,"per_km_rate_paise"?: number | null,"road_distance_multiplier"?: number | null
                          }
                         Update: {
-                           "active_ride_location_interval_seconds"?: number | null,"base_fare_paise"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"minimum_fare_paise"?: number | null,"ngo_80g_registration_number"?: string | null,"per_km_rate_paise"?: number | null,"road_distance_multiplier"?: number | null
+                           "active_ride_location_interval_seconds"?: number | null,"base_fare_paise"?: number | null,"city_name"?: string | null,"donation_preset_amounts_paise"?: (number)[] | null,"emergency_phone"?: string | null,"idle_location_interval_seconds"?: number | null,"intake_mode"?: Database["public"]['Enums']["intake_mode"] | null,"minimum_fare_paise"?: number | null,"ngo_80g_registration_number"?: string | null,"per_km_rate_paise"?: number | null,"road_distance_multiplier"?: number | null
                          }
                         Relationships: [
                     
@@ -670,11 +1078,17 @@ isOneToOne: false
 "admin_list_riders":
 { Args: { "p_approval_status"?: Database["public"]['Enums']["rider_approval_status"],"p_is_dues_blocked"?: boolean,"p_is_online"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: Json
                            },
+"admin_moderate_display_asset":
+{ Args: { "p_asset_id": string,"p_asset_type": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["rider_approval_status"] }; Returns: Json
+                           },
 "admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
                            },
 "admin_resolve_fare_dispute":
 { Args: { "p_booking_id": string,"p_notes": string,"p_status": Database["public"]['Enums']["fare_dispute_status"] }; Returns: Json
+                           },
+"admin_review_driver":
+{ Args: { "p_application_id": string,"p_decisions": Json,"p_reason"?: string }; Returns: Json
                            },
 "admin_review_rider_application":
 { Args: { "p_application_id": string,"p_decision": Database["public"]['Enums']["rider_approval_status"],"p_linked_user_id"?: string,"p_reason"?: string }; Returns: Json
@@ -706,6 +1120,15 @@ isOneToOne: false
 "admin_verify_rider_document":
 { Args: { "p_document_id": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["document_verification_status"] }; Returns: Json
                            },
+"assert_legacy_intake_enabled":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"assert_legacy_offer_response_enabled":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"assert_v2_intake_enabled":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "auth_can_view_rider_location":
 { Args: { "target_rider_id": string }; Returns: boolean
                            },
@@ -726,6 +1149,9 @@ isOneToOne: false
                            },
 "backend_security_audit_snapshot":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"block_driver_availability":
+{ Args: { "p_end_at": string,"p_reason"?: string,"p_revision": number,"p_start_at": string }; Returns: Json
                            },
 "cancel_booking":
 { Args: { "p_booking_id": string,"p_reason"?: string }; Returns: Json
@@ -748,6 +1174,12 @@ isOneToOne: false
 "dispatch_next_booking_wave":
 { Args: { "p_booking_id": string }; Returns: Json
                            },
+"enqueue_legacy_vehicles_for_review":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"ensure_pending_rider_identity":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "estimate_ambulance_fare":
 { Args: { "p_destination_lat": number,"p_destination_lng": number,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
@@ -756,6 +1188,12 @@ isOneToOne: false
                            },
 "get_donation_receipt":
 { Args: { "p_donation_id": string,"p_razorpay_order_id": string }; Returns: Json
+                           },
+"get_driver_calendar":
+{ Args: { "p_from": string,"p_rider_id"?: string,"p_to": string }; Returns: Json
+                           },
+"get_driver_v2_eligibility":
+{ Args: { "p_rider_id"?: string }; Returns: Json
                            },
 "get_my_ride_history":
 { Args: { "p_mode"?: string,"p_page"?: number,"p_page_size"?: number,"p_status"?: Database["public"]['Enums']["booking_status"] }; Returns: Json
@@ -766,20 +1204,44 @@ isOneToOne: false
 "get_rider_eligibility_status":
 { Args: { "p_rider_id"?: string }; Returns: Json
                            },
+"is_driver_v2_profile_eligible":
+{ Args: { "p_require_requests_enabled"?: boolean,"p_rider_id": string }; Returns: boolean
+                           },
+"is_driver_v2_slot_eligible":
+{ Args: { "p_distance_metres": number,"p_reference_time"?: string,"p_rider_id": string }; Returns: boolean
+                           },
 "is_point_in_service_area":
 { Args: { "p_lat": number,"p_lng": number }; Returns: boolean
                            },
 "is_rider_dispatch_eligible":
 { Args: { "p_rider_id": string }; Returns: boolean
                            },
+"list_facilities":
+{ Args: { "p_page"?: number,"p_page_size"?: number }; Returns: Json
+                           },
+"list_service_cities":
+{ Args: { "p_page"?: number,"p_page_size"?: number }; Returns: Json
+                           },
 "mark_notifications_read":
 { Args: { "p_notification_ids"?: (string)[] }; Returns: Json
+                           },
+"preview_driver_available_slots":
+{ Args: { "p_distance_metres": number,"p_exclude_booking_id"?: string,"p_from_date"?: string,"p_reference_time"?: string,"p_rider_id"?: string,"p_to_date"?: string }; Returns: Json
                            },
 "process_expired_booking_offers":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"register_ambulance":
+{ Args: { "p_ambulance_id"?: string,"p_category": Database["public"]['Enums']["ambulance_category"],"p_facility_ids"?: (string)[],"p_idempotency_key"?: string,"p_is_primary"?: boolean,"p_model": string,"p_registration_number": string }; Returns: Json
+                           },
+"register_ambulance_photo_upload":
+{ Args: { "p_ambulance_id": string,"p_file_size_bytes": number,"p_mime_type": string,"p_storage_path": string }; Returns: Json
+                           },
 "register_device_token":
 { Args: { "p_device_id"?: string,"p_fcm_token": string,"p_platform": Database["public"]['Enums']["device_platform"] }; Returns: Json
+                           },
+"register_driver_portrait_upload":
+{ Args: { "p_file_size_bytes": number,"p_mime_type": string,"p_storage_path": string }; Returns: Json
                            },
 "register_rider_document":
 { Args: { "p_document_type": Database["public"]['Enums']["rider_document_type"],"p_file_size_bytes": number,"p_mime_type": string,"p_storage_path": string }; Returns: Json
@@ -793,8 +1255,17 @@ isOneToOne: false
 "resolve_blood_request_alert_recipients":
 { Args: { "p_include_general_app_users"?: boolean,"p_limit"?: number,"p_request_id": string }; Returns: Json
                            },
+"resolve_service_city":
+{ Args: { "p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
+                           },
 "respond_fare_change":
 { Args: { "p_decision": Database["public"]['Enums']["fare_change_status"],"p_request_id": string }; Returns: Json
+                           },
+"set_driver_schedule":
+{ Args: { "p_revision": number,"p_weekly_windows": Json }; Returns: Json
+                           },
+"set_request_availability":
+{ Args: { "p_enabled": boolean }; Returns: Json
                            },
 "set_rider_online_status":
 { Args: { "p_is_online": boolean }; Returns: Json
@@ -820,6 +1291,9 @@ isOneToOne: false
 "submit_complaint":
 { Args: { "p_booking_id"?: string,"p_category"?: string,"p_description"?: string }; Returns: Json
                            },
+"submit_driver_application":
+{ Args: { "p_ambulance_id": string,"p_ambulance_photo_id": string,"p_city_id": string,"p_document_ids": Json,"p_facility_ids"?: (string)[],"p_idempotency_key"?: string,"p_portrait_asset_id": string,"p_profile": Json,"p_rate_paise_per_km": number }; Returns: Json
+                           },
 "submit_ride_feedback":
 { Args: { "p_booking_id": string,"p_comment"?: string,"p_rating": number }; Returns: Json
                            },
@@ -832,6 +1306,12 @@ isOneToOne: false
 "transition_ride_status":
 { Args: { "p_booking_id": string,"p_next_status": Database["public"]['Enums']["booking_status"],"p_rider_reported_fare_paise"?: number }; Returns: Json
                            },
+"update_driver_rate":
+{ Args: { "p_idempotency_key"?: string,"p_rate_paise_per_km": number }; Returns: Json
+                           },
+"update_driver_service_city":
+{ Args: { "p_city_id": string,"p_idempotency_key"?: string }; Returns: Json
+                           },
 "update_my_rider_profile":
 { Args: { "p_driving_license_number"?: string,"p_emergency_contact_phone"?: string,"p_vehicle_model"?: string,"p_vehicle_number"?: string,"p_vehicle_type"?: string }; Returns: Json
                            },
@@ -843,7 +1323,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_status": "active"|"suspended"|"deactivated","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin"
+            "account_status": "active"|"suspended"|"deactivated","ambulance_category": "basic"|"medium"|"advanced","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","intake_mode": "legacy"|"paused"|"v2","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -959,7 +1439,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_status": ["active", "suspended", "deactivated"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"]
+            "account_status": ["active", "suspended", "deactivated"],"ambulance_category": ["basic", "medium", "advanced"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"intake_mode": ["legacy", "paused", "v2"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"]
           }
         }
 } as const
