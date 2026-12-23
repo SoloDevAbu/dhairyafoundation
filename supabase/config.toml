@@ -119,3 +119,9 @@ verify_jwt = false
 
 [functions.dispatch-notification]
 verify_jwt = false
+
+[functions.upload-driver-photo]
+verify_jwt = false
+
+[functions.upload-ambulance-photo]
+verify_jwt = false
