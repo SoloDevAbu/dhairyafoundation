@@ -97,13 +97,38 @@ describe("adminUpdateServiceSettingsSchema", () => {
       ngo_80g_registration_number: "80G/2026/1234",
       ngo_pan: null,
       auto_broadcast_blood_requests: true,
+      intake_mode: "paused",
+      calendar_timezone: "Asia/Kolkata",
+      calendar_horizon_days: 30,
+      slot_grid_minutes: 30,
+      turnaround_minutes: 30,
+      planning_speed_kmh: 40,
+      earliest_pickup_departure_minutes: 60,
     })
     expect(full.city_name).toBe("Silchar")
     expect(full.ngo_pan).toBeNull()
+    expect(full.intake_mode).toBe("paused")
+    expect(full.slot_grid_minutes).toBe(30)
+    expect(
+      adminUpdateServiceSettingsSchema.safeParse({
+        slot_grid_minutes: 25,
+      }).success,
+    ).toBe(false)
+    expect(
+      adminUpdateServiceSettingsSchema.safeParse({
+        planning_speed_kmh: 0,
+      }).success,
+    ).toBe(false)
   })
 
   it("rejects empty objects, unknown keys, out-of-range values, bad PAN/phone, and cross-field violations", () => {
     expect(adminUpdateServiceSettingsSchema.safeParse({}).success).toBe(false)
+
+    expect(
+      adminUpdateServiceSettingsSchema.safeParse({
+        intake_mode: "hybrid",
+      }).success,
+    ).toBe(false)
 
     expect(
       adminUpdateServiceSettingsSchema.safeParse({

@@ -456,6 +456,11 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
         throw new Error(`Failed to create offer: ${offerErr?.message}`);
       }
 
+      const pending = await adminClient.from("booking_offers")
+        .select("status").eq("booking_id", cashBooking.id);
+      assertEquals(pending.error, null);
+      assertEquals(pending.data, [{ status: "pending" }]);
+
       // While offering: userA tracking_active = false, rider_location = null; userB = FORBIDDEN
       const { data: offerTrackA, error: offerTrackAErr } = await userA.client
         .rpc("get_active_ride_tracking", { p_booking_id: cashBooking.id });
@@ -812,6 +817,12 @@ Deno.test("Phase 7 E2E: Live Location Upsert, Privacy-Scoped Tracking, Ride Life
         expectedCommissionPaise,
       );
       assertEquals(ledgerRows?.[0]?.unpaid_cash_rides_delta, 1);
+
+      console.info("Phase 11.1 cash ledger", {
+        entries: ledgerRows?.length,
+        deltaPaise: expectedCommissionPaise,
+        unpaidDelta: 1,
+      });
 
       const { error: blockedOnlineErr } = await rider1User.client.rpc(
         "set_rider_online_status",

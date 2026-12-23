@@ -3,6 +3,7 @@ import {
   BOOKING_STATUSES,
   DEFAULT_OPERATIONAL_CONFIG,
   FARE_DISPUTE_STATUSES,
+  INTAKE_MODES,
   RIDER_APPROVAL_STATUSES,
   RIDE_PAYMENT_METHODS,
 } from "../constants/domain"
@@ -202,6 +203,26 @@ export const adminUpdateServiceSettingsSchema = z
       ])
       .optional(),
     auto_broadcast_blood_requests: z.boolean().optional(),
+    intake_mode: z.enum(INTAKE_MODES).optional(),
+    calendar_timezone: z
+      .string()
+      .trim()
+      .min(2, "calendar_timezone must be a valid timezone name")
+      .max(80, "calendar_timezone must be 80 characters or fewer")
+      .optional(),
+    calendar_horizon_days: z.number().int().min(1).max(90).optional(),
+    slot_grid_minutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(120)
+      .refine((v) => 1440 % v === 0, {
+        message: "slot_grid_minutes must divide 1440 evenly",
+      })
+      .optional(),
+    turnaround_minutes: z.number().int().min(0).max(240).optional(),
+    planning_speed_kmh: z.number().finite().gt(0).max(200).optional(),
+    earliest_pickup_departure_minutes: z.number().int().min(0).max(360).optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

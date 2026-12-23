@@ -34,6 +34,26 @@ export const RIDER_DOCUMENT_TYPES = [
 ] as const
 export type RiderDocumentType = (typeof RIDER_DOCUMENT_TYPES)[number]
 
+export const REQUIRED_DRIVER_KYC_DOCUMENT_TYPES = [
+  "driving_license",
+  "aadhaar_or_id",
+  "vehicle_rc",
+  "vehicle_insurance",
+  "ambulance_permit",
+] as const
+export type RequiredDriverKycDocumentType =
+  (typeof REQUIRED_DRIVER_KYC_DOCUMENT_TYPES)[number]
+
+export const DISPLAY_IMAGE_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const
+export type DisplayImageMimeType = (typeof DISPLAY_IMAGE_MIME_TYPES)[number]
+
+export const KYC_DOCUMENTS_BUCKET = "rider-documents" as const
+export const DISPLAY_MEDIA_BUCKET = "driver-display-media" as const
+
 export const DOCUMENT_VERIFICATION_STATUSES = [
   "pending",
   "verified",
@@ -222,3 +242,260 @@ export const DEFAULT_OPERATIONAL_CONFIG = {
   DEFAULT_MAX_UNPAID_CASH_RIDES: 5,
   DEFAULT_PER_KM_RATE_PAISE: 1000,
 } as const
+
+export const DEFAULT_V2_SCHEDULING_CONFIG = {
+  CALENDAR_TIMEZONE: "Asia/Kolkata",
+  CALENDAR_HORIZON_DAYS: 30,
+  SLOT_GRID_MINUTES: 30,
+  TURNAROUND_MINUTES: 30,
+  PLANNING_SPEED_KMH: 40,
+  EARLIEST_PICKUP_DEPARTURE_MINUTES: 60,
+} as const
+
+// ----------------------------------------------------------------------------
+// Ambulance V2 & Migration Constants (`docs/booking-state-machines.md`)
+// ----------------------------------------------------------------------------
+
+export const INTAKE_MODES = ["legacy", "paused", "v2"] as const
+export type IntakeMode = (typeof INTAKE_MODES)[number]
+
+export const BOOKING_CONTRACT_MODELS = ["legacy", "v2"] as const
+export type BookingContractModel = (typeof BOOKING_CONTRACT_MODELS)[number]
+
+export const LEGACY_DISPATCH_MODES = ["auto", "manual_admin"] as const
+export type LegacyDispatchMode = (typeof LEGACY_DISPATCH_MODES)[number]
+
+export const DISPATCH_MODES = ["auto", "manual_admin", "user_selected"] as const
+export type DispatchMode = (typeof DISPATCH_MODES)[number]
+
+export const AMBULANCE_CATEGORIES = ["basic", "medium", "advanced"] as const
+export type AmbulanceCategory = (typeof AMBULANCE_CATEGORIES)[number]
+
+export const V2_REQUEST_STATUSES = [
+  "created",
+  "broadcasting",
+  "collecting",
+  "no_drivers_available",
+  "confirmed",
+  "expired",
+  "cancelled",
+] as const
+export type V2RequestStatus = (typeof V2_REQUEST_STATUSES)[number]
+
+export const V2_TERMINAL_REQUEST_STATUSES = [
+  "no_drivers_available",
+  "confirmed",
+  "expired",
+  "cancelled",
+] as const
+export type V2TerminalRequestStatus =
+  (typeof V2_TERMINAL_REQUEST_STATUSES)[number]
+
+export const V2_RESPONSE_STATUSES = [
+  "pending",
+  "accepted",
+  "rejected",
+  "withdrawn",
+  "selected",
+  "not_selected",
+  "expired",
+] as const
+export type V2ResponseStatus = (typeof V2_RESPONSE_STATUSES)[number]
+
+export const V2_TERMINAL_RESPONSE_STATUSES = [
+  "rejected",
+  "withdrawn",
+  "selected",
+  "not_selected",
+  "expired",
+] as const
+export type V2TerminalResponseStatus =
+  (typeof V2_TERMINAL_RESPONSE_STATUSES)[number]
+
+export const V2_BOOKING_STATUSES = [
+  "confirmed",
+  "driver_en_route",
+  "arrived_at_pickup",
+  "in_progress",
+  "completed",
+  "cancelled",
+  "no_show",
+] as const
+export type V2BookingStatus = (typeof V2_BOOKING_STATUSES)[number]
+
+export const V2_ACTIVE_BOOKING_STATUSES = [
+  "confirmed",
+  "driver_en_route",
+  "arrived_at_pickup",
+  "in_progress",
+] as const
+export type V2ActiveBookingStatus = (typeof V2_ACTIVE_BOOKING_STATUSES)[number]
+
+export const V2_LIVE_TRACKING_BOOKING_STATUSES = [
+  "driver_en_route",
+  "arrived_at_pickup",
+  "in_progress",
+] as const
+export type V2LiveTrackingBookingStatus =
+  (typeof V2_LIVE_TRACKING_BOOKING_STATUSES)[number]
+
+export const V2_TERMINAL_BOOKING_STATUSES = [
+  "completed",
+  "cancelled",
+  "no_show",
+] as const
+export type V2TerminalBookingStatus =
+  (typeof V2_TERMINAL_BOOKING_STATUSES)[number]
+
+export const V2_REQUEST_TRANSITIONS: Record<
+  V2RequestStatus,
+  readonly V2RequestStatus[]
+> = {
+  created: ["broadcasting"],
+  broadcasting: ["collecting", "no_drivers_available"],
+  collecting: ["no_drivers_available", "confirmed", "expired", "cancelled"],
+  no_drivers_available: [],
+  confirmed: [],
+  expired: [],
+  cancelled: [],
+}
+
+export const V2_RESPONSE_TRANSITIONS: Record<
+  V2ResponseStatus,
+  readonly V2ResponseStatus[]
+> = {
+  pending: ["accepted", "rejected", "expired"],
+  accepted: ["withdrawn", "selected", "not_selected", "expired"],
+  rejected: [],
+  withdrawn: [],
+  selected: [],
+  not_selected: [],
+  expired: [],
+}
+
+export const V2_BOOKING_TRANSITIONS: Record<
+  V2BookingStatus,
+  readonly V2BookingStatus[]
+> = {
+  confirmed: ["driver_en_route", "cancelled"],
+  driver_en_route: ["arrived_at_pickup", "cancelled"],
+  arrived_at_pickup: ["in_progress", "cancelled", "no_show"],
+  in_progress: ["completed"],
+  completed: [],
+  cancelled: [],
+  no_show: [],
+}
+
+export const LEGACY_BOOKING_TRANSITIONS: Record<
+  BookingStatus,
+  readonly BookingStatus[]
+> = {
+  requested: [
+    "offering",
+    "accepted",
+    "no_rider_available",
+    "cancelled_by_user",
+    "cancelled_by_admin",
+  ],
+  offering: [
+    "accepted",
+    "no_rider_available",
+    "cancelled_by_user",
+    "cancelled_by_admin",
+    "expired",
+  ],
+  no_rider_available: [
+    "offering",
+    "accepted",
+    "cancelled_by_user",
+    "cancelled_by_admin",
+    "expired",
+  ],
+  accepted: [
+    "arrived_at_pickup",
+    "offering",
+    "accepted",
+    "cancelled_by_user",
+    "cancelled_by_rider",
+    "cancelled_by_admin",
+  ],
+  arrived_at_pickup: [
+    "in_progress",
+    "accepted",
+    "cancelled_by_user",
+    "cancelled_by_rider",
+    "cancelled_by_admin",
+  ],
+  in_progress: ["completed", "cancelled_by_admin"],
+  completed: [],
+  cancelled_by_user: [],
+  cancelled_by_rider: [],
+  cancelled_by_admin: [],
+  expired: [],
+}
+
+export function isLegacyBookingStatus(value: string): value is BookingStatus {
+  return (BOOKING_STATUSES as readonly string[]).includes(value)
+}
+
+export function isV2BookingStatus(value: string): value is V2BookingStatus {
+  return (V2_BOOKING_STATUSES as readonly string[]).includes(value)
+}
+
+export function isV2RequestStatus(value: string): value is V2RequestStatus {
+  return (V2_REQUEST_STATUSES as readonly string[]).includes(value)
+}
+
+export function isV2ResponseStatus(value: string): value is V2ResponseStatus {
+  return (V2_RESPONSE_STATUSES as readonly string[]).includes(value)
+}
+
+export function canTransitionV2Request(
+  from: string,
+  to: string,
+): boolean {
+  if (!isV2RequestStatus(from) || !isV2RequestStatus(to)) {
+    return false
+  }
+  return V2_REQUEST_TRANSITIONS[from].includes(to)
+}
+
+export function canTransitionV2Response(
+  from: string,
+  to: string,
+): boolean {
+  if (!isV2ResponseStatus(from) || !isV2ResponseStatus(to)) {
+    return false
+  }
+  return V2_RESPONSE_TRANSITIONS[from].includes(to)
+}
+
+export function canTransitionV2Booking(
+  from: string,
+  to: string,
+): boolean {
+  if (!isV2BookingStatus(from) || !isV2BookingStatus(to)) {
+    return false
+  }
+  return V2_BOOKING_TRANSITIONS[from].includes(to)
+}
+
+export function canTransitionLegacyBooking(
+  from: string,
+  to: string,
+): boolean {
+  if (!isLegacyBookingStatus(from) || !isLegacyBookingStatus(to)) {
+    return false
+  }
+  return LEGACY_BOOKING_TRANSITIONS[from].includes(to)
+}
+
+export function canTransitionBookingStatus(
+  model: BookingContractModel,
+  from: string,
+  to: string,
+): boolean {
+  return model === "v2"
+    ? canTransitionV2Booking(from, to)
+    : canTransitionLegacyBooking(from, to)
+}

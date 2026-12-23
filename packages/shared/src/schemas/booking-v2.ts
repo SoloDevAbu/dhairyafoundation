@@ -1,0 +1,487 @@
+import { z } from "zod"
+import {
+  AMBULANCE_CATEGORIES,
+  BOOKING_STATUSES,
+  INTAKE_MODES,
+  LEGACY_DISPATCH_MODES,
+  OFFER_STATUSES,
+  PAYMENT_STATUSES,
+  RIDE_PAYMENT_METHODS,
+  V2_BOOKING_STATUSES,
+  V2_REQUEST_STATUSES,
+  V2_RESPONSE_STATUSES,
+  canTransitionBookingStatus,
+  canTransitionV2Request,
+  canTransitionV2Response,
+} from "../constants/domain"
+import {
+  commissionRateBpsSchema,
+  coordinateSchema,
+  paiseSchema,
+  uuidSchema,
+} from "./primitives"
+
+// ----------------------------------------------------------------------------
+// Primitives & Disjoint Enum Schemas
+// ----------------------------------------------------------------------------
+
+export const intakeModeSchema = z.enum(INTAKE_MODES)
+export const ambulanceCategorySchema = z.enum(AMBULANCE_CATEGORIES)
+
+export const legacyBookingStatusSchema = z.enum(BOOKING_STATUSES)
+export const legacyOfferStatusSchema = z.enum(OFFER_STATUSES)
+export const legacyDispatchModeSchema = z.enum(LEGACY_DISPATCH_MODES)
+
+export const v2RequestStatusSchema = z.enum(V2_REQUEST_STATUSES)
+export const v2ResponseStatusSchema = z.enum(V2_RESPONSE_STATUSES)
+export const v2BookingStatusSchema = z.enum(V2_BOOKING_STATUSES)
+
+const ISO_OFFSET_DATETIME_REGEX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
+const LOCAL_ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+
+export const isoOffsetDatetimeSchema = z
+  .string()
+  .trim()
+  .regex(
+    ISO_OFFSET_DATETIME_REGEX,
+    "Timestamp must be an ISO 8601 date-time with timezone offset",
+  )
+  .refine(
+    (value) => !Number.isNaN(Date.parse(value)),
+    "Timestamp must be a valid calendar date-time",
+  )
+
+export const localIsoDateSchema = z
+  .string()
+  .trim()
+  .regex(LOCAL_ISO_DATE_REGEX, "Date must be formatted as YYYY-MM-DD")
+  .refine((value) => {
+    const [y, m, d] = value.split("-").map(Number)
+    if (!y || !m || !d) return false
+    const dt = new Date(Date.UTC(y, m - 1, d))
+    return (
+      dt.getUTCFullYear() === y &&
+      dt.getUTCMonth() === m - 1 &&
+      dt.getUTCDate() === d
+    )
+  }, "Date must be a valid calendar date")
+
+// ----------------------------------------------------------------------------
+// V2 Request Schemas (Disjoint from Legacy Create Booking)
+// ----------------------------------------------------------------------------
+
+export const v2LocationPointSchema = coordinateSchema
+  .extend({
+    address: z
+      .string()
+      .trim()
+      .min(3, "Address must be at least 3 characters")
+      .max(500, "Address must be 500 characters or fewer"),
+  })
+  .strict()
+export type V2LocationPoint = z.infer<typeof v2LocationPointSchema>
+
+export const createAmbulanceRequestSchema = z
+  .object({
+    pickup: v2LocationPointSchema,
+    destination: v2LocationPointSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type CreateAmbulanceRequestInput = z.infer<
+  typeof createAmbulanceRequestSchema
+>
+
+export const cancelAmbulanceRequestSchema = z
+  .object({
+    request_id: uuidSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type CancelAmbulanceRequestInput = z.infer<
+  typeof cancelAmbulanceRequestSchema
+>
+
+export const v2AmbulanceRequestRecordSchema = z
+  .object({
+    contract_version: z.literal("v2").default("v2"),
+    id: uuidSchema,
+    user_id: uuidSchema,
+    pickup_city_id: uuidSchema,
+    pickup_lat: z.number().finite().min(-90).max(90),
+    pickup_lng: z.number().finite().min(-180).max(180),
+    pickup_address: z.string().trim().min(1),
+    destination_lat: z.number().finite().min(-90).max(90),
+    destination_lng: z.number().finite().min(-180).max(180),
+    destination_address: z.string().trim().min(1),
+    coarse_pickup_label: z.string().trim().min(1),
+    coarse_destination_label: z.string().trim().min(1),
+    distance_metres: z.number().int().positive(),
+    status: v2RequestStatusSchema,
+    expires_at: isoOffsetDatetimeSchema,
+    emergency_phone: z.string().trim().min(1).optional(),
+    booking_id: uuidSchema.nullable().optional(),
+    created_at: isoOffsetDatetimeSchema,
+    updated_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2AmbulanceRequestRecord = z.infer<
+  typeof v2AmbulanceRequestRecordSchema
+>
+
+export const v2IncomingRequestItemSchema = z
+  .object({
+    recipient_id: uuidSchema,
+    request_id: uuidSchema,
+    coarse_pickup_label: z.string().trim().min(1),
+    coarse_destination_label: z.string().trim().min(1),
+    distance_metres: z.number().int().positive(),
+    rate_paise_per_km: z.number().int().positive(),
+    estimated_fare_paise: paiseSchema,
+    expires_at: isoOffsetDatetimeSchema,
+    response_status: v2ResponseStatusSchema,
+  })
+  .strict()
+export type V2IncomingRequestItem = z.infer<typeof v2IncomingRequestItemSchema>
+
+// ----------------------------------------------------------------------------
+// V2 Response & Comparison Card Schemas (Disjoint from Legacy Booking Offers)
+// ----------------------------------------------------------------------------
+
+export const acceptV2RequestSchema = z
+  .object({
+    recipient_id: uuidSchema,
+    expected_rate_paise_per_km: z
+      .number()
+      .int()
+      .positive("Driver rate must be greater than zero"),
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type AcceptV2RequestInput = z.infer<typeof acceptV2RequestSchema>
+
+export const rejectV2RequestSchema = z
+  .object({
+    recipient_id: uuidSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type RejectV2RequestInput = z.infer<typeof rejectV2RequestSchema>
+
+export const withdrawV2ResponseSchema = z
+  .object({
+    response_id: uuidSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type WithdrawV2ResponseInput = z.infer<typeof withdrawV2ResponseSchema>
+
+export const v2DriverResponseRecordSchema = z
+  .object({
+    contract_version: z.literal("v2").default("v2"),
+    id: uuidSchema,
+    recipient_id: uuidSchema,
+    request_id: uuidSchema,
+    rider_id: uuidSchema,
+    ambulance_id: uuidSchema,
+    status: v2ResponseStatusSchema,
+    frozen_rate_paise_per_km: z.number().int().positive().nullable(),
+    estimated_fare_paise: paiseSchema.nullable(),
+    responded_at: isoOffsetDatetimeSchema.nullable(),
+    expires_at: isoOffsetDatetimeSchema,
+    created_at: isoOffsetDatetimeSchema,
+    updated_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2DriverResponseRecord = z.infer<
+  typeof v2DriverResponseRecordSchema
+>
+
+export const v2ComparisonCardSchema = z
+  .object({
+    response_id: uuidSchema,
+    driver_name: z.string().trim().min(1),
+    driver_photo_url: z.string().trim().min(1).nullable(),
+    ambulance_photo_url: z.string().trim().min(1).nullable(),
+    verified: z.boolean(),
+    category: ambulanceCategorySchema,
+    facilities: z.array(z.string().trim().min(1)),
+    average_rating: z.number().finite().min(1).max(5).nullable(),
+    review_count: z.number().int().min(0),
+    rate_paise_per_km: z.number().int().positive(),
+    estimated_fare_paise: paiseSchema,
+    expires_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2ComparisonCard = z.infer<typeof v2ComparisonCardSchema>
+
+// ----------------------------------------------------------------------------
+// V2 Scheduled Booking & Ride Lifecycle Schemas
+// ----------------------------------------------------------------------------
+
+export const getAvailableSlotsSchema = z
+  .object({
+    response_id: uuidSchema,
+    from_date: localIsoDateSchema,
+    to_date: localIsoDateSchema,
+    booking_id: uuidSchema.nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.from_date > data.to_date) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["from_date"],
+        message: "from_date must be less than or equal to to_date",
+      })
+    }
+  })
+export type GetAvailableSlotsInput = z.infer<typeof getAvailableSlotsSchema>
+
+export const confirmSelectedBookingSchema = z
+  .object({
+    request_id: uuidSchema,
+    response_id: uuidSchema,
+    start_at: isoOffsetDatetimeSchema,
+    payment_method: z.enum(RIDE_PAYMENT_METHODS).default("cash"),
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type ConfirmSelectedBookingInput = z.infer<
+  typeof confirmSelectedBookingSchema
+>
+
+export const rescheduleV2BookingSchema = z
+  .object({
+    booking_id: uuidSchema,
+    start_at: isoOffsetDatetimeSchema,
+    revision: z.number().int().min(1),
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type RescheduleV2BookingInput = z.infer<
+  typeof rescheduleV2BookingSchema
+>
+
+export const V2_RIDE_TRANSITION_STATUSES = [
+  "driver_en_route",
+  "arrived_at_pickup",
+  "in_progress",
+  "completed",
+] as const
+export type V2RideTransitionStatus =
+  (typeof V2_RIDE_TRANSITION_STATUSES)[number]
+
+export const v2UpdateRideStatusSchema = z
+  .object({
+    booking_id: uuidSchema,
+    next_status: z.enum(V2_RIDE_TRANSITION_STATUSES),
+    rider_reported_fare_paise: paiseSchema
+      .max(2_147_483_647, "Reported fare exceeds maximum supported integer")
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.next_status !== "completed" &&
+      data.rider_reported_fare_paise !== undefined &&
+      data.rider_reported_fare_paise !== null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rider_reported_fare_paise"],
+        message:
+          "rider_reported_fare_paise can only be provided when next_status is 'completed'",
+      })
+    }
+  })
+export type V2UpdateRideStatusInput = z.infer<typeof v2UpdateRideStatusSchema>
+
+export const v2BookingRecordSchema = z
+  .object({
+    contract_version: z.literal("v2"),
+    id: uuidSchema,
+    booking_code: z.string().trim().min(1),
+    user_id: uuidSchema,
+    assigned_rider_id: uuidSchema,
+    request_id: uuidSchema,
+    selected_response_id: uuidSchema,
+    ambulance_id: uuidSchema,
+    dispatch_mode: z.literal("user_selected"),
+    status: v2BookingStatusSchema,
+    payment_method: z.enum(RIDE_PAYMENT_METHODS),
+    ride_payment_status: z.enum(PAYMENT_STATUSES).nullable(),
+    scheduled_start_at: isoOffsetDatetimeSchema,
+    expected_end_at: isoOffsetDatetimeSchema,
+    schedule_revision: z.number().int().min(1),
+    estimated_distance_meters: z.number().int().min(0),
+    estimated_fare_paise: paiseSchema,
+    agreed_fare_paise: paiseSchema,
+    commission_rate_bps_snapshot: commissionRateBpsSchema,
+    commission_amount_paise: paiseSchema,
+    commission_settled: z.boolean(),
+    created_at: isoOffsetDatetimeSchema,
+    updated_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2BookingRecord = z.infer<typeof v2BookingRecordSchema>
+
+// ----------------------------------------------------------------------------
+// Legacy Decoding & Versioned Booking Discriminated Union
+// ----------------------------------------------------------------------------
+
+export const legacyBookingRecordSchema = z
+  .object({
+    contract_version: z.literal("legacy"),
+    id: uuidSchema,
+    booking_code: z.string().trim().min(1),
+    user_id: uuidSchema,
+    assigned_rider_id: uuidSchema.nullable(),
+    dispatch_mode: legacyDispatchModeSchema,
+    status: legacyBookingStatusSchema,
+    payment_method: z.enum(RIDE_PAYMENT_METHODS),
+    ride_payment_status: z.enum(PAYMENT_STATUSES).nullable(),
+    estimated_distance_meters: z.number().int().min(0),
+    estimated_fare_paise: paiseSchema,
+    agreed_fare_paise: paiseSchema.nullable(),
+    commission_rate_bps_snapshot: commissionRateBpsSchema,
+    commission_amount_paise: paiseSchema,
+    commission_settled: z.boolean(),
+    created_at: isoOffsetDatetimeSchema,
+    updated_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type LegacyBookingRecord = z.infer<typeof legacyBookingRecordSchema>
+
+export const versionedBookingRecordSchema = z.discriminatedUnion(
+  "contract_version",
+  [legacyBookingRecordSchema, v2BookingRecordSchema],
+)
+export type VersionedBookingRecord = z.infer<
+  typeof versionedBookingRecordSchema
+>
+
+/**
+ * Decodes a persisted legacy `bookings` row (which omits `contract_version`
+ * and V2 link columns) into the tagged `LegacyBookingRecord` representation.
+ */
+const legacyRawBookingRowSchema = z
+  .object({
+    contract_version: z.literal("legacy").optional(),
+    id: uuidSchema,
+    booking_code: z.string().trim().min(1),
+    user_id: uuidSchema,
+    assigned_rider_id: uuidSchema.nullable().default(null),
+    request_id: z.null().optional(),
+    selected_response_id: z.null().optional(),
+    ambulance_id: z.null().optional(),
+    dispatch_mode: legacyDispatchModeSchema,
+    status: legacyBookingStatusSchema,
+    payment_method: z.enum(RIDE_PAYMENT_METHODS),
+    ride_payment_status: z.enum(PAYMENT_STATUSES).nullable().default(null),
+    estimated_distance_meters: z.number().int().min(0),
+    estimated_fare_paise: paiseSchema,
+    agreed_fare_paise: paiseSchema.nullable().default(null),
+    commission_rate_bps_snapshot: commissionRateBpsSchema,
+    commission_amount_paise: paiseSchema,
+    commission_settled: z.boolean(),
+    created_at: isoOffsetDatetimeSchema,
+    updated_at: isoOffsetDatetimeSchema,
+  })
+  .transform((row): LegacyBookingRecord => ({
+    contract_version: "legacy",
+    id: row.id,
+    booking_code: row.booking_code,
+    user_id: row.user_id,
+    assigned_rider_id: row.assigned_rider_id,
+    dispatch_mode: row.dispatch_mode,
+    status: row.status,
+    payment_method: row.payment_method,
+    ride_payment_status: row.ride_payment_status,
+    estimated_distance_meters: row.estimated_distance_meters,
+    estimated_fare_paise: row.estimated_fare_paise,
+    agreed_fare_paise: row.agreed_fare_paise,
+    commission_rate_bps_snapshot: row.commission_rate_bps_snapshot,
+    commission_amount_paise: row.commission_amount_paise,
+    commission_settled: row.commission_settled,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }))
+
+const v2RawBookingRowSchema = v2BookingRecordSchema.extend({
+  contract_version: z.literal("v2").optional(),
+}).transform(
+  (row): V2BookingRecord => ({
+    ...row,
+    contract_version: "v2",
+  }),
+)
+
+/**
+ * Decodes either a legacy booking row or a V2 booking row into a disjoint
+ * discriminated union while rejecting mixed/cross-model payloads.
+ */
+export function decodeBookingRecord(raw: unknown): VersionedBookingRecord {
+  if (typeof raw !== "object" || raw === null) {
+    throw new z.ZodError([
+      {
+        code: "custom",
+        path: [],
+        message: "Booking payload must be a non-null object",
+      },
+    ])
+  }
+
+  const candidate = raw as Record<string, unknown>
+  const isV2Shape =
+    candidate.contract_version === "v2" ||
+    candidate.dispatch_mode === "user_selected" ||
+    (candidate.request_id !== undefined && candidate.request_id !== null)
+
+  if (isV2Shape) {
+    return v2RawBookingRowSchema.parse(raw)
+  }
+
+  return legacyRawBookingRowSchema.parse(raw)
+}
+
+export function decodeLegacyBookingStatus(value: unknown) {
+  return legacyBookingStatusSchema.parse(value)
+}
+
+export function decodeLegacyOfferStatus(value: unknown) {
+  return legacyOfferStatusSchema.parse(value)
+}
+
+export const v2RequestTransitionSchema = z
+  .object({
+    from: v2RequestStatusSchema,
+    to: v2RequestStatusSchema,
+  })
+  .strict()
+  .refine((pair) => canTransitionV2Request(pair.from, pair.to), {
+    message: "Invalid V2 request status transition",
+  })
+
+export const v2ResponseTransitionSchema = z
+  .object({
+    from: v2ResponseStatusSchema,
+    to: v2ResponseStatusSchema,
+  })
+  .strict()
+  .refine((pair) => canTransitionV2Response(pair.from, pair.to), {
+    message: "Invalid V2 response status transition",
+  })
+
+export const bookingTransitionSchema = z
+  .object({
+    model: z.enum(["legacy", "v2"]),
+    from: z.string(),
+    to: z.string(),
+  })
+  .strict()
+  .refine((pair) => canTransitionBookingStatus(pair.model, pair.from, pair.to), {
+    message: "Invalid booking status transition for the specified model",
+  })

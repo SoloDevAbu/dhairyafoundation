@@ -31,8 +31,11 @@ describe("ERROR_CODES parity between @workspace/shared and supabase/functions/_s
     const edgeErrorCodes = extractObjectLiteral(edgeSource, "ERROR_CODES")
     const edgeHttpStatus = extractObjectLiteral(edgeSource, "ERROR_HTTP_STATUS")
 
-    expect(Object.keys(ERROR_CODES)).toHaveLength(22)
+    expect(Object.keys(ERROR_CODES)).toHaveLength(38)
     expect(edgeErrorCodes).toEqual(ERROR_CODES)
     expect(edgeHttpStatus).toEqual(ERROR_HTTP_STATUS)
+    expect(ERROR_HTTP_STATUS.INTAKE_PAUSED).toBe(409)
+    expect(ERROR_HTTP_STATUS.CLIENT_UPGRADE_REQUIRED).toBe(409)
+    expect(ERROR_HTTP_STATUS.REQUEST_EXPIRED).toBe(410)
   })
 })
