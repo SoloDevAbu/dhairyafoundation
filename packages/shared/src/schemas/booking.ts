@@ -110,6 +110,7 @@ export const cancelBookingSchema = z
   .object({
     booking_id: uuidSchema,
     reason: optionalTrimmedString(500),
+    idempotency_key: uuidSchema.optional(),
   })
   .strict()
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>
