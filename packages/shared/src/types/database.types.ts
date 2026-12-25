@@ -105,6 +105,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ambulance_requests": {
+                  Row: {
+                    "cancellation_reason": string | null,"cancelled_at": string | null,"city_id": string,"created_at": string,"destination_address": string,"destination_coarse_label": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"distance_metres": number,"expires_at": string,"id": string,"pickup_address": string,"pickup_coarse_label": string,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"status": Database["public"]['Enums']["v2_request_status"],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"city_id": string,"created_at"?: string,"destination_address": string,"destination_coarse_label": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"distance_metres": number,"expires_at": string,"id"?: string,"pickup_address": string,"pickup_coarse_label": string,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"status"?: Database["public"]['Enums']["v2_request_status"],"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "cancellation_reason"?: string | null,"cancelled_at"?: string | null,"city_id"?: string,"created_at"?: string,"destination_address"?: string,"destination_coarse_label"?: string,"destination_lat"?: number,"destination_lng"?: number,"destination_location"?: unknown,"distance_metres"?: number,"expires_at"?: string,"id"?: string,"pickup_address"?: string,"pickup_coarse_label"?: string,"pickup_lat"?: number,"pickup_lng"?: number,"pickup_location"?: unknown,"status"?: Database["public"]['Enums']["v2_request_status"],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ambulance_requests_city_id_fkey"
+      columns: ["city_id"]
+isOneToOne: false
+      referencedRelation: "service_cities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ambulance_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ambulances": {
                   Row: {
                     "category": Database["public"]['Enums']["ambulance_category"],"created_at": string,"id": string,"is_primary": boolean,"model": string,"registration_number": string,"rejection_reason": string | null,"review_status": Database["public"]['Enums']["rider_approval_status"],"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"updated_at": string
@@ -199,14 +225,14 @@ isOneToOne: false
                   ]
                 },"booking_events": {
                   Row: {
-                    "actor_id": string | null,"actor_role": string,"booking_id": string,"created_at": string,"event_type": string,"from_status": Database["public"]['Enums']["booking_status"] | null,"id": string,"metadata": NonNullable<Json>,"to_status": Database["public"]['Enums']["booking_status"] | null
+                    "actor_id": string | null,"actor_role": string,"booking_id": string | null,"created_at": string,"event_type": string,"from_status": Database["public"]['Enums']["booking_status"] | null,"id": string,"metadata": NonNullable<Json>,"request_from_status": Database["public"]['Enums']["v2_request_status"] | null,"request_id": string | null,"request_to_status": Database["public"]['Enums']["v2_request_status"] | null,"response_from_status": Database["public"]['Enums']["v2_response_status"] | null,"response_id": string | null,"response_to_status": Database["public"]['Enums']["v2_response_status"] | null,"to_status": Database["public"]['Enums']["booking_status"] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"actor_role": string,"booking_id": string,"created_at"?: string,"event_type": string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"to_status"?: Database["public"]['Enums']["booking_status"] | null
+                    "actor_id"?: string | null,"actor_role": string,"booking_id"?: string | null,"created_at"?: string,"event_type": string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"request_from_status"?: Database["public"]['Enums']["v2_request_status"] | null,"request_id"?: string | null,"request_to_status"?: Database["public"]['Enums']["v2_request_status"] | null,"response_from_status"?: Database["public"]['Enums']["v2_response_status"] | null,"response_id"?: string | null,"response_to_status"?: Database["public"]['Enums']["v2_response_status"] | null,"to_status"?: Database["public"]['Enums']["booking_status"] | null
                   }
                   Update: {
-                    "actor_id"?: string | null,"actor_role"?: string,"booking_id"?: string,"created_at"?: string,"event_type"?: string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"to_status"?: Database["public"]['Enums']["booking_status"] | null
+                    "actor_id"?: string | null,"actor_role"?: string,"booking_id"?: string | null,"created_at"?: string,"event_type"?: string,"from_status"?: Database["public"]['Enums']["booking_status"] | null,"id"?: string,"metadata"?: NonNullable<Json>,"request_from_status"?: Database["public"]['Enums']["v2_request_status"] | null,"request_id"?: string | null,"request_to_status"?: Database["public"]['Enums']["v2_request_status"] | null,"response_from_status"?: Database["public"]['Enums']["v2_response_status"] | null,"response_id"?: string | null,"response_to_status"?: Database["public"]['Enums']["v2_response_status"] | null,"to_status"?: Database["public"]['Enums']["booking_status"] | null
                   }
                   Relationships: [
                     {
@@ -220,6 +246,18 @@ isOneToOne: false
       columns: ["booking_id"]
 isOneToOne: false
       referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_events_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "booking_events_response_id_fkey"
+      columns: ["response_id"]
+isOneToOne: false
+      referencedRelation: "driver_responses"
       referencedColumns: ["id"]
     }
                   ]
@@ -289,17 +327,23 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "accepted_at": string | null,"agreed_fare_paise": number | null,"arrived_at": string | null,"assigned_rider_id": string | null,"base_fare_paise_snapshot": number,"booking_code": string,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"commission_amount_paise": number,"commission_rate_bps_snapshot": number,"commission_settled": boolean,"completed_at": string | null,"created_at": string,"current_wave": number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode": string,"emergency_notes": string | null,"estimated_distance_meters": number,"estimated_fare_paise": number,"fare_dispute_notes": string | null,"fare_dispute_resolved_at": string | null,"fare_dispute_resolved_by": string | null,"fare_dispute_status": Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch": boolean,"id": string,"patient_name": string | null,"patient_phone": string | null,"payment_method": Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot": number,"pickup_address": string,"pickup_landmark": string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"ride_payment_status": Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise": number | null,"started_at": string | null,"status": Database["public"]['Enums']["booking_status"],"updated_at": string,"user_confirmed_fare_paise": number | null,"user_id": string
+                    "accepted_at": string | null,"agreed_fare_paise": number | null,"ambulance_id": string | null,"arrived_at": string | null,"assigned_rider_id": string | null,"base_fare_paise_snapshot": number,"booking_code": string,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"cancelled_by_role": string | null,"city_id": string | null,"commission_amount_paise": number,"commission_rate_bps_snapshot": number,"commission_settled": boolean,"completed_at": string | null,"created_at": string,"current_wave": number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode": string,"emergency_notes": string | null,"estimated_distance_meters": number,"estimated_fare_paise": number,"expected_end_at": string | null,"fare_dispute_notes": string | null,"fare_dispute_resolved_at": string | null,"fare_dispute_resolved_by": string | null,"fare_dispute_status": Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch": boolean,"id": string,"no_show_at": string | null,"no_show_evidence": Json | null,"no_show_recorded_by": string | null,"patient_name": string | null,"patient_phone": string | null,"payment_method": Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot": number,"pickup_address": string,"pickup_landmark": string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"request_id": string | null,"ride_payment_status": Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise": number | null,"schedule_revision": number,"scheduled_start_at": string | null,"selected_response_id": string | null,"started_at": string | null,"status": Database["public"]['Enums']["booking_status"],"updated_at": string,"user_confirmed_fare_paise": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"base_fare_paise_snapshot"?: number,"booking_code": string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"commission_amount_paise"?: number,"commission_rate_bps_snapshot"?: number,"commission_settled"?: boolean,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"estimated_distance_meters"?: number,"estimated_fare_paise"?: number,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"patient_name"?: string | null,"patient_phone"?: string | null,"payment_method"?: Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot"?: number,"pickup_address": string,"pickup_landmark"?: string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"ride_payment_status"?: Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id": string
+                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"ambulance_id"?: string | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"base_fare_paise_snapshot"?: number,"booking_code": string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cancelled_by_role"?: string | null,"city_id"?: string | null,"commission_amount_paise"?: number,"commission_rate_bps_snapshot"?: number,"commission_settled"?: boolean,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address": string,"destination_lat": number,"destination_lng": number,"destination_location": unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"estimated_distance_meters"?: number,"estimated_fare_paise"?: number,"expected_end_at"?: string | null,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"no_show_at"?: string | null,"no_show_evidence"?: Json | null,"no_show_recorded_by"?: string | null,"patient_name"?: string | null,"patient_phone"?: string | null,"payment_method"?: Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot"?: number,"pickup_address": string,"pickup_landmark"?: string | null,"pickup_lat": number,"pickup_lng": number,"pickup_location": unknown,"request_id"?: string | null,"ride_payment_status"?: Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise"?: number | null,"schedule_revision"?: number,"scheduled_start_at"?: string | null,"selected_response_id"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id": string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"base_fare_paise_snapshot"?: number,"booking_code"?: string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"commission_amount_paise"?: number,"commission_rate_bps_snapshot"?: number,"commission_settled"?: boolean,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address"?: string,"destination_lat"?: number,"destination_lng"?: number,"destination_location"?: unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"estimated_distance_meters"?: number,"estimated_fare_paise"?: number,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"patient_name"?: string | null,"patient_phone"?: string | null,"payment_method"?: Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot"?: number,"pickup_address"?: string,"pickup_landmark"?: string | null,"pickup_lat"?: number,"pickup_lng"?: number,"pickup_location"?: unknown,"ride_payment_status"?: Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id"?: string
+                    "accepted_at"?: string | null,"agreed_fare_paise"?: number | null,"ambulance_id"?: string | null,"arrived_at"?: string | null,"assigned_rider_id"?: string | null,"base_fare_paise_snapshot"?: number,"booking_code"?: string,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"cancelled_by_role"?: string | null,"city_id"?: string | null,"commission_amount_paise"?: number,"commission_rate_bps_snapshot"?: number,"commission_settled"?: boolean,"completed_at"?: string | null,"created_at"?: string,"current_wave"?: number,"destination_address"?: string,"destination_lat"?: number,"destination_lng"?: number,"destination_location"?: unknown,"dispatch_mode"?: string,"emergency_notes"?: string | null,"estimated_distance_meters"?: number,"estimated_fare_paise"?: number,"expected_end_at"?: string | null,"fare_dispute_notes"?: string | null,"fare_dispute_resolved_at"?: string | null,"fare_dispute_resolved_by"?: string | null,"fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"fare_mismatch"?: boolean,"id"?: string,"no_show_at"?: string | null,"no_show_evidence"?: Json | null,"no_show_recorded_by"?: string | null,"patient_name"?: string | null,"patient_phone"?: string | null,"payment_method"?: Database["public"]['Enums']["ride_payment_method"],"per_km_rate_paise_snapshot"?: number,"pickup_address"?: string,"pickup_landmark"?: string | null,"pickup_lat"?: number,"pickup_lng"?: number,"pickup_location"?: unknown,"request_id"?: string | null,"ride_payment_status"?: Database["public"]['Enums']["payment_status"] | null,"rider_reported_fare_paise"?: number | null,"schedule_revision"?: number,"scheduled_start_at"?: string | null,"selected_response_id"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["booking_status"],"updated_at"?: string,"user_confirmed_fare_paise"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "bookings_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "bookings_assigned_rider_id_fkey"
       columns: ["assigned_rider_id"]
 isOneToOne: false
@@ -312,10 +356,34 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "bookings_city_id_fkey"
+      columns: ["city_id"]
+isOneToOne: false
+      referencedRelation: "service_cities"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "bookings_fare_dispute_resolved_by_fkey"
       columns: ["fare_dispute_resolved_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_no_show_recorded_by_fkey"
+      columns: ["no_show_recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_selected_response_id_fkey"
+      columns: ["selected_response_id"]
+isOneToOne: false
+      referencedRelation: "driver_responses"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "bookings_user_id_fkey"
@@ -327,14 +395,14 @@ isOneToOne: false
                   ]
                 },"complaints": {
                   Row: {
-                    "against_rider_id": string | null,"booking_id": string | null,"category": string,"created_at": string,"description": string,"id": string,"reporter_user_id": string,"resolution_notes": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": Database["public"]['Enums']["complaint_status"],"updated_at": string
+                    "against_rider_id": string | null,"assigned_to": string | null,"booking_id": string | null,"category": string,"created_at": string,"description": string,"id": string,"reporter_user_id": string,"resolution_notes": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": Database["public"]['Enums']["complaint_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "against_rider_id"?: string | null,"booking_id"?: string | null,"category": string,"created_at"?: string,"description": string,"id"?: string,"reporter_user_id": string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
+                    "against_rider_id"?: string | null,"assigned_to"?: string | null,"booking_id"?: string | null,"category": string,"created_at"?: string,"description": string,"id"?: string,"reporter_user_id": string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
                   }
                   Update: {
-                    "against_rider_id"?: string | null,"booking_id"?: string | null,"category"?: string,"created_at"?: string,"description"?: string,"id"?: string,"reporter_user_id"?: string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
+                    "against_rider_id"?: string | null,"assigned_to"?: string | null,"booking_id"?: string | null,"category"?: string,"created_at"?: string,"description"?: string,"id"?: string,"reporter_user_id"?: string,"resolution_notes"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["complaint_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -342,6 +410,12 @@ isOneToOne: false
       columns: ["against_rider_id"]
 isOneToOne: false
       referencedRelation: "riders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "complaints_assigned_to_fkey"
+      columns: ["assigned_to"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "complaints_booking_id_fkey"
@@ -533,6 +607,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_responses": {
+                  Row: {
+                    "ambulance_id": string,"created_at": string,"estimated_fare_paise": number | null,"id": string,"rate_paise_per_km": number | null,"recipient_id": string,"request_id": string,"responded_at": string | null,"rider_id": string,"status": Database["public"]['Enums']["v2_response_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambulance_id": string,"created_at"?: string,"estimated_fare_paise"?: number | null,"id"?: string,"rate_paise_per_km"?: number | null,"recipient_id": string,"request_id": string,"responded_at"?: string | null,"rider_id": string,"status"?: Database["public"]['Enums']["v2_response_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "ambulance_id"?: string,"created_at"?: string,"estimated_fare_paise"?: number | null,"id"?: string,"rate_paise_per_km"?: number | null,"recipient_id"?: string,"request_id"?: string,"responded_at"?: string | null,"rider_id"?: string,"status"?: Database["public"]['Enums']["v2_response_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_responses_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fk_driver_responses_recipient_composite"
+      columns: ["recipient_id","request_id","rider_id"]
+isOneToOne: false
+      referencedRelation: "request_recipients"
+      referencedColumns: ["id","request_id","rider_id"]
+    }
+                  ]
                 },"driver_service_locations": {
                   Row: {
                     "approval_status": Database["public"]['Enums']["rider_approval_status"],"city_id": string,"created_at": string,"id": string,"is_active": boolean,"rejection_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"rider_id": string,"updated_at": string
@@ -657,17 +757,35 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"data": NonNullable<Json>,"fcm_error": string | null,"fcm_status": Database["public"]['Enums']["notification_delivery_status"],"id": string,"read_at": string | null,"sms_error": string | null,"sms_provider_message_id": string | null,"sms_status": Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"user_id": string
+                    "body": string,"booking_id": string | null,"channel": string,"created_at": string,"data": NonNullable<Json>,"delivered_at": string | null,"delivery_state": string,"device_results": NonNullable<Json>,"due_at": string,"fcm_error": string | null,"fcm_status": Database["public"]['Enums']["notification_delivery_status"],"id": string,"last_attempted_at": string | null,"next_retry_at": string | null,"read_at": string | null,"recipient_id": string | null,"reminder_offset_minutes": number,"request_id": string | null,"retry_count": number,"schedule_revision": number,"sms_error": string | null,"sms_provider_message_id": string | null,"sms_status": Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"data"?: NonNullable<Json>,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"read_at"?: string | null,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"user_id": string
+                    "body": string,"booking_id"?: string | null,"channel"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"delivered_at"?: string | null,"delivery_state"?: string,"device_results"?: NonNullable<Json>,"due_at"?: string,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"last_attempted_at"?: string | null,"next_retry_at"?: string | null,"read_at"?: string | null,"recipient_id"?: string | null,"reminder_offset_minutes"?: number,"request_id"?: string | null,"retry_count"?: number,"schedule_revision"?: number,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title": string,"type": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"read_at"?: string | null,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title"?: string,"type"?: string,"user_id"?: string
+                    "body"?: string,"booking_id"?: string | null,"channel"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"delivered_at"?: string | null,"delivery_state"?: string,"device_results"?: NonNullable<Json>,"due_at"?: string,"fcm_error"?: string | null,"fcm_status"?: Database["public"]['Enums']["notification_delivery_status"],"id"?: string,"last_attempted_at"?: string | null,"next_retry_at"?: string | null,"read_at"?: string | null,"recipient_id"?: string | null,"reminder_offset_minutes"?: number,"request_id"?: string | null,"retry_count"?: number,"schedule_revision"?: number,"sms_error"?: string | null,"sms_provider_message_id"?: string | null,"sms_status"?: Database["public"]['Enums']["sms_delivery_status"],"title"?: string,"type"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "notifications_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_recipient_id_fkey"
+      columns: ["recipient_id"]
+isOneToOne: false
+      referencedRelation: "request_recipients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_requests"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "notifications_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -702,6 +820,44 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"request_recipients": {
+                  Row: {
+                    "ambulance_id": string,"created_at": string,"id": string,"invited_at": string,"notification_id": string | null,"request_id": string,"rider_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ambulance_id": string,"created_at"?: string,"id"?: string,"invited_at"?: string,"notification_id"?: string | null,"request_id": string,"rider_id": string
+                  }
+                  Update: {
+                    "ambulance_id"?: string,"created_at"?: string,"id"?: string,"invited_at"?: string,"notification_id"?: string | null,"request_id"?: string,"rider_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_request_recipients_notification"
+      columns: ["notification_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "request_recipients_ambulance_id_fkey"
+      columns: ["ambulance_id"]
+isOneToOne: false
+      referencedRelation: "ambulances"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "request_recipients_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "ambulance_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "request_recipients_rider_id_fkey"
+      columns: ["rider_id"]
+isOneToOne: false
+      referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"ride_feedback": {
                   Row: {
@@ -1005,14 +1161,14 @@ isOneToOne: false
                   ]
                 },"service_settings": {
                   Row: {
-                    "active_ride_location_interval_seconds": number,"auto_broadcast_blood_requests": boolean,"base_fare_paise": number,"calendar_horizon_days": number,"calendar_timezone": string,"city_name": string,"commission_rate_bps": number,"donation_preset_amounts_paise": (number)[],"earliest_pickup_departure_minutes": number,"emergency_phone": string,"id": number,"idle_location_interval_seconds": number,"initial_matching_radius_meters": number,"intake_mode": Database["public"]['Enums']["intake_mode"],"location_stale_seconds": number,"max_matching_radius_meters": number,"max_offer_waves": number,"max_unpaid_cash_rides": number,"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"ngo_pan": string | null,"offer_batch_size": number,"offer_timeout_seconds": number,"per_km_rate_paise": number,"planning_speed_kmh": number,"road_distance_multiplier": number,"service_center": unknown,"service_polygon": unknown,"service_radius_meters": number,"slot_grid_minutes": number,"turnaround_minutes": number,"updated_at": string,"updated_by": string | null
+                    "active_ride_location_interval_seconds": number,"auto_broadcast_blood_requests": boolean,"base_fare_paise": number,"calendar_horizon_days": number,"calendar_timezone": string,"city_name": string,"commission_rate_bps": number,"donation_preset_amounts_paise": (number)[],"earliest_pickup_departure_minutes": number,"emergency_phone": string,"id": number,"idle_location_interval_seconds": number,"initial_matching_radius_meters": number,"intake_mode": Database["public"]['Enums']["intake_mode"],"location_stale_seconds": number,"max_matching_radius_meters": number,"max_offer_waves": number,"max_unpaid_cash_rides": number,"minimum_fare_paise": number,"ngo_80g_registration_number": string | null,"ngo_pan": string | null,"offer_batch_size": number,"offer_timeout_seconds": number,"per_km_rate_paise": number,"planning_speed_kmh": number,"request_expiry_seconds": number,"request_rate_limit_max": number,"request_rate_limit_window_seconds": number,"road_distance_multiplier": number,"service_center": unknown,"service_polygon": unknown,"service_radius_meters": number,"slot_grid_minutes": number,"turnaround_minutes": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name": string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone": string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"road_distance_multiplier"?: number,"service_center": unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name": string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone": string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"request_expiry_seconds"?: number,"request_rate_limit_max"?: number,"request_rate_limit_window_seconds"?: number,"road_distance_multiplier"?: number,"service_center": unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name"?: string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone"?: string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"road_distance_multiplier"?: number,"service_center"?: unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "active_ride_location_interval_seconds"?: number,"auto_broadcast_blood_requests"?: boolean,"base_fare_paise"?: number,"calendar_horizon_days"?: number,"calendar_timezone"?: string,"city_name"?: string,"commission_rate_bps"?: number,"donation_preset_amounts_paise"?: (number)[],"earliest_pickup_departure_minutes"?: number,"emergency_phone"?: string,"id"?: number,"idle_location_interval_seconds"?: number,"initial_matching_radius_meters"?: number,"intake_mode"?: Database["public"]['Enums']["intake_mode"],"location_stale_seconds"?: number,"max_matching_radius_meters"?: number,"max_offer_waves"?: number,"max_unpaid_cash_rides"?: number,"minimum_fare_paise"?: number,"ngo_80g_registration_number"?: string | null,"ngo_pan"?: string | null,"offer_batch_size"?: number,"offer_timeout_seconds"?: number,"per_km_rate_paise"?: number,"planning_speed_kmh"?: number,"request_expiry_seconds"?: number,"request_rate_limit_max"?: number,"request_rate_limit_window_seconds"?: number,"road_distance_multiplier"?: number,"service_center"?: unknown,"service_polygon"?: unknown,"service_radius_meters"?: number,"slot_grid_minutes"?: number,"turnaround_minutes"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1060,14 +1216,20 @@ isOneToOne: false
             "accept_booking_offer":
 { Args: { "p_offer_id": string }; Returns: Json
                            },
+"accept_request":
+{ Args: { "p_expected_rate_paise_per_km": number,"p_idempotency_key"?: string,"p_recipient_id": string }; Returns: Json
+                           },
 "admin_assign_or_reassign_rider":
 { Args: { "p_booking_id": string,"p_reason": string,"p_rider_id": string }; Returns: Json
                            },
 "admin_get_dashboard_stats":
 { Args: { "p_from_date"?: string,"p_to_date"?: string }; Returns: Json
                            },
+"admin_get_v2_funnel_metrics":
+{ Args: { "p_city_id"?: string,"p_from_date"?: string,"p_to_date"?: string }; Returns: Json
+                           },
 "admin_list_bookings":
-{ Args: { "p_fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"p_from_date"?: string,"p_only_fare_mismatch"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string,"p_status"?: Database["public"]['Enums']["booking_status"],"p_to_date"?: string }; Returns: Json
+{ Args: { "p_city_id"?: string,"p_date"?: string,"p_fare_dispute_status"?: Database["public"]['Enums']["fare_dispute_status"],"p_from_date"?: string,"p_only_fare_mismatch"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_rider_id"?: string,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string,"p_status"?: Database["public"]['Enums']["booking_status"],"p_to_date"?: string }; Returns: Json
                            },
 "admin_list_financial_records":
 { Args: { "p_from_date"?: string,"p_page"?: number,"p_page_size"?: number,"p_record_type": string,"p_requires_80g"?: boolean,"p_rider_id"?: string,"p_sort_dir"?: string,"p_status"?: string,"p_to_date"?: string }; Returns: Json
@@ -1075,11 +1237,23 @@ isOneToOne: false
 "admin_list_operations_queue":
 { Args: { "p_blood_group"?: Database["public"]['Enums']["blood_group"],"p_from_date"?: string,"p_page"?: number,"p_page_size"?: number,"p_queue_type": string,"p_sort_dir"?: string,"p_status"?: string,"p_to_date"?: string }; Returns: Json
                            },
+"admin_list_requests":
+{ Args: { "p_city_id"?: string,"p_date"?: string,"p_page"?: number,"p_page_size"?: number,"p_status"?: string }; Returns: Json
+                           },
 "admin_list_riders":
-{ Args: { "p_approval_status"?: Database["public"]['Enums']["rider_approval_status"],"p_is_dues_blocked"?: boolean,"p_is_online"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: Json
+{ Args: { "p_approval_status"?: Database["public"]['Enums']["rider_approval_status"],"p_city_id"?: string,"p_is_dues_blocked"?: boolean,"p_is_online"?: boolean,"p_page"?: number,"p_page_size"?: number,"p_requests_enabled"?: boolean,"p_search"?: string,"p_sort_by"?: string,"p_sort_dir"?: string }; Returns: Json
+                           },
+"admin_manage_facility":
+{ Args: { "p_code"?: string,"p_facility_id"?: string,"p_idempotency_key"?: string,"p_is_active"?: boolean,"p_label"?: string }; Returns: Json
+                           },
+"admin_manage_service_city":
+{ Args: { "p_boundary_geojson"?: Json,"p_city_id"?: string,"p_code"?: string,"p_idempotency_key"?: string,"p_is_active"?: boolean,"p_label"?: string }; Returns: Json
                            },
 "admin_moderate_display_asset":
 { Args: { "p_asset_id": string,"p_asset_type": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["rider_approval_status"] }; Returns: Json
+                           },
+"admin_record_no_show":
+{ Args: { "p_booking_id": string,"p_evidence": Json,"p_idempotency_key"?: string }; Returns: Json
                            },
 "admin_record_rider_commission_settlement":
 { Args: { "p_amount_paise": number,"p_notes": string,"p_rider_id": string }; Returns: Json
@@ -1109,7 +1283,7 @@ isOneToOne: false
 { Args: { "p_admin_notes"?: string,"p_request_id": string,"p_status": Database["public"]['Enums']["blood_request_status"] }; Returns: Json
                            },
 "admin_update_complaint":
-{ Args: { "p_complaint_id": string,"p_resolution_notes"?: string,"p_status": Database["public"]['Enums']["complaint_status"] }; Returns: Json
+{ Args: { "p_assigned_to"?: string,"p_complaint_id": string,"p_resolution_notes"?: string,"p_status": Database["public"]['Enums']["complaint_status"] }; Returns: Json
                            },
 "admin_update_contact_enquiry":
 { Args: { "p_enquiry_id": string,"p_status": string }; Returns: Json
@@ -1153,8 +1327,11 @@ isOneToOne: false
 "block_driver_availability":
 { Args: { "p_end_at": string,"p_reason"?: string,"p_revision": number,"p_start_at": string }; Returns: Json
                            },
+"cancel_ambulance_request":
+{ Args: { "p_idempotency_key"?: string,"p_reason"?: string,"p_request_id": string }; Returns: Json
+                           },
 "cancel_booking":
-{ Args: { "p_booking_id": string,"p_reason"?: string }; Returns: Json
+{ Args: { "p_booking_id": string,"p_idempotency_key"?: string,"p_reason"?: string }; Returns: Json
                            },
 "check_and_increment_rate_limit":
 { Args: { "p_bucket_key": string,"p_max_requests": number,"p_window_seconds": number }; Returns: Json
@@ -1162,14 +1339,26 @@ isOneToOne: false
 "claim_blood_request_broadcast":
 { Args: { "p_force_rebroadcast"?: boolean,"p_request_id": string }; Returns: Json
                            },
+"claim_due_notification_intents":
+{ Args: { "p_batch_size"?: number,"p_notification_ids"?: (string)[],"p_request_id"?: string }; Returns: Json
+                           },
 "cleanup_expired_backend_state":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"confirm_selected_booking":
+{ Args: { "p_idempotency_key"?: string,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_request_id": string,"p_response_id": string,"p_start_at": string }; Returns: Json
+                           },
+"create_ambulance_request":
+{ Args: { "p_destination_address": string,"p_destination_lat": number,"p_destination_lng": number,"p_idempotency_key"?: string,"p_pickup_address": string,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
 "create_booking_and_dispatch_wave":
 { Args: { "p_destination_address": string,"p_destination_lat": number,"p_destination_lng": number,"p_emergency_notes"?: string,"p_patient_name"?: string,"p_patient_phone"?: string,"p_payment_method"?: Database["public"]['Enums']["ride_payment_method"],"p_pickup_address": string,"p_pickup_landmark"?: string,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
 "deactivate_device_token":
 { Args: { "p_fcm_token": string }; Returns: Json
+                           },
+"dispatch_due_booking_notifications_cron":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "dispatch_next_booking_wave":
 { Args: { "p_booking_id": string }; Returns: Json
@@ -1183,8 +1372,23 @@ isOneToOne: false
 "estimate_ambulance_fare":
 { Args: { "p_destination_lat": number,"p_destination_lng": number,"p_pickup_lat": number,"p_pickup_lng": number }; Returns: Json
                            },
+"expire_ambulance_requests":
+{ Args: { "p_batch_size"?: number }; Returns: Json
+                           },
+"expire_single_ambulance_request":
+{ Args: { "p_request_id": string }; Returns: boolean
+                           },
+"finalize_notification_intent_delivery":
+{ Args: { "p_delivery_state": string,"p_device_results"?: Json,"p_fcm_error"?: string,"p_fcm_status": Database["public"]['Enums']["notification_delivery_status"],"p_invalid_tokens"?: (string)[],"p_next_retry_at"?: string,"p_notification_id": string,"p_retry_count"?: number }; Returns: Json
+                           },
 "get_active_ride_tracking":
 { Args: { "p_booking_id": string }; Returns: Json
+                           },
+"get_ambulance_profile":
+{ Args: { "p_response_id": string }; Returns: Json
+                           },
+"get_available_slots":
+{ Args: { "p_booking_id"?: string,"p_from_date"?: string,"p_response_id": string,"p_to_date"?: string }; Returns: Json
                            },
 "get_donation_receipt":
 { Args: { "p_donation_id": string,"p_razorpay_order_id": string }; Returns: Json
@@ -1195,11 +1399,23 @@ isOneToOne: false
 "get_driver_v2_eligibility":
 { Args: { "p_rider_id"?: string }; Returns: Json
                            },
+"get_live_location":
+{ Args: { "p_booking_id": string }; Returns: Json
+                           },
+"get_my_bookings":
+{ Args: { "p_page"?: number,"p_page_size"?: number,"p_status"?: string }; Returns: Json
+                           },
+"get_my_requests":
+{ Args: { "p_page"?: number,"p_page_size"?: number,"p_status"?: Database["public"]['Enums']["v2_request_status"] }; Returns: Json
+                           },
 "get_my_ride_history":
 { Args: { "p_mode"?: string,"p_page"?: number,"p_page_size"?: number,"p_status"?: Database["public"]['Enums']["booking_status"] }; Returns: Json
                            },
 "get_my_session_context":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_request_responses":
+{ Args: { "p_category"?: Database["public"]['Enums']["ambulance_category"],"p_request_id": string,"p_sort"?: string }; Returns: Json
                            },
 "get_rider_eligibility_status":
 { Args: { "p_rider_id"?: string }; Returns: Json
@@ -1218,6 +1434,9 @@ isOneToOne: false
                            },
 "list_facilities":
 { Args: { "p_page"?: number,"p_page_size"?: number }; Returns: Json
+                           },
+"list_incoming_requests":
+{ Args: { "p_page"?: number,"p_page_size"?: number,"p_status"?: Database["public"]['Enums']["v2_response_status"] }; Returns: Json
                            },
 "list_service_cities":
 { Args: { "p_page"?: number,"p_page_size"?: number }; Returns: Json
@@ -1249,8 +1468,14 @@ isOneToOne: false
 "reject_booking_offer":
 { Args: { "p_offer_id": string,"p_reason"?: string }; Returns: Json
                            },
+"reject_request":
+{ Args: { "p_idempotency_key"?: string,"p_reason"?: string,"p_recipient_id": string }; Returns: Json
+                           },
 "request_fare_change":
 { Args: { "p_booking_id": string,"p_proposed_fare_paise": number,"p_reason": string }; Returns: Json
+                           },
+"reschedule_booking":
+{ Args: { "p_booking_id": string,"p_idempotency_key"?: string,"p_revision": number,"p_start_at": string }; Returns: Json
                            },
 "resolve_blood_request_alert_recipients":
 { Args: { "p_include_general_app_users"?: boolean,"p_limit"?: number,"p_request_id": string }; Returns: Json
@@ -1288,6 +1513,9 @@ isOneToOne: false
 "settle_ride_payment_failure":
 { Args: { "p_failure_reason"?: string,"p_raw_payload"?: Json,"p_razorpay_order_id": string,"p_razorpay_payment_id"?: string }; Returns: Json
                            },
+"start_pickup":
+{ Args: { "p_booking_id": string,"p_idempotency_key"?: string }; Returns: Json
+                           },
 "submit_complaint":
 { Args: { "p_booking_id"?: string,"p_category"?: string,"p_description"?: string }; Returns: Json
                            },
@@ -1318,12 +1546,15 @@ isOneToOne: false
 "upsert_rider_location":
 { Args: { "p_accuracy_meters"?: number,"p_heading"?: number,"p_lat": number,"p_lng": number,"p_speed_mps"?: number }; Returns: Json
                            },
+"withdraw_response":
+{ Args: { "p_idempotency_key"?: string,"p_reason"?: string,"p_response_id": string }; Returns: Json
+                           },
 "write_audit_log":
 { Args: { "p_action": string,"p_actor_id": string,"p_actor_role": string,"p_after_state"?: Json,"p_before_state"?: Json,"p_entity_id"?: string,"p_entity_type": string,"p_reason"?: string,"p_request_id"?: string }; Returns: string
                            }
           }
           Enums: {
-            "account_status": "active"|"suspended"|"deactivated","ambulance_category": "basic"|"medium"|"advanced","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","intake_mode": "legacy"|"paused"|"v2","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin"
+            "account_status": "active"|"suspended"|"deactivated","ambulance_category": "basic"|"medium"|"advanced","blood_group": "A+"|"A-"|"B+"|"B-"|"AB+"|"AB-"|"O+"|"O-","blood_request_status": "open"|"in_progress"|"fulfilled"|"cancelled"|"expired","blood_request_urgency": "normal"|"urgent"|"critical","booking_status": "requested"|"offering"|"accepted"|"arrived_at_pickup"|"in_progress"|"completed"|"no_rider_available"|"cancelled_by_user"|"cancelled_by_rider"|"cancelled_by_admin"|"expired"|"confirmed"|"driver_en_route"|"cancelled"|"no_show","commission_ledger_entry_type": "cash_ride_commission"|"online_ride_commission"|"settlement_payment"|"admin_adjustment","commission_settlement_method": "razorpay_online"|"admin_manual","complaint_status": "open"|"in_review"|"resolved"|"dismissed","device_platform": "android"|"ios"|"web","document_verification_status": "pending"|"verified"|"rejected","donation_status": "created"|"authorized"|"captured"|"failed"|"refunded","fare_change_status": "pending"|"approved"|"rejected"|"expired","fare_dispute_status": "none"|"flagged"|"under_review"|"resolved","intake_mode": "legacy"|"paused"|"v2","notification_delivery_status": "pending"|"sent"|"partial"|"failed"|"skipped","offer_status": "pending"|"accepted"|"rejected"|"expired"|"superseded","payment_status": "created"|"authorized"|"captured"|"failed"|"refunded","ride_payment_method": "cash"|"online","rider_approval_status": "pending"|"approved"|"rejected"|"suspended","rider_document_type": "driving_license"|"aadhaar_or_id"|"vehicle_rc"|"vehicle_insurance"|"ambulance_permit"|"profile_photo","sms_delivery_status": "not_applicable"|"pending"|"sent"|"failed"|"skipped","user_role": "user"|"admin","v2_request_status": "created"|"broadcasting"|"collecting"|"no_drivers_available"|"confirmed"|"expired"|"cancelled","v2_response_status": "pending"|"accepted"|"rejected"|"withdrawn"|"selected"|"not_selected"|"expired"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1439,7 +1670,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "account_status": ["active", "suspended", "deactivated"],"ambulance_category": ["basic", "medium", "advanced"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"intake_mode": ["legacy", "paused", "v2"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"]
+            "account_status": ["active", "suspended", "deactivated"],"ambulance_category": ["basic", "medium", "advanced"],"blood_group": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],"blood_request_status": ["open", "in_progress", "fulfilled", "cancelled", "expired"],"blood_request_urgency": ["normal", "urgent", "critical"],"booking_status": ["requested", "offering", "accepted", "arrived_at_pickup", "in_progress", "completed", "no_rider_available", "cancelled_by_user", "cancelled_by_rider", "cancelled_by_admin", "expired", "confirmed", "driver_en_route", "cancelled", "no_show"],"commission_ledger_entry_type": ["cash_ride_commission", "online_ride_commission", "settlement_payment", "admin_adjustment"],"commission_settlement_method": ["razorpay_online", "admin_manual"],"complaint_status": ["open", "in_review", "resolved", "dismissed"],"device_platform": ["android", "ios", "web"],"document_verification_status": ["pending", "verified", "rejected"],"donation_status": ["created", "authorized", "captured", "failed", "refunded"],"fare_change_status": ["pending", "approved", "rejected", "expired"],"fare_dispute_status": ["none", "flagged", "under_review", "resolved"],"intake_mode": ["legacy", "paused", "v2"],"notification_delivery_status": ["pending", "sent", "partial", "failed", "skipped"],"offer_status": ["pending", "accepted", "rejected", "expired", "superseded"],"payment_status": ["created", "authorized", "captured", "failed", "refunded"],"ride_payment_method": ["cash", "online"],"rider_approval_status": ["pending", "approved", "rejected", "suspended"],"rider_document_type": ["driving_license", "aadhaar_or_id", "vehicle_rc", "vehicle_insurance", "ambulance_permit", "profile_photo"],"sms_delivery_status": ["not_applicable", "pending", "sent", "failed", "skipped"],"user_role": ["user", "admin"],"v2_request_status": ["created", "broadcasting", "collecting", "no_drivers_available", "confirmed", "expired", "cancelled"],"v2_response_status": ["pending", "accepted", "rejected", "withdrawn", "selected", "not_selected", "expired"]
           }
         }
 } as const

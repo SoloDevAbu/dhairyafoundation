@@ -138,6 +138,7 @@ export const adminUpdateComplaintSchema = z
     complaint_id: uuidSchema,
     status: z.enum(ADMIN_COMPLAINT_STATUSES),
     resolution_notes: optionalTrimmedString(1000, "Resolution notes"),
+    assigned_to: uuidSchema.nullable().optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

@@ -6,7 +6,17 @@ import {
   INTAKE_MODES,
   RIDER_APPROVAL_STATUSES,
   RIDE_PAYMENT_METHODS,
+  V2_BOOKING_STATUSES,
 } from "../constants/domain"
+import {
+  facilityCodeSchema,
+  serviceCityCodeSchema,
+} from "./ambulance-v2"
+import {
+  isoOffsetDatetimeSchema,
+  localIsoDateSchema,
+  v2RequestStatusSchema,
+} from "./booking-v2"
 import {
   bloodGroupSchema,
   commissionRateBpsSchema,
@@ -29,6 +39,7 @@ export const ADMIN_BOOKING_SORT_FIELDS = [
   "agreed_fare_paise",
   "completed_at",
   "status",
+  "scheduled_start_at",
 ] as const
 export type AdminBookingSortField = (typeof ADMIN_BOOKING_SORT_FIELDS)[number]
 
@@ -223,6 +234,9 @@ export const adminUpdateServiceSettingsSchema = z
     turnaround_minutes: z.number().int().min(0).max(240).optional(),
     planning_speed_kmh: z.number().finite().gt(0).max(200).optional(),
     earliest_pickup_departure_minutes: z.number().int().min(0).max(360).optional(),
+    request_expiry_seconds: z.number().int().min(60).max(86400).optional(),
+    request_rate_limit_max: z.number().int().min(1).max(100).optional(),
+    request_rate_limit_window_seconds: z.number().int().min(60).max(3600).optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -301,6 +315,8 @@ export const adminListRidersSchema = z
     approval_status: z.enum(RIDER_APPROVAL_STATUSES).nullable().optional(),
     is_online: z.boolean().nullable().optional(),
     is_dues_blocked: z.boolean().nullable().optional(),
+    city_id: uuidSchema.nullable().optional(),
+    requests_enabled: z.boolean().nullable().optional(),
     search: optionalSearchField(120),
     sort_by: z.enum(ADMIN_RIDER_SORT_FIELDS).default("created_at"),
     sort_dir: z.enum(["asc", "desc"]).default("desc"),
@@ -320,12 +336,18 @@ export type AdminListRidersInput = z.infer<typeof adminListRidersSchema>
  */
 export const adminListBookingsSchema = z
   .object({
-    status: z.enum(BOOKING_STATUSES).nullable().optional(),
+    status: z
+      .union([z.enum(BOOKING_STATUSES), z.enum(V2_BOOKING_STATUSES)])
+      .nullable()
+      .optional(),
     payment_method: z.enum(RIDE_PAYMENT_METHODS).nullable().optional(),
     fare_dispute_status: z.enum(FARE_DISPUTE_STATUSES).nullable().optional(),
     only_fare_mismatch: z.boolean().default(false),
     from_date: optionalIsoTimestampField,
     to_date: optionalIsoTimestampField,
+    city_id: uuidSchema.nullable().optional(),
+    rider_id: uuidSchema.nullable().optional(),
+    date: localIsoDateSchema.nullable().optional(),
     search: optionalSearchField(120),
     sort_by: z.enum(ADMIN_BOOKING_SORT_FIELDS).default("created_at"),
     sort_dir: z.enum(["asc", "desc"]).default("desc"),
@@ -396,4 +418,242 @@ export const adminListOperationsQueueSchema = z
   })
 export type AdminListOperationsQueueInput = z.infer<
   typeof adminListOperationsQueueSchema
+>
+
+// ----------------------------------------------------------------------------
+// Phase 19: Admin City/Facility Management, Request Monitoring, No-Show & Funnel
+// ----------------------------------------------------------------------------
+
+const geoJsonLngLatSchema = z.tuple([
+  z.number().finite().min(-180).max(180),
+  z.number().finite().min(-90).max(90),
+])
+
+const geoJsonLinearRingSchema = z
+  .array(geoJsonLngLatSchema)
+  .min(4, "Polygon ring must contain at least 4 coordinates")
+  .refine((ring) => {
+    const first = ring[0]
+    const last = ring[ring.length - 1]
+    return first && last && first[0] === last[0] && first[1] === last[1]
+  }, "Polygon ring must be closed (first and last coordinate must match)")
+
+export const geoJsonPolygonSchema = z
+  .object({
+    type: z.literal("Polygon"),
+    coordinates: z.array(geoJsonLinearRingSchema).min(1),
+  })
+  .strict()
+
+export const geoJsonMultiPolygonSchema = z
+  .object({
+    type: z.literal("MultiPolygon"),
+    coordinates: z.array(z.array(geoJsonLinearRingSchema).min(1)).min(1),
+  })
+  .strict()
+
+export const geoJsonBoundarySchema = z.discriminatedUnion("type", [
+  geoJsonPolygonSchema,
+  geoJsonMultiPolygonSchema,
+])
+export type GeoJsonBoundary = z.infer<typeof geoJsonBoundarySchema>
+
+export const adminManageServiceCitySchema = z
+  .object({
+    city_id: uuidSchema.nullable().optional(),
+    code: serviceCityCodeSchema.nullable().optional(),
+    label: z
+      .string()
+      .trim()
+      .min(2, "City label must be at least 2 characters")
+      .max(100, "City label must be 100 characters or fewer")
+      .nullable()
+      .optional(),
+    boundary_geojson: geoJsonBoundarySchema.nullable().optional(),
+    is_active: z.boolean().nullable().optional(),
+    idempotency_key: uuidSchema.nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.city_id) {
+      if (!data.code) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["code"],
+          message: "code is required when creating a service city",
+        })
+      }
+      if (!data.label) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["label"],
+          message: "label is required when creating a service city",
+        })
+      }
+      if (!data.boundary_geojson) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["boundary_geojson"],
+          message: "boundary_geojson is required when creating a service city",
+        })
+      }
+    } else if (
+      data.code == null &&
+      data.label == null &&
+      data.boundary_geojson == null &&
+      data.is_active == null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: [],
+        message:
+          "At least one field must be provided when updating a service city",
+      })
+    }
+  })
+export type AdminManageServiceCityInput = z.infer<
+  typeof adminManageServiceCitySchema
+>
+
+export const adminManageFacilitySchema = z
+  .object({
+    facility_id: uuidSchema.nullable().optional(),
+    code: facilityCodeSchema.nullable().optional(),
+    label: z
+      .string()
+      .trim()
+      .min(2, "Facility label must be at least 2 characters")
+      .max(100, "Facility label must be 100 characters or fewer")
+      .nullable()
+      .optional(),
+    is_active: z.boolean().nullable().optional(),
+    idempotency_key: uuidSchema.nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.facility_id) {
+      if (!data.code) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["code"],
+          message: "code is required when creating a facility",
+        })
+      }
+      if (!data.label) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["label"],
+          message: "label is required when creating a facility",
+        })
+      }
+    } else if (
+      data.code == null &&
+      data.label == null &&
+      data.is_active == null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: [],
+        message: "At least one field must be provided when updating a facility",
+      })
+    }
+  })
+export type AdminManageFacilityInput = z.infer<
+  typeof adminManageFacilitySchema
+>
+
+export const adminListRequestsSchema = z
+  .object({
+    city_id: uuidSchema.nullable().optional(),
+    status: v2RequestStatusSchema.nullable().optional(),
+    date: localIsoDateSchema.nullable().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(DEFAULT_OPERATIONAL_CONFIG.MAX_PAGE_SIZE)
+      .default(DEFAULT_OPERATIONAL_CONFIG.DEFAULT_PAGE_SIZE),
+  })
+  .strict()
+export type AdminListRequestsInput = z.infer<typeof adminListRequestsSchema>
+
+export const NO_SHOW_CONTACT_CHANNELS = [
+  "phone",
+  "sms",
+  "in_app",
+  "other",
+] as const
+export type NoShowContactChannel = (typeof NO_SHOW_CONTACT_CHANNELS)[number]
+
+export const noShowContactAttemptSchema = z
+  .object({
+    channel: z.enum(NO_SHOW_CONTACT_CHANNELS),
+    outcome: z
+      .string()
+      .trim()
+      .min(2, "Contact outcome must be at least 2 characters")
+      .max(200, "Contact outcome must be 200 characters or fewer"),
+    attempted_at: isoOffsetDatetimeSchema.optional(),
+  })
+  .strict()
+export type NoShowContactAttempt = z.infer<typeof noShowContactAttemptSchema>
+
+export const noShowEvidenceSchema = z
+  .object({
+    contact_attempts: z
+      .array(noShowContactAttemptSchema)
+      .min(1, "At least one documented contact attempt is required")
+      .max(20, "Maximum 20 contact attempts allowed"),
+    notes: z
+      .string()
+      .trim()
+      .min(5, "No-show notes must be at least 5 characters")
+      .max(1000, "No-show notes must be 1000 characters or fewer"),
+  })
+  .strict()
+export type NoShowEvidence = z.infer<typeof noShowEvidenceSchema>
+
+export const adminRecordNoShowSchema = z
+  .object({
+    booking_id: uuidSchema,
+    evidence: noShowEvidenceSchema,
+    idempotency_key: uuidSchema.nullable().optional(),
+  })
+  .strict()
+export type AdminRecordNoShowInput = z.infer<typeof adminRecordNoShowSchema>
+
+export const adminV2FunnelMetricsQuerySchema = z
+  .object({
+    from_date: localIsoDateSchema.nullable().optional(),
+    to_date: localIsoDateSchema.nullable().optional(),
+    city_id: uuidSchema.nullable().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.from_date || !data.to_date) {
+      return
+    }
+    if (data.from_date > data.to_date) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["from_date"],
+        message: "from_date must be less than or equal to to_date",
+      })
+      return
+    }
+    const diffDays =
+      (Date.parse(`${data.to_date}T00:00:00Z`) -
+        Date.parse(`${data.from_date}T00:00:00Z`)) /
+      (24 * 60 * 60 * 1000)
+    if (diffDays > 366) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["to_date"],
+        message: "Date range cannot exceed 366 days",
+      })
+    }
+  })
+export type AdminV2FunnelMetricsQuery = z.infer<
+  typeof adminV2FunnelMetricsQuerySchema
 >

@@ -24,3 +24,20 @@ Verified against hosted Supabase dev (`noopwaopgqhfbreuooli`, `APP_ENV=staging`,
 - **`supabase/tests/integration/payments_and_donations.test.ts`:** Reconciled 20,000-paise captured online payment splitting into `400` paise commission and `19,600` paise rider net.
 
 Formal production backup and PITR restore drill evidence remains scheduled for Phase 22 cutover per [migration roadmap](migration-roadmap.md).
+
+## Phase 19 Pre-Cutover Retirement Inventory & Release Readiness
+
+Backend Phases 11–19 complete all V2 schema, scheduling, discovery, response, confirmation, journey, payment, admin operations, and reliability telemetry contracts while keeping `service_settings.intake_mode = 'legacy'` until Phase 20–22 client rollout:
+
+- **Legacy dispatch surfaces staged for retirement after Phase 22 cutover & zero-open-offer drain:**
+  - `create-booking` Edge Function, `create_booking_and_dispatch_wave` RPC, and `dispatch_next_booking_wave` RPC (superseded by `create_ambulance_request`).
+  - `respond-booking-offer` Edge Function, `accept_booking_offer` RPC, and `reject_booking_offer` RPC (superseded by `accept_request`, `reject_request`, and `withdraw_response`).
+  - `process_expired_booking_offers` RPC and `dhairya-expire-booking-offers` `pg_cron` job (superseded by `expire_ambulance_requests` and `dhairya-expire-ambulance-requests`).
+  - `admin-assign-rider` Edge Function and `admin_assign_or_reassign_rider` RPC (superseded by V2 staff escalation without unilateral driver selection).
+  - Global-rate `estimate_ambulance_fare` RPC for V2 routes (superseded by per-driver frozen quotes on `driver_responses` and `get_request_responses`).
+- **Preserved operational & non-ambulance surfaces across cutover and retirement:**
+  - `bookings`, `booking_events`, `booking_offers` historical read/status decoding (`decodeBookingRecord`) and `cancel_booking` legacy branch.
+  - `ride_payments`, `rider_commission_settlements`, `rider_commission_ledger`, `fare_change_requests`, `ride_feedback`, `complaints`, and `audit_logs`.
+  - Public monetary `donations` & 80G receipt issuance (`create-donation-order`, `razorpay-webhook`, `reconcile-razorpay-order`, `get_donation_receipt`), `blood_donors` (`public-blood-donor-register`), `blood_requests` (`public-blood-request`, `admin-broadcast-blood-request`, `admin_update_blood_request`), and `contact_enquiries` (`public-contact-enquiry`).
+- **Phase 19 Admin & Reliability Controls Added:**
+  - `admin_manage_service_city`, `admin_manage_facility`, `admin_list_requests`, `admin_record_no_show`, `admin_get_v2_funnel_metrics`, extended `admin_list_bookings`, `admin_list_riders`, `admin_set_rider_status`, `admin_update_account_status`, `admin_update_complaint`, and `admin_get_dashboard_stats` (`v2` summary).

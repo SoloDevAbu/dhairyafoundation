@@ -8,9 +8,15 @@ import {
   adminListBookingsSchema,
   adminListFinancialRecordsSchema,
   adminListOperationsQueueSchema,
+  adminListRequestsSchema,
   adminListRidersSchema,
+  adminManageFacilitySchema,
+  adminManageServiceCitySchema,
+  adminRecordNoShowSchema,
   adminUpdateServiceSettingsSchema,
+  adminV2FunnelMetricsQuerySchema,
 } from "../schemas/admin"
+import { adminUpdateComplaintSchema } from "../schemas/fare-feedback"
 
 const VALID_UUID = "11111111-1111-4111-8111-111111111111"
 
@@ -104,11 +110,25 @@ describe("adminUpdateServiceSettingsSchema", () => {
       turnaround_minutes: 30,
       planning_speed_kmh: 40,
       earliest_pickup_departure_minutes: 60,
+      request_expiry_seconds: 900,
+      request_rate_limit_max: 10,
+      request_rate_limit_window_seconds: 600,
     })
     expect(full.city_name).toBe("Silchar")
     expect(full.ngo_pan).toBeNull()
     expect(full.intake_mode).toBe("paused")
     expect(full.slot_grid_minutes).toBe(30)
+    expect(full.request_expiry_seconds).toBe(900)
+    expect(
+      adminUpdateServiceSettingsSchema.safeParse({
+        request_expiry_seconds: 30,
+      }).success,
+    ).toBe(false)
+    expect(
+      adminUpdateServiceSettingsSchema.safeParse({
+        request_rate_limit_max: 0,
+      }).success,
+    ).toBe(false)
     expect(
       adminUpdateServiceSettingsSchema.safeParse({
         slot_grid_minutes: 25,
@@ -366,6 +386,160 @@ describe("adminListOperationsQueueSchema", () => {
         queue_type: "audit_logs",
         from_date: "2026-12-15T00:00:00Z",
         to_date: "2026-12-10T00:00:00Z",
+      }).success,
+    ).toBe(false)
+  })
+})
+
+describe("Phase 19 admin V2 schemas", () => {
+  it("validates adminManageServiceCitySchema for create, update & closed GeoJSON boundaries", () => {
+    const created = adminManageServiceCitySchema.parse({
+      code: " Nashik ",
+      label: "Nashik",
+      boundary_geojson: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [73.7, 19.9],
+            [73.9, 19.9],
+            [73.9, 20.1],
+            [73.7, 20.1],
+            [73.7, 19.9],
+          ],
+        ],
+      },
+    })
+    expect(created.code).toBe("nashik")
+    expect(created.label).toBe("Nashik")
+
+    const updated = adminManageServiceCitySchema.parse({
+      city_id: VALID_UUID,
+      is_active: false,
+    })
+    expect(updated.is_active).toBe(false)
+
+    // Unclosed polygon ring rejected
+    expect(
+      adminManageServiceCitySchema.safeParse({
+        code: "nashik",
+        label: "Nashik",
+        boundary_geojson: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [73.7, 19.9],
+              [73.9, 19.9],
+              [73.9, 20.1],
+              [73.7, 20.1],
+            ],
+          ],
+        },
+      }).success,
+    ).toBe(false)
+
+    // Empty update rejected
+    expect(
+      adminManageServiceCitySchema.safeParse({
+        city_id: VALID_UUID,
+      }).success,
+    ).toBe(false)
+  })
+
+  it("validates adminManageFacilitySchema for create and update", () => {
+    const created = adminManageFacilitySchema.parse({
+      code: " Neonatal_Care ",
+      label: "Neonatal Care",
+    })
+    expect(created.code).toBe("neonatal_care")
+
+    expect(
+      adminManageFacilitySchema.safeParse({
+        facility_id: VALID_UUID,
+        is_active: false,
+      }).success,
+    ).toBe(true)
+
+    expect(
+      adminManageFacilitySchema.safeParse({
+        facility_id: VALID_UUID,
+      }).success,
+    ).toBe(false)
+  })
+
+  it("validates adminListRequestsSchema, extended adminListBookingsSchema & adminListRidersSchema", () => {
+    const reqList = adminListRequestsSchema.parse({
+      city_id: VALID_UUID,
+      status: "collecting",
+      date: "2026-12-24",
+    })
+    expect(reqList.date).toBe("2026-12-24")
+    expect(reqList.page).toBe(1)
+
+    const v2Bookings = adminListBookingsSchema.parse({
+      status: "driver_en_route",
+      city_id: VALID_UUID,
+      rider_id: VALID_UUID,
+      date: "2026-12-24",
+      sort_by: "scheduled_start_at",
+    })
+    expect(v2Bookings.status).toBe("driver_en_route")
+    expect(v2Bookings.sort_by).toBe("scheduled_start_at")
+
+    const v2Riders = adminListRidersSchema.parse({
+      city_id: VALID_UUID,
+      requests_enabled: true,
+    })
+    expect(v2Riders.city_id).toBe(VALID_UUID)
+    expect(v2Riders.requests_enabled).toBe(true)
+  })
+
+  it("validates adminRecordNoShowSchema, adminUpdateComplaintSchema & adminV2FunnelMetricsQuerySchema", () => {
+    const noShow = adminRecordNoShowSchema.parse({
+      booking_id: VALID_UUID,
+      evidence: {
+        contact_attempts: [
+          {
+            channel: "phone",
+            outcome: "No answer after 3 rings",
+            attempted_at: "2026-12-24T10:05:00+05:30",
+          },
+        ],
+        notes: "Patient unreachable for 15 minutes at pickup point.",
+      },
+      idempotency_key: VALID_UUID,
+    })
+    expect(noShow.evidence.contact_attempts).toHaveLength(1)
+
+    expect(
+      adminRecordNoShowSchema.safeParse({
+        booking_id: VALID_UUID,
+        evidence: {
+          contact_attempts: [],
+          notes: "No contact attempts",
+        },
+      }).success,
+    ).toBe(false)
+
+    expect(
+      adminUpdateComplaintSchema.parse({
+        complaint_id: VALID_UUID,
+        status: "in_review",
+        assigned_to: VALID_UUID,
+      }).assigned_to,
+    ).toBe(VALID_UUID)
+
+    expect(
+      adminV2FunnelMetricsQuerySchema.parse({
+        from_date: "2026-12-01",
+        to_date: "2026-12-24",
+        city_id: VALID_UUID,
+      }).from_date,
+    ).toBe("2026-12-01")
+
+    expect(
+      adminV2FunnelMetricsQuerySchema.safeParse({
+        from_date: "2026-12-24",
+        to_date: "2026-12-01",
       }).success,
     ).toBe(false)
   })
