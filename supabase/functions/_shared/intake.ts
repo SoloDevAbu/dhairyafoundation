@@ -72,3 +72,27 @@ export async function assertEdgeLegacyOfferResponseEnabled(
     );
   }
 }
+
+/**
+ * Enforces the Edge-layer gate for V2 ambulance request creation.
+ * Only `v2` permits new requests via `create-ambulance-request`.
+ */
+export async function assertEdgeV2IntakeEnabled(
+  serviceClient: SupabaseClient,
+): Promise<void> {
+  const mode = await getServiceIntakeMode(serviceClient);
+  if (mode === "paused") {
+    throw new AppError(
+      ERROR_CODES.INTAKE_PAUSED,
+      "Ambulance request intake is temporarily paused. Please call the emergency helpline for assistance.",
+      409,
+    );
+  }
+  if (mode === "legacy") {
+    throw new AppError(
+      ERROR_CODES.CLIENT_UPGRADE_REQUIRED,
+      "V2 ambulance request intake is not enabled yet.",
+      409,
+    );
+  }
+}

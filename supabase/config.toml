@@ -125,3 +125,15 @@ verify_jwt = false
 
 [functions.upload-ambulance-photo]
 verify_jwt = false
+
+[functions.create-ambulance-request]
+verify_jwt = false
+
+[functions.deliver-booking-notifications]
+verify_jwt = false
+
+[functions.get-request-responses]
+verify_jwt = false
+
+[functions.get-ambulance-profile]
+verify_jwt = false
