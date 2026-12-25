@@ -15,16 +15,36 @@ import {
 import {
   acceptV2RequestSchema,
   bookingTransitionSchema,
+  cancelAmbulanceRequestSchema,
+  cancelV2BookingSchema,
   confirmSelectedBookingSchema,
   createAmbulanceRequestSchema,
   decodeBookingRecord,
   decodeLegacyBookingStatus,
   decodeLegacyOfferStatus,
+  deliverBookingNotificationsSchema,
+  getAmbulanceProfileQuerySchema,
   getAvailableSlotsSchema,
+  getLiveLocationSchema,
+  getRequestResponsesQuerySchema,
   intakeModeSchema,
+  listIncomingRequestsQuerySchema,
+  myBookingsQuerySchema,
+  myRequestsQuerySchema,
+  rejectV2RequestSchema,
   rescheduleV2BookingSchema,
+  startPickupSchema,
+  v2AmbulanceProfileSchema,
+  v2AmbulanceRequestRecordSchema,
+  v2AvailableSlotSchema,
+  v2AvailableSlotsResultSchema,
+  v2BookingConfirmationResultSchema,
   v2ComparisonCardSchema,
+  v2IncomingRequestItemSchema,
+  v2LiveLocationResultSchema,
+  v2RequestResponsesResultSchema,
   v2RequestTransitionSchema,
+  v2RescheduleResultSchema,
   v2ResponseTransitionSchema,
   v2UpdateRideStatusSchema,
   withdrawV2ResponseSchema,
@@ -218,6 +238,93 @@ describe("Phase 11.3 versioned contracts & legacy decoding", () => {
     expect(reqInput.pickup.address).toBe("Shivajinagar, Pune")
 
     expect(
+      cancelAmbulanceRequestSchema.parse({
+        request_id: UUID_1,
+        reason: "  User found transport  ",
+        idempotency_key: UUID_2,
+      }),
+    ).toEqual({
+      request_id: UUID_1,
+      reason: "User found transport",
+      idempotency_key: UUID_2,
+    })
+
+    expect(
+      listIncomingRequestsQuerySchema.parse({
+        status: "pending",
+        page: "2",
+        page_size: "10",
+      }),
+    ).toEqual({
+      status: "pending",
+      page: 2,
+      page_size: 10,
+    })
+
+    expect(
+      myRequestsQuerySchema.parse({
+        status: "collecting",
+      }),
+    ).toEqual({
+      status: "collecting",
+      page: 1,
+      page_size: 20,
+    })
+
+    expect(
+      deliverBookingNotificationsSchema.parse({
+        batch_size: 25,
+        request_id: UUID_1,
+      }),
+    ).toEqual({
+      batch_size: 25,
+      request_id: UUID_1,
+    })
+
+    const reqRecord = v2AmbulanceRequestRecordSchema.parse({
+      contract_version: "v2",
+      id: UUID_1,
+      user_id: UUID_2,
+      city_id: UUID_3,
+      pickup_lat: 18.5204,
+      pickup_lng: 73.8567,
+      pickup_address: "Shivajinagar, Pune",
+      pickup_coarse_label: "Pune",
+      destination_lat: 19.076,
+      destination_lng: 72.8777,
+      destination_address: "KEM Hospital, Mumbai",
+      destination_coarse_label: "Mumbai",
+      distance_metres: 148500,
+      status: "collecting",
+      expires_at: "2026-12-24T12:15:00+05:30",
+      created_at: "2026-12-24T12:00:00+05:30",
+      updated_at: "2026-12-24T12:00:00+05:30",
+    })
+    expect(reqRecord.status).toBe("collecting")
+
+    const inboxItem = v2IncomingRequestItemSchema.parse({
+      recipient_id: UUID_1,
+      request_id: UUID_2,
+      pickup_coarse_label: "Pune",
+      destination_coarse_label: "Mumbai",
+      distance_metres: 150000,
+      rate_paise_per_km: 2000,
+      estimated_fare_paise: 300000,
+      expires_at: "2026-12-24T12:15:00+05:30",
+      response_status: "pending",
+      request_status: "collecting",
+      invited_at: "2026-12-24T12:00:00+05:30",
+    })
+    expect(inboxItem.estimated_fare_paise).toBe(300000)
+    // Inbox item must reject private owner address fields
+    expect(
+      v2IncomingRequestItemSchema.safeParse({
+        ...inboxItem,
+        pickup_address: "Flat 402, Secret Street, Pune",
+      }).success,
+    ).toBe(false)
+
+    expect(
       acceptV2RequestSchema.safeParse({
         recipient_id: UUID_1,
         expected_rate_paise_per_km: 1500,
@@ -231,7 +338,53 @@ describe("Phase 11.3 versioned contracts & legacy decoding", () => {
     ).toBe(false)
 
     expect(
-      withdrawV2ResponseSchema.safeParse({ response_id: UUID_2 }).success,
+      rejectV2RequestSchema.parse({
+        recipient_id: UUID_1,
+        reason: "  Busy with maintenance  ",
+        idempotency_key: UUID_2,
+      }),
+    ).toEqual({
+      recipient_id: UUID_1,
+      reason: "Busy with maintenance",
+      idempotency_key: UUID_2,
+    })
+
+    expect(
+      withdrawV2ResponseSchema.parse({
+        response_id: UUID_2,
+        reason: "  ",
+      }),
+    ).toEqual({
+      response_id: UUID_2,
+      reason: null,
+    })
+
+    expect(
+      getRequestResponsesQuerySchema.parse({
+        request_id: UUID_1,
+      }),
+    ).toEqual({
+      request_id: UUID_1,
+      sort: "accepted_at",
+    })
+    expect(
+      getRequestResponsesQuerySchema.safeParse({
+        request_id: UUID_1,
+        category: "medium",
+        sort: "rating_desc",
+      }).success,
+    ).toBe(true)
+    expect(
+      getRequestResponsesQuerySchema.safeParse({
+        request_id: UUID_1,
+        sort: "invalid_sort",
+      }).success,
+    ).toBe(false)
+
+    expect(
+      getAmbulanceProfileQuerySchema.safeParse({
+        response_id: UUID_2,
+      }).success,
     ).toBe(true)
 
     const card = v2ComparisonCardSchema.parse({
@@ -249,6 +402,26 @@ describe("Phase 11.3 versioned contracts & legacy decoding", () => {
       expires_at: "2026-12-24T12:15:00+05:30",
     })
     expect(card.category).toBe("advanced")
+
+    expect(
+      v2RequestResponsesResultSchema.safeParse({
+        request_id: UUID_1,
+        request_status: "collecting",
+        distance_metres: 150000,
+        expires_at: "2026-12-24T12:15:00+05:30",
+        items: [{ ...card, accepted_at: "2026-12-24T12:02:00+05:30" }],
+      }).success,
+    ).toBe(true)
+
+    expect(
+      v2AmbulanceProfileSchema.safeParse({
+        ...card,
+        request_id: UUID_1,
+        distance_metres: 150000,
+        ambulance_model: "Force Traveller",
+        accepted_at: "2026-12-24T12:02:00+05:30",
+      }).success,
+    ).toBe(true)
 
     // Comparison card must reject extra private contact fields
     expect(
@@ -268,10 +441,37 @@ describe("Phase 11.3 versioned contracts & legacy decoding", () => {
     expect(
       getAvailableSlotsSchema.safeParse({
         response_id: UUID_2,
+      }).success,
+    ).toBe(true)
+    expect(
+      getAvailableSlotsSchema.safeParse({
+        response_id: UUID_2,
         from_date: "2026-12-27",
         to_date: "2026-12-26",
       }).success,
     ).toBe(false)
+
+    expect(
+      v2AvailableSlotSchema.safeParse({
+        start_at: "2026-12-25T09:30:00+05:30",
+        expected_end_at: "2026-12-25T13:30:00+05:30",
+      }).success,
+    ).toBe(true)
+    expect(
+      v2AvailableSlotsResultSchema.safeParse({
+        response_id: UUID_2,
+        request_id: UUID_1,
+        timezone: "Asia/Kolkata",
+        horizon_days: 30,
+        distance_metres: 150000,
+        slots: [
+          {
+            start_at: "2026-12-25T09:30:00+05:30",
+            expected_end_at: "2026-12-25T13:30:00+05:30",
+          },
+        ],
+      }).success,
+    ).toBe(true)
 
     expect(
       confirmSelectedBookingSchema.safeParse({
@@ -302,6 +502,130 @@ describe("Phase 11.3 versioned contracts & legacy decoding", () => {
         booking_id: UUID_3,
         next_status: "completed",
         rider_reported_fare_paise: 270000,
+      }).success,
+    ).toBe(true)
+
+    expect(
+      startPickupSchema.parse({
+        booking_id: UUID_3,
+        idempotency_key: UUID_1,
+      }),
+    ).toEqual({
+      booking_id: UUID_3,
+      idempotency_key: UUID_1,
+    })
+
+    expect(
+      getLiveLocationSchema.parse({
+        booking_id: UUID_3,
+      }),
+    ).toEqual({
+      booking_id: UUID_3,
+    })
+
+    expect(
+      v2LiveLocationResultSchema.safeParse({
+        booking_id: UUID_3,
+        status: "driver_en_route",
+        tracking_active: true,
+        latitude: 18.5204,
+        longitude: 73.8567,
+        heading: 90,
+        speed_mps: 8.2,
+        accuracy_meters: 10,
+        updated_at: "2026-12-25T09:15:00.000Z",
+        is_stale: false,
+        stale_after_seconds: 60,
+      }).success,
+    ).toBe(true)
+
+    expect(
+      v2LiveLocationResultSchema.safeParse({
+        booking_id: UUID_3,
+        status: "completed",
+        tracking_active: false,
+        latitude: null,
+        longitude: null,
+        heading: null,
+        speed_mps: null,
+        accuracy_meters: null,
+        updated_at: null,
+        is_stale: null,
+        stale_after_seconds: 60,
+      }).success,
+    ).toBe(true)
+
+    expect(
+      myBookingsQuerySchema.parse({
+        status: "confirmed",
+      }),
+    ).toEqual({
+      status: "confirmed",
+      page: 1,
+      page_size: 20,
+    })
+
+    expect(
+      cancelV2BookingSchema.safeParse({
+        booking_id: UUID_3,
+        reason: "   ",
+      }).success,
+    ).toBe(false)
+
+    expect(
+      cancelV2BookingSchema.parse({
+        booking_id: UUID_3,
+        reason: "  Plans changed  ",
+        idempotency_key: UUID_1,
+      }),
+    ).toEqual({
+      booking_id: UUID_3,
+      reason: "Plans changed",
+      idempotency_key: UUID_1,
+    })
+
+    const sampleV2Booking = {
+      contract_version: "v2" as const,
+      id: UUID_3,
+      booking_code: "DF-20261224-CONF01",
+      user_id: UUID_1,
+      assigned_rider_id: UUID_2,
+      request_id: UUID_4,
+      selected_response_id: UUID_5,
+      ambulance_id: "66666666-6666-4666-8666-666666666666",
+      city_id: "77777777-7777-4777-8777-777777777777",
+      dispatch_mode: "user_selected" as const,
+      status: "confirmed" as const,
+      payment_method: "cash" as const,
+      ride_payment_status: null,
+      scheduled_start_at: "2026-12-25T10:00:00+05:30",
+      expected_end_at: "2026-12-25T11:30:00+05:30",
+      schedule_revision: 1,
+      estimated_distance_meters: 150000,
+      estimated_fare_paise: 300000,
+      agreed_fare_paise: 300000,
+      commission_rate_bps_snapshot: 200,
+      commission_amount_paise: 6000,
+      commission_settled: false,
+      created_at: "2026-12-24T08:00:00.000Z",
+      updated_at: "2026-12-24T08:00:00.000Z",
+    }
+
+    expect(
+      v2BookingConfirmationResultSchema.safeParse({
+        booking: sampleV2Booking,
+        request_status: "confirmed",
+        selected_response_id: UUID_5,
+        notification_intent_ids: [UUID_1],
+      }).success,
+    ).toBe(true)
+
+    expect(
+      v2RescheduleResultSchema.safeParse({
+        booking: { ...sampleV2Booking, schedule_revision: 2 },
+        previous_revision: 1,
+        schedule_revision: 2,
+        notification_intent_ids: [UUID_1, UUID_2],
       }).success,
     ).toBe(true)
   })

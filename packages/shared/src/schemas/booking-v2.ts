@@ -96,6 +96,16 @@ export type CreateAmbulanceRequestInput = z.infer<
 export const cancelAmbulanceRequestSchema = z
   .object({
     request_id: uuidSchema,
+    reason: z
+      .union([
+        z.null(),
+        z
+          .string()
+          .trim()
+          .max(500, "Cancellation reason must be 500 characters or fewer")
+          .transform((v) => (v.length === 0 ? null : v)),
+      ])
+      .optional(),
     idempotency_key: uuidSchema.optional(),
   })
   .strict()
@@ -103,23 +113,60 @@ export type CancelAmbulanceRequestInput = z.infer<
   typeof cancelAmbulanceRequestSchema
 >
 
+export const listIncomingRequestsQuerySchema = z
+  .object({
+    status: v2ResponseStatusSchema.nullable().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict()
+export type ListIncomingRequestsQuery = z.infer<
+  typeof listIncomingRequestsQuerySchema
+>
+
+export const myRequestsQuerySchema = z
+  .object({
+    status: v2RequestStatusSchema.nullable().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict()
+export type MyRequestsQuery = z.infer<typeof myRequestsQuerySchema>
+
+export const deliverBookingNotificationsSchema = z
+  .object({
+    batch_size: z.coerce.number().int().min(1).max(100).default(50),
+    request_id: uuidSchema.nullable().optional(),
+    notification_ids: z.array(uuidSchema).max(100).nullable().optional(),
+  })
+  .strict()
+export type DeliverBookingNotificationsInput = z.infer<
+  typeof deliverBookingNotificationsSchema
+>
+
 export const v2AmbulanceRequestRecordSchema = z
   .object({
     contract_version: z.literal("v2").default("v2"),
     id: uuidSchema,
     user_id: uuidSchema,
-    pickup_city_id: uuidSchema,
+    city_id: uuidSchema,
+    city_code: z.string().trim().min(1).optional(),
+    city_label: z.string().trim().min(1).optional(),
     pickup_lat: z.number().finite().min(-90).max(90),
     pickup_lng: z.number().finite().min(-180).max(180),
     pickup_address: z.string().trim().min(1),
+    pickup_coarse_label: z.string().trim().min(1),
     destination_lat: z.number().finite().min(-90).max(90),
     destination_lng: z.number().finite().min(-180).max(180),
     destination_address: z.string().trim().min(1),
-    coarse_pickup_label: z.string().trim().min(1),
-    coarse_destination_label: z.string().trim().min(1),
+    destination_coarse_label: z.string().trim().min(1),
     distance_metres: z.number().int().positive(),
     status: v2RequestStatusSchema,
     expires_at: isoOffsetDatetimeSchema,
+    cancelled_at: isoOffsetDatetimeSchema.nullable().optional(),
+    cancellation_reason: z.string().nullable().optional(),
+    recipient_count: z.number().int().min(0).optional(),
+    accepted_count: z.number().int().min(0).optional(),
     emergency_phone: z.string().trim().min(1).optional(),
     booking_id: uuidSchema.nullable().optional(),
     created_at: isoOffsetDatetimeSchema,
@@ -134,13 +181,15 @@ export const v2IncomingRequestItemSchema = z
   .object({
     recipient_id: uuidSchema,
     request_id: uuidSchema,
-    coarse_pickup_label: z.string().trim().min(1),
-    coarse_destination_label: z.string().trim().min(1),
+    pickup_coarse_label: z.string().trim().min(1),
+    destination_coarse_label: z.string().trim().min(1),
     distance_metres: z.number().int().positive(),
-    rate_paise_per_km: z.number().int().positive(),
-    estimated_fare_paise: paiseSchema,
+    rate_paise_per_km: z.number().int().positive().nullable(),
+    estimated_fare_paise: paiseSchema.nullable(),
     expires_at: isoOffsetDatetimeSchema,
     response_status: v2ResponseStatusSchema,
+    request_status: v2RequestStatusSchema,
+    invited_at: isoOffsetDatetimeSchema,
   })
   .strict()
 export type V2IncomingRequestItem = z.infer<typeof v2IncomingRequestItemSchema>
@@ -161,9 +210,21 @@ export const acceptV2RequestSchema = z
   .strict()
 export type AcceptV2RequestInput = z.infer<typeof acceptV2RequestSchema>
 
+const optionalV2ReasonField = z
+  .union([
+    z.null(),
+    z
+      .string()
+      .trim()
+      .max(500, "Reason must be 500 characters or fewer")
+      .transform((v) => (v.length === 0 ? null : v)),
+  ])
+  .optional()
+
 export const rejectV2RequestSchema = z
   .object({
     recipient_id: uuidSchema,
+    reason: optionalV2ReasonField,
     idempotency_key: uuidSchema.optional(),
   })
   .strict()
@@ -172,10 +233,41 @@ export type RejectV2RequestInput = z.infer<typeof rejectV2RequestSchema>
 export const withdrawV2ResponseSchema = z
   .object({
     response_id: uuidSchema,
+    reason: optionalV2ReasonField,
     idempotency_key: uuidSchema.optional(),
   })
   .strict()
 export type WithdrawV2ResponseInput = z.infer<typeof withdrawV2ResponseSchema>
+
+export const V2_COMPARISON_SORT_OPTIONS = [
+  "accepted_at",
+  "fare_asc",
+  "rating_desc",
+] as const
+export type V2ComparisonSortOption =
+  (typeof V2_COMPARISON_SORT_OPTIONS)[number]
+
+export const v2ComparisonSortSchema = z.enum(V2_COMPARISON_SORT_OPTIONS)
+
+export const getRequestResponsesQuerySchema = z
+  .object({
+    request_id: uuidSchema,
+    category: ambulanceCategorySchema.nullable().optional(),
+    sort: v2ComparisonSortSchema.default("accepted_at"),
+  })
+  .strict()
+export type GetRequestResponsesQuery = z.infer<
+  typeof getRequestResponsesQuerySchema
+>
+
+export const getAmbulanceProfileQuerySchema = z
+  .object({
+    response_id: uuidSchema,
+  })
+  .strict()
+export type GetAmbulanceProfileQuery = z.infer<
+  typeof getAmbulanceProfileQuerySchema
+>
 
 export const v2DriverResponseRecordSchema = z
   .object({
@@ -211,10 +303,34 @@ export const v2ComparisonCardSchema = z
     review_count: z.number().int().min(0),
     rate_paise_per_km: z.number().int().positive(),
     estimated_fare_paise: paiseSchema,
+    accepted_at: isoOffsetDatetimeSchema.optional(),
     expires_at: isoOffsetDatetimeSchema,
   })
   .strict()
 export type V2ComparisonCard = z.infer<typeof v2ComparisonCardSchema>
+
+export const v2RequestResponsesResultSchema = z
+  .object({
+    request_id: uuidSchema,
+    request_status: v2RequestStatusSchema,
+    distance_metres: z.number().int().positive(),
+    expires_at: isoOffsetDatetimeSchema,
+    items: z.array(v2ComparisonCardSchema),
+  })
+  .strict()
+export type V2RequestResponsesResult = z.infer<
+  typeof v2RequestResponsesResultSchema
+>
+
+export const v2AmbulanceProfileSchema = v2ComparisonCardSchema
+  .extend({
+    request_id: uuidSchema,
+    distance_metres: z.number().int().positive(),
+    ambulance_model: z.string().trim().min(1),
+    accepted_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2AmbulanceProfile = z.infer<typeof v2AmbulanceProfileSchema>
 
 // ----------------------------------------------------------------------------
 // V2 Scheduled Booking & Ride Lifecycle Schemas
@@ -223,13 +339,13 @@ export type V2ComparisonCard = z.infer<typeof v2ComparisonCardSchema>
 export const getAvailableSlotsSchema = z
   .object({
     response_id: uuidSchema,
-    from_date: localIsoDateSchema,
-    to_date: localIsoDateSchema,
+    from_date: localIsoDateSchema.nullable().optional(),
+    to_date: localIsoDateSchema.nullable().optional(),
     booking_id: uuidSchema.nullable().optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
-    if (data.from_date > data.to_date) {
+    if (data.from_date && data.to_date && data.from_date > data.to_date) {
       ctx.addIssue({
         code: "custom",
         path: ["from_date"],
@@ -238,6 +354,28 @@ export const getAvailableSlotsSchema = z
     }
   })
 export type GetAvailableSlotsInput = z.infer<typeof getAvailableSlotsSchema>
+
+export const v2AvailableSlotSchema = z
+  .object({
+    start_at: isoOffsetDatetimeSchema,
+    expected_end_at: isoOffsetDatetimeSchema,
+  })
+  .strict()
+export type V2AvailableSlot = z.infer<typeof v2AvailableSlotSchema>
+
+export const v2AvailableSlotsResultSchema = z
+  .object({
+    response_id: uuidSchema,
+    request_id: uuidSchema,
+    timezone: z.string().trim().min(1),
+    horizon_days: z.number().int().min(1),
+    distance_metres: z.number().int().positive(),
+    slots: z.array(v2AvailableSlotSchema),
+  })
+  .strict()
+export type V2AvailableSlotsResult = z.infer<
+  typeof v2AvailableSlotsResultSchema
+>
 
 export const confirmSelectedBookingSchema = z
   .object({
@@ -281,6 +419,7 @@ export const v2UpdateRideStatusSchema = z
       .max(2_147_483_647, "Reported fare exceeds maximum supported integer")
       .nullable()
       .optional(),
+    idempotency_key: uuidSchema.optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -299,6 +438,38 @@ export const v2UpdateRideStatusSchema = z
   })
 export type V2UpdateRideStatusInput = z.infer<typeof v2UpdateRideStatusSchema>
 
+export const startPickupSchema = z
+  .object({
+    booking_id: uuidSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type StartPickupInput = z.infer<typeof startPickupSchema>
+
+export const getLiveLocationSchema = z
+  .object({
+    booking_id: uuidSchema,
+  })
+  .strict()
+export type GetLiveLocationInput = z.infer<typeof getLiveLocationSchema>
+
+export const v2LiveLocationResultSchema = z
+  .object({
+    booking_id: uuidSchema,
+    status: v2BookingStatusSchema,
+    tracking_active: z.boolean(),
+    latitude: z.number().finite().min(-90).max(90).nullable(),
+    longitude: z.number().finite().min(-180).max(180).nullable(),
+    heading: z.number().finite().min(0).max(360).nullable(),
+    speed_mps: z.number().finite().min(0).nullable(),
+    accuracy_meters: z.number().finite().min(0).nullable(),
+    updated_at: isoOffsetDatetimeSchema.nullable(),
+    is_stale: z.boolean().nullable(),
+    stale_after_seconds: z.number().int().positive().nullable().optional(),
+  })
+  .strict()
+export type V2LiveLocationResult = z.infer<typeof v2LiveLocationResultSchema>
+
 export const v2BookingRecordSchema = z
   .object({
     contract_version: z.literal("v2"),
@@ -309,6 +480,7 @@ export const v2BookingRecordSchema = z
     request_id: uuidSchema,
     selected_response_id: uuidSchema,
     ambulance_id: uuidSchema,
+    city_id: uuidSchema.optional(),
     dispatch_mode: z.literal("user_selected"),
     status: v2BookingStatusSchema,
     payment_method: z.enum(RIDE_PAYMENT_METHODS),
@@ -322,11 +494,76 @@ export const v2BookingRecordSchema = z
     commission_rate_bps_snapshot: commissionRateBpsSchema,
     commission_amount_paise: paiseSchema,
     commission_settled: z.boolean(),
+    cancelled_at: isoOffsetDatetimeSchema.nullable().optional(),
+    cancelled_by_role: z.enum(["user", "rider", "admin"]).nullable().optional(),
+    cancellation_reason: z.string().nullable().optional(),
+    no_show_at: isoOffsetDatetimeSchema.nullable().optional(),
+    no_show_recorded_by: uuidSchema.nullable().optional(),
+    no_show_evidence: z
+      .object({
+        contact_attempts: z.array(
+          z
+            .object({
+              channel: z.enum(["phone", "sms", "in_app", "other"]),
+              outcome: z.string().trim().min(2).max(200),
+              attempted_at: isoOffsetDatetimeSchema,
+            })
+            .strict(),
+        ),
+        notes: z.string().trim().min(5).max(1000),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     created_at: isoOffsetDatetimeSchema,
     updated_at: isoOffsetDatetimeSchema,
   })
   .strict()
 export type V2BookingRecord = z.infer<typeof v2BookingRecordSchema>
+
+export const myBookingsQuerySchema = z
+  .object({
+    status: z.string().trim().min(1).nullable().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    page_size: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict()
+export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>
+
+export const cancelV2BookingSchema = z
+  .object({
+    booking_id: uuidSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Cancellation reason is required")
+      .max(500, "Cancellation reason must be 500 characters or fewer"),
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict()
+export type CancelV2BookingInput = z.infer<typeof cancelV2BookingSchema>
+
+export const v2BookingConfirmationResultSchema = z
+  .object({
+    booking: v2BookingRecordSchema,
+    request_status: z.literal("confirmed"),
+    selected_response_id: uuidSchema,
+    notification_intent_ids: z.array(uuidSchema),
+  })
+  .strict()
+export type V2BookingConfirmationResult = z.infer<
+  typeof v2BookingConfirmationResultSchema
+>
+
+export const v2RescheduleResultSchema = z
+  .object({
+    booking: v2BookingRecordSchema,
+    previous_revision: z.number().int().min(1),
+    schedule_revision: z.number().int().min(1),
+    notification_intent_ids: z.array(uuidSchema),
+  })
+  .strict()
+export type V2RescheduleResult = z.infer<typeof v2RescheduleResultSchema>
 
 // ----------------------------------------------------------------------------
 // Legacy Decoding & Versioned Booking Discriminated Union
