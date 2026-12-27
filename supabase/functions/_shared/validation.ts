@@ -299,6 +299,7 @@ export const cancelBookingSchema = z
   .object({
     booking_id: uuidSchema,
     reason: optionalTrimmedString(500),
+    idempotency_key: uuidSchema.optional(),
   })
   .strict();
 
@@ -317,7 +318,12 @@ export const adminAssignRiderSchema = z
 export const updateRideStatusSchema = z
   .object({
     booking_id: uuidSchema,
-    next_status: z.enum(["arrived_at_pickup", "in_progress", "completed"]),
+    next_status: z.enum([
+      "driver_en_route",
+      "arrived_at_pickup",
+      "in_progress",
+      "completed",
+    ]),
     rider_reported_fare_paise: z
       .number()
       .int()
@@ -325,6 +331,7 @@ export const updateRideStatusSchema = z
       .max(2_147_483_647, "Reported fare exceeds maximum supported integer")
       .nullable()
       .optional(),
+    idempotency_key: uuidSchema.optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -598,6 +605,54 @@ export const dispatchNotificationSchema = z
       .max(1000, "Notification body must be 1000 characters or fewer"),
     data: z.record(z.string(), z.unknown()).optional(),
     send_sms: z.boolean().default(false),
+  })
+  .strict();
+
+export const v2LocationPointSchema = coordinateSchema
+  .extend({
+    address: z
+      .string()
+      .trim()
+      .min(3, "Address must be at least 3 characters")
+      .max(500, "Address must be 500 characters or fewer"),
+  })
+  .strict();
+
+export const createAmbulanceRequestSchema = z
+  .object({
+    pickup: v2LocationPointSchema,
+    destination: v2LocationPointSchema,
+    idempotency_key: uuidSchema.optional(),
+  })
+  .strict();
+
+export const deliverBookingNotificationsSchema = z
+  .object({
+    batch_size: z.number().int().min(1).max(100).default(50),
+    request_id: uuidSchema.nullable().optional(),
+    notification_ids: z.array(uuidSchema).max(100).nullable().optional(),
+  })
+  .strict();
+
+export const ambulanceCategorySchema = z.enum(["basic", "medium", "advanced"]);
+
+export const v2ComparisonSortSchema = z.enum([
+  "accepted_at",
+  "fare_asc",
+  "rating_desc",
+]);
+
+export const getRequestResponsesQuerySchema = z
+  .object({
+    request_id: uuidSchema,
+    category: ambulanceCategorySchema.nullable().optional(),
+    sort: v2ComparisonSortSchema.default("accepted_at"),
+  })
+  .strict();
+
+export const getAmbulanceProfileQuerySchema = z
+  .object({
+    response_id: uuidSchema,
   })
   .strict();
 

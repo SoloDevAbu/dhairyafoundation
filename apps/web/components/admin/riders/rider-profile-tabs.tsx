@@ -115,12 +115,12 @@ export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
         <TabsContent value="vehicle">
           <TileGrid>
             <Tile label="Vehicle number">
-              <span className="font-mono">{r.vehicleNumber}</span>
+              <span className="font-mono">{r.vehicleNumber ?? "—"}</span>
             </Tile>
             <Tile label="Vehicle type">{vehicleTypeLabel(r.vehicleType)}</Tile>
             <Tile label="Model">{r.vehicleModel ?? "—"}</Tile>
             <Tile label="Driving license">
-              <span className="font-mono">{r.licenseNumber}</span>
+              <span className="font-mono">{r.licenseNumber ?? "—"}</span>
             </Tile>
           </TileGrid>
         </TabsContent>

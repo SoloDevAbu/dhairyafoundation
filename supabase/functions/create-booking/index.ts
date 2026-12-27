@@ -4,6 +4,7 @@ import {
   requireIdempotencyKey,
   withIdempotency,
 } from "../_shared/idempotency.ts";
+import { assertEdgeLegacyCreateEnabled } from "../_shared/intake.ts";
 import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { enforceAuthMutationRateLimit } from "../_shared/rate-limit.ts";
 import { jsonSuccess } from "../_shared/response.ts";
@@ -37,6 +38,7 @@ Deno.serve(
         "create_booking:user",
         user.id,
       );
+      await assertEdgeLegacyCreateEnabled(serviceClient);
       const idempotencyKey = requireIdempotencyKey(req);
       const input = await parseJsonBody(req, createBookingSchema);
 

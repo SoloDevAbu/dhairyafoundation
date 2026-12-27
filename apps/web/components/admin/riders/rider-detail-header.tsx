@@ -60,7 +60,7 @@ export function RiderDetailHeader({
               {r.name}
             </h1>
             <p className="text-sm text-muted-foreground">
-              <span className="font-mono">{r.vehicleNumber}</span> ·{" "}
+              <span className="font-mono">{r.vehicleNumber ?? "—"}</span> ·{" "}
               {vehicleTypeLabel(r.vehicleType)} · Rider since{" "}
               {formatDay(r.approvedAt ?? r.createdAt)}
             </p>

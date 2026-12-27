@@ -1,4 +1,5 @@
-import { parsePgError } from "../_shared/errors.ts";
+import { ERROR_CODES } from "../_shared/error-codes.ts";
+import { AppError, parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
 import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
@@ -6,7 +7,12 @@ import {
   createServiceClient,
   requireAuthenticatedUser,
 } from "../_shared/supabase.ts";
-import { cancelBookingSchema, parseJsonBody } from "../_shared/validation.ts";
+import {
+  cancelBookingSchema,
+  parseJsonBody,
+  uuidSchema,
+} from "../_shared/validation.ts";
+import { safeDeliverBookingNotificationBatch } from "../_shared/v2-notifications.ts";
 
 interface CancelBookingResult {
   booking?: {
@@ -14,9 +20,11 @@ interface CancelBookingResult {
     booking_code?: string;
     user_id?: string;
     assigned_rider_id?: string | null;
+    dispatch_mode?: string;
     status?: string;
   };
   cancelled_by_role?: string;
+  notification_intent_ids?: string[];
 }
 
 Deno.serve(
@@ -26,9 +34,34 @@ Deno.serve(
       const { user, client: userClient } = await requireAuthenticatedUser(req);
       const input = await parseJsonBody(req, cancelBookingSchema);
 
+      const rawIdemHeader = req.headers.get("Idempotency-Key")?.trim() ?? null;
+      let resolvedIdempotencyKey: string | null = input.idempotency_key ?? null;
+      if (rawIdemHeader) {
+        const parsedHeader = uuidSchema.safeParse(rawIdemHeader);
+        if (!parsedHeader.success) {
+          throw new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            "Idempotency-Key header must be a valid UUID.",
+            400,
+          );
+        }
+        if (
+          resolvedIdempotencyKey &&
+          resolvedIdempotencyKey.toLowerCase() !== parsedHeader.data.toLowerCase()
+        ) {
+          throw new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            "Body idempotency_key must match Idempotency-Key header.",
+            400,
+          );
+        }
+        resolvedIdempotencyKey = parsedHeader.data;
+      }
+
       const { data, error } = await userClient.rpc("cancel_booking", {
         p_booking_id: input.booking_id,
         p_reason: input.reason ?? null,
+        p_idempotency_key: resolvedIdempotencyKey,
       });
 
       if (error) {
@@ -40,6 +73,7 @@ Deno.serve(
       log.info("booking.cancelled", {
         user_id: user.id,
         booking_id: input.booking_id,
+        dispatch_mode: payload.booking?.dispatch_mode,
         cancelled_by_role: payload.cancelled_by_role,
       });
 
@@ -47,7 +81,21 @@ Deno.serve(
       const booking = payload.booking;
       const role = payload.cancelled_by_role;
 
-      if (booking?.id) {
+      if (booking?.dispatch_mode === "user_selected") {
+        const intentIds = Array.isArray(payload.notification_intent_ids)
+          ? payload.notification_intent_ids
+          : [];
+        if (intentIds.length > 0) {
+          await safeDeliverBookingNotificationBatch(
+            serviceClient,
+            {
+              notificationIds: intentIds,
+              batchSize: Math.min(100, Math.max(20, intentIds.length)),
+            },
+            log,
+          );
+        }
+      } else if (booking?.id) {
         if ((role === "rider" || role === "admin") && booking.user_id) {
           await safeSendUserNotification(
             serviceClient,

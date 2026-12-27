@@ -142,8 +142,8 @@ export type AdminUserDetail = AdminUserRow & {
   bloodAlerts: boolean
   rider: {
     approvalStatus: RiderApprovalStatus
-    vehicleNumber: string
-    vehicleType: string
+    vehicleNumber: string | null
+    vehicleType: string | null
     vehicleModel: string | null
     isOnline: boolean
     /** ISO timestamp. */

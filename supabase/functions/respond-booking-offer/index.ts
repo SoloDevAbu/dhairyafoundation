@@ -1,5 +1,6 @@
 import { parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
+import { assertEdgeLegacyOfferResponseEnabled } from "../_shared/intake.ts";
 import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
 import {
@@ -31,6 +32,8 @@ Deno.serve(
     handler: async ({ req, requestId, log }) => {
       const { user, client: userClient } = await requireAuthenticatedUser(req);
       const input = await parseJsonBody(req, respondBookingOfferSchema);
+      const serviceClient = createServiceClient();
+      await assertEdgeLegacyOfferResponseEnabled(serviceClient);
 
       const rpcPromise = input.action === "accept"
         ? userClient.rpc("accept_booking_offer", {
@@ -58,7 +61,6 @@ Deno.serve(
       );
 
       const payload = (data ?? {}) as RespondOfferResult;
-      const serviceClient = createServiceClient();
 
       if (input.action === "accept" && payload.booking?.user_id) {
         await safeSendUserNotification(

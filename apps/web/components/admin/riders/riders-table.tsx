@@ -69,7 +69,9 @@ export function RidersTable({ items }: { items: RiderRow[] }) {
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <span className="grid">
-                  <span className="font-mono text-sm">{r.vehicleNumber}</span>
+                  <span className="font-mono text-sm">
+                    {r.vehicleNumber ?? "—"}
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     {vehicleTypeLabel(r.vehicleType)}
                   </span>

@@ -1,9 +1,11 @@
 // Framework-agnostic shared validation schemas.
 export * from "./admin"
+export * from "./ambulance-v2"
 export * from "./auth"
 export * from "./blood-notifications"
 export * from "./blood-request"
 export * from "./booking"
+export * from "./booking-v2"
 export * from "./camp"
 export * from "./contact"
 export * from "./donation"

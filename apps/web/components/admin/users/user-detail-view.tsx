@@ -160,13 +160,14 @@ export function UserDetailView({
                   {
                     icon: IconId,
                     label: "Vehicle",
-                    value: [
-                      user.rider.vehicleNumber,
-                      user.rider.vehicleType,
-                      user.rider.vehicleModel,
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
+                    value:
+                      [
+                        user.rider.vehicleNumber,
+                        user.rider.vehicleType,
+                        user.rider.vehicleModel,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—",
                   },
                   {
                     icon: IconClock,

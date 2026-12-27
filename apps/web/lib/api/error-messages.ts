@@ -34,6 +34,29 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   IDEMPOTENCY_CONFLICT:
     "Your details changed while sending. Please submit the form again.",
   RATE_LIMIT_EXCEEDED: "Too many attempts. Please wait a minute and try again.",
+  RATE_LIMITED: "Too many attempts. Please wait a minute and try again.",
+  UNSUPPORTED_PICKUP: "We do not serve this pickup location yet.",
+  AMBIGUOUS_CITY:
+    "We could not tell which city this pickup is in. Please choose a more exact location.",
+  INVALID_SCHEDULE: "Please choose a valid pickup date and time.",
+  INVALID_RATE: "Please check the rate and try again.",
+  DRIVER_INELIGIBLE: "This driver cannot take bookings right now.",
+  INTAKE_PAUSED:
+    "New ambulance bookings are paused right now. Please call our helpline.",
+  CLIENT_UPGRADE_REQUIRED:
+    "Please update the app or refresh the page to continue.",
+  REQUEST_ALREADY_OPEN: "There is already an open ambulance request.",
+  REQUEST_CLOSED: "This ambulance request is already closed.",
+  RESPONSE_UNAVAILABLE:
+    "This driver's response is no longer available. Please choose another.",
+  RATE_CHANGED: "The rate has changed. Please review the new rate.",
+  SLOT_UNAVAILABLE:
+    "This time is no longer available. Please choose another time.",
+  SCHEDULE_CONFLICT:
+    "This time clashes with another booking. Please choose another time.",
+  STALE_REVISION:
+    "These details have changed. Please refresh to see the latest.",
+  REQUEST_EXPIRED: "This ambulance request has expired. Please try again.",
   EXTERNAL_PROVIDER_ERROR:
     "We could not reach our servers. Check your connection and try again.",
   INTERNAL_ERROR:

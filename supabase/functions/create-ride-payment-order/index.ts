@@ -20,12 +20,14 @@ import {
   parseJsonBody,
 } from "../_shared/validation.ts";
 
-const PAYABLE_BOOKING_STATUSES = new Set([
+const LEGACY_PAYABLE_BOOKING_STATUSES = new Set([
   "accepted",
   "arrived_at_pickup",
   "in_progress",
   "completed",
 ]);
+
+const V2_PAYABLE_BOOKING_STATUSES = new Set(["completed"]);
 
 Deno.serve(
   createEdgeHandler({
@@ -68,7 +70,7 @@ Deno.serve(
           const { data: booking, error: bookingErr } = await serviceClient
             .from("bookings")
             .select(
-              "id, user_id, assigned_rider_id, status, payment_method, ride_payment_status, agreed_fare_paise, estimated_fare_paise, commission_rate_bps_snapshot",
+              "id, user_id, assigned_rider_id, dispatch_mode, status, payment_method, ride_payment_status, agreed_fare_paise, estimated_fare_paise, commission_rate_bps_snapshot",
             )
             .eq("id", input.booking_id)
             .maybeSingle();
@@ -101,10 +103,17 @@ Deno.serve(
             );
           }
 
-          if (!PAYABLE_BOOKING_STATUSES.has(booking.status)) {
+          const isV2Booking = booking.dispatch_mode === "user_selected";
+          const allowedStatuses = isV2Booking
+            ? V2_PAYABLE_BOOKING_STATUSES
+            : LEGACY_PAYABLE_BOOKING_STATUSES;
+
+          if (!allowedStatuses.has(booking.status)) {
             throw new AppError(
               ERROR_CODES.INVALID_STATE_TRANSITION,
-              `Cannot initiate ride payment while booking is in '${booking.status}' status.`,
+              isV2Booking
+                ? `Online payment for V2 scheduled bookings can only be initiated after completion (current status: '${booking.status}').`
+                : `Cannot initiate ride payment while booking is in '${booking.status}' status.`,
               409,
             );
           }

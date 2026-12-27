@@ -1,4 +1,5 @@
-import { parsePgError } from "../_shared/errors.ts";
+import { ERROR_CODES } from "../_shared/error-codes.ts";
+import { AppError, parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
 import { safeSendUserNotification } from "../_shared/notifications.ts";
 import { jsonSuccess } from "../_shared/response.ts";
@@ -9,13 +10,16 @@ import {
 import {
   parseJsonBody,
   updateRideStatusSchema,
+  uuidSchema,
 } from "../_shared/validation.ts";
+import { safeDeliverBookingNotificationBatch } from "../_shared/v2-notifications.ts";
 
 interface TransitionRideStatusResult {
   booking?: {
     id?: string;
     booking_code?: string;
     user_id?: string;
+    dispatch_mode?: string;
     status?: string;
     payment_method?: string;
     fare_mismatch?: boolean;
@@ -28,6 +32,8 @@ interface TransitionRideStatusResult {
     commission_due_paise?: number;
     is_dues_blocked?: boolean;
   } | null;
+  notification_intent_ids?: string[];
+  overrun_overlap_booking_ids?: string[];
 }
 
 Deno.serve(
@@ -37,11 +43,41 @@ Deno.serve(
       const { user, client: userClient } = await requireAuthenticatedUser(req);
       const input = await parseJsonBody(req, updateRideStatusSchema);
 
-      const { data, error } = await userClient.rpc("transition_ride_status", {
-        p_booking_id: input.booking_id,
-        p_next_status: input.next_status,
-        p_rider_reported_fare_paise: input.rider_reported_fare_paise ?? null,
-      });
+      const rawIdemHeader = req.headers.get("Idempotency-Key")?.trim() ?? null;
+      let resolvedIdempotencyKey: string | null = input.idempotency_key ?? null;
+      if (rawIdemHeader) {
+        const parsedHeader = uuidSchema.safeParse(rawIdemHeader);
+        if (!parsedHeader.success) {
+          throw new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            "Idempotency-Key header must be a valid UUID.",
+            400,
+          );
+        }
+        if (
+          resolvedIdempotencyKey &&
+          resolvedIdempotencyKey.toLowerCase() !==
+            parsedHeader.data.toLowerCase()
+        ) {
+          throw new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            "Body idempotency_key must match Idempotency-Key header.",
+            400,
+          );
+        }
+        resolvedIdempotencyKey = parsedHeader.data;
+      }
+
+      const { data, error } = input.next_status === "driver_en_route"
+        ? await userClient.rpc("start_pickup", {
+          p_booking_id: input.booking_id,
+          p_idempotency_key: resolvedIdempotencyKey,
+        })
+        : await userClient.rpc("transition_ride_status", {
+          p_booking_id: input.booking_id,
+          p_next_status: input.next_status,
+          p_rider_reported_fare_paise: input.rider_reported_fare_paise ?? null,
+        });
 
       if (error) {
         throw parsePgError(error);
@@ -52,6 +88,7 @@ Deno.serve(
       log.info("ride.status_updated", {
         user_id: user.id,
         booking_id: input.booking_id,
+        dispatch_mode: result.booking?.dispatch_mode ?? null,
         next_status: input.next_status,
         payment_method: result.booking?.payment_method ?? null,
         fare_mismatch: result.booking?.fare_mismatch ?? false,
@@ -72,7 +109,21 @@ Deno.serve(
 
       const serviceClient = createServiceClient();
 
-      if (result.booking?.user_id && result.booking?.id) {
+      if (result.booking?.dispatch_mode === "user_selected") {
+        const intentIds = Array.isArray(result.notification_intent_ids)
+          ? result.notification_intent_ids
+          : [];
+        if (intentIds.length > 0) {
+          await safeDeliverBookingNotificationBatch(
+            serviceClient,
+            {
+              notificationIds: intentIds,
+              batchSize: Math.min(100, Math.max(20, intentIds.length)),
+            },
+            log,
+          );
+        }
+      } else if (result.booking?.user_id && result.booking?.id) {
         const statusMessages: Record<string, { title: string; body: string }> = {
           arrived_at_pickup: {
             title: "Ambulance Arrived",

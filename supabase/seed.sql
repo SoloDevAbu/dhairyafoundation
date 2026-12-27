@@ -52,3 +52,56 @@ VALUES (
   true
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- Synthetic V2 test service city boundaries (Phase 12)
+INSERT INTO public.service_cities (code, label, is_active, boundary)
+VALUES
+  (
+    'pune',
+    'Pune',
+    true,
+    extensions.ST_SetSRID(
+      extensions.ST_GeomFromText(
+        'POLYGON((73.70 18.40, 74.02 18.40, 74.02 18.68, 73.70 18.68, 73.70 18.40))'
+      ),
+      4326
+    )::extensions.geography
+  ),
+  (
+    'mumbai',
+    'Mumbai',
+    true,
+    extensions.ST_SetSRID(
+      extensions.ST_GeomFromText(
+        'POLYGON((72.75 18.88, 73.05 18.88, 73.05 19.30, 72.75 19.30, 72.75 18.88))'
+      ),
+      4326
+    )::extensions.geography
+  ),
+  (
+    'silchar',
+    'Silchar',
+    true,
+    extensions.ST_SetSRID(
+      extensions.ST_GeomFromText(
+        'POLYGON((92.65 24.70, 92.95 24.70, 92.95 24.95, 92.65 24.95, 92.65 24.70))'
+      ),
+      4326
+    )::extensions.geography
+  )
+ON CONFLICT (code) DO NOTHING;
+
+-- Synthetic V2 ambulance facilities catalogue (Phase 12)
+INSERT INTO public.ambulance_facilities (code, label, is_active)
+VALUES
+  ('oxygen', 'Oxygen Cylinder', true),
+  ('stretcher', 'Patient Stretcher', true),
+  ('first_aid', 'First Aid Kit', true),
+  ('suction', 'Suction Unit', true),
+  ('ecg_monitor', 'ECG Monitor', true),
+  ('defibrillator', 'Defibrillator (AED)', true),
+  ('ventilator', 'Portable Ventilator', true),
+  ('paramedic', 'Trained Paramedic', true),
+  ('ac', 'Air Conditioned Cabin', true),
+  ('wheelchair_ramp', 'Wheelchair Ramp', true)
+ON CONFLICT (code) DO NOTHING;

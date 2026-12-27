@@ -324,8 +324,9 @@ export type RiderRow = {
   userId: string
   name: string
   phone: string | null
-  vehicleType: string
-  vehicleNumber: string
+  /** Null for V2 drivers, whose vehicles are in the ambulances table. */
+  vehicleType: string | null
+  vehicleNumber: string | null
   approvalStatus: RiderApprovalStatus
   isOnline: boolean
   isDuesBlocked: boolean
@@ -341,7 +342,7 @@ export type RiderDetail = RiderRow & {
   accountStatus: AccountStatus | null
   avatarPath: string | null
   vehicleModel: string | null
-  licenseNumber: string
+  licenseNumber: string | null
   emergencyContactPhone: string | null
   suspensionReason: string | null
   approvedAt: string | null
@@ -362,8 +363,8 @@ const RIDER_COLUMNS =
 type RiderRecord = {
   id: string
   user_id: string
-  vehicle_type: string
-  vehicle_number: string
+  vehicle_type: string | null
+  vehicle_number: string | null
   approval_status: RiderApprovalStatus
   is_online: boolean
   is_dues_blocked: boolean

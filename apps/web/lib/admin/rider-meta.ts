@@ -33,11 +33,16 @@ export const VEHICLE_TYPE_SHORT: Record<RiderVehicleType, string> = {
   patient_transport: "Transport",
 }
 
-/** Label for a vehicle type, tolerating values added later on the backend. */
-export const vehicleTypeLabel = (type: string, short = false) =>
+/**
+ * Label for a vehicle type, tolerating values added later on the backend.
+ * V2 drivers have no legacy vehicle type, so null shows a dash.
+ */
+export const vehicleTypeLabel = (type: string | null, short = false) =>
   (short ? VEHICLE_TYPE_SHORT : VEHICLE_TYPE_LABELS)[
     type as RiderVehicleType
-  ] ?? type
+  ] ??
+  type ??
+  "—"
 
 export const APPLICATION_SOURCE_LABELS: Record<string, string> = {
   mobile_app: "Mobile app",
