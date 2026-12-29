@@ -574,7 +574,6 @@ Deno.test("Phase 9 E2E: Blood Donation, Public Enquiries, Emergency SMS + Push B
             Apikey: env.anonKey,
             Authorization: `Bearer ${requesterUser.accessToken}`,
             "Content-Type": "application/json",
-            "X-Turnstile-Token": turnstileTestToken,
           },
           body: JSON.stringify({
             requester_name: "Requester O+",
@@ -660,6 +659,27 @@ Deno.test("Phase 9 E2E: Blood Donation, Public Enquiries, Emergency SMS + Push B
         .single();
       assertExists(stampedReq?.broadcast_sent_at);
       assertEquals((stampedReq?.notified_users_count ?? 0) >= 2, true);
+
+      const args = { p_request_id: criticalReqId };
+      const read = "get_blood_request_responses";
+      const accept = "respond_to_blood_request";
+      assertExists((await wrongGroupUser.client.rpc(accept, args)).error);
+      assertExists((await requesterUser.client.rpc(accept, args)).error);
+      const donor = matchingDonorUser.client;
+      const result = await donor.rpc(accept, args);
+      assertEquals(result.error, null);
+      assertEquals((await donor.rpc(accept, args)).data.id, result.data.id);
+      assertExists((await generalAppUser.client.rpc(read, args)).error);
+      const listed = await requesterUser.client.rpc(read, args);
+      assertEquals(listed.error, null);
+      assertEquals(listed.data.length, 1);
+      assertEquals(Object.keys(listed.data[0]).sort(), ["donor_name", "responded_at", "response_id"]);
+      const { count } = await adminClient.from("notifications")
+        .select("id", { count: "exact", head: true }).eq("user_id", requesterUser.id)
+        .eq("type", "blood_donor_response").contains("data", { blood_request_id: criticalReqId });
+      assertEquals(count, 1);
+      assertEquals((await donor.rpc("withdraw_blood_donor_response", args)).error, null);
+      assertEquals((await requesterUser.client.rpc(read, args)).data, []);
 
       // Normal urgency with needed_by within 12 hours -> also auto-broadcasts
       const within12hIso = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
