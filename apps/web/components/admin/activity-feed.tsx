@@ -1,32 +1,29 @@
-import { cn } from "@workspace/ui/lib/utils"
+import type { ActivityRow } from "@/lib/admin/dashboard-meta"
+import { timeAgo } from "@/lib/admin/rider-meta"
 
-import type { ActivityItem } from "@/lib/admin-dashboard-content"
-
-import { TONE_FILL } from "./tone"
-
-export function ActivityFeed({ items }: { items: ActivityItem[] }) {
+/** Latest admin and system actions from the audit log. */
+export function ActivityFeed({ items }: { items: ActivityRow[] | null }) {
+  if (!items || items.length === 0) {
+    return (
+      <p className="py-6 text-center text-sm text-muted-foreground">
+        {items ? "No activity yet." : "Activity could not be loaded."}
+      </p>
+    )
+  }
   return (
     <ol className="grid gap-4">
       {items.map((item) => (
         <li key={item.id} className="flex gap-3">
           <span
-            className={cn(
-              "mt-2 size-2 shrink-0 rounded-full",
-              TONE_FILL[item.tone]
-            )}
+            className="mt-2 size-2 shrink-0 rounded-full bg-primary"
             aria-hidden
           />
           <p className="text-sm text-foreground/80">
-            {item.parts.map((part, i) =>
-              typeof part === "string" ? (
-                part
-              ) : (
-                <strong key={i} className="font-semibold text-foreground">
-                  {part.strong}
-                </strong>
-              )
-            )}{" "}
-            · <span className="text-muted-foreground">{item.time}</span>
+            <strong className="font-semibold text-foreground">
+              {item.actor}
+            </strong>{" "}
+            {item.text} ·{" "}
+            <span className="text-muted-foreground">{timeAgo(item.at)}</span>
           </p>
         </li>
       ))}

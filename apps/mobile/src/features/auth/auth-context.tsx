@@ -22,6 +22,8 @@ type AuthContextValue = {
   context: SessionContext | null
   /** Reloads the session context (e.g. after a rider application). */
   refresh: () => Promise<SessionContext | null>
+  /** Shows saved profile changes at once, without reloading the account. */
+  patchProfile: (patch: Partial<SessionContext["profile"]>) => void
   signOut: () => Promise<void>
 }
 
@@ -73,14 +75,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
+  const patchProfile = useCallback(
+    (patch: Partial<SessionContext["profile"]>) =>
+      setContext((c) => c && { ...c, profile: { ...c.profile, ...patch } }),
+    []
+  )
+
   const signOut = useCallback(async () => {
     await authSignOut()
     setContext(null)
   }, [])
 
   const value = useMemo(
-    () => ({ status, session, context, refresh, signOut }),
-    [status, session, context, refresh, signOut]
+    () => ({ status, session, context, refresh, patchProfile, signOut }),
+    [status, session, context, refresh, patchProfile, signOut]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

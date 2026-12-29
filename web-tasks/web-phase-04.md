@@ -18,6 +18,8 @@
 
 ## Progress Tracker
 
+> **Status 2026-12-27 — code written, live checks pending.** W4.1–W4.7 are built; web typecheck, lint, 104 tests and build pass. The donate form (field errors, one order on a double submit, demo notice) and the receipt page (waiting, receipt, broken link) were checked in the browser with simulated backend answers, so no staging row was created. Items stay open until a real order is made on staging and an admin walks through Donations and Dues & Ledger. Notes: loaders and actions live in `lib/admin/` like the other admin code; the form is checked by `createDonationOrderSchema` in `lib/donation-form.ts`; the chosen cause is saved in `notes` because the order has no cause field; the receipt page does not promise an SMS or email because the backend sends none; exports mask the PAN. Real Razorpay test keys are still needed to open Checkout, and the 80G registration number is empty in the staging settings.
+
 - [ ] **Task W4.1:** Money helpers (rupees ↔ paise, ₹ formatting) + 80G form rules + unit tests
 - [ ] **Task W4.2:** `/donate` form on `createDonationOrderSchema` with presets from `public_service_settings`, Turnstile and `Idempotency-Key`
 - [ ] **Task W4.3:** Razorpay Checkout loader + demo-mode handling
@@ -64,6 +66,7 @@
 - **Spec Reference:** §4.4
 - **Dependencies:** W4.4
 - **Expected Files Affected:** `components/profile/donation-history-card.tsx`, `lib/profile-content.ts`
+- **Note (2026-12-29):** the owner had the "My Donations" card removed from `/profile`.
 - **Verification Commands:** browser: signed-in donor sees own donations only.
 
 ### Task W4.6 — Admin Donations

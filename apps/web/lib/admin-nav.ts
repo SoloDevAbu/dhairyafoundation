@@ -28,6 +28,10 @@ export type AdminBadges = {
   bloodRequests?: number | null
   /** Open contact enquiries. */
   enquiries?: number | null
+  /** Flagged fare disputes. */
+  fareDisputes?: number | null
+  /** Open complaints. */
+  complaints?: number | null
   /** New medical aid applications. */
   aidApplications?: number | null
   /** Aid cases waiting for verification. */
@@ -118,6 +122,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
         href: "/admin/rider-approvals",
         badgeKey: "riderApprovals",
       },
+      {
+        label: "Fare Disputes",
+        href: "/admin/fare-disputes",
+        badgeKey: "fareDisputes",
+      },
+      {
+        label: "Complaints",
+        href: "/admin/complaints",
+        badgeKey: "complaints",
+      },
       { label: "Service Cities", href: "/admin/service-cities" },
       { label: "Facilities", href: "/admin/facilities" },
     ],
@@ -129,15 +143,11 @@ export const ADMIN_NAV: AdminNavItem[] = [
     href: "/admin/enquiries",
     badgeKey: "enquiries",
   },
+  // CSR projects, events and annual reports are hidden: not needed for now.
   {
-    label: "CSR Partnerships",
+    label: "CSR Requests",
     icon: IconBriefcase,
-    children: [
-      { label: "Company Requests", href: "/admin/csr/requests" },
-      { label: "Projects & Events", href: "/admin/csr/projects" },
-      { label: "Completed Events", href: "/admin/csr/events" },
-      { label: "Annual Reports", href: "/admin/csr/reports" },
-    ],
+    href: "/admin/csr/requests",
   },
   {
     label: "Finance",

@@ -3,6 +3,8 @@ import type { Database } from "@workspace/shared"
 
 import { getPublicEnv } from "@/lib/env"
 
+import { COOKIE_OPTIONS } from "./cookie-options"
+
 /**
  * Supabase client for Client Components (`"use client"`).
  *
@@ -11,5 +13,7 @@ import { getPublicEnv } from "@/lib/env"
  */
 export function createClient() {
   const { supabaseUrl, supabaseAnonKey } = getPublicEnv()
-  return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey)
+  return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookieOptions: COOKIE_OPTIONS,
+  })
 }

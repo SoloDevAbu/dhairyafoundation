@@ -3,15 +3,24 @@ import { IconCalendarOff } from "@tabler/icons-react"
 
 import { AdminEmptyState } from "@/components/admin/admin-empty-state"
 import { AdminFilterTabs } from "@/components/admin/admin-filter-tabs"
+import { AdminLoadError } from "@/components/admin/admin-load-error"
+import { AdminPagination } from "@/components/admin/admin-pagination"
+import { AdminSearch } from "@/components/admin/admin-search"
 import { BookingsTable } from "@/components/admin/ambulance/bookings-table"
-import { SampleDataNote } from "@/components/admin/ambulance/sample-data-note"
+import { CityFilter } from "@/components/admin/ambulance/city-filter"
+import { IntakeModeNotice } from "@/components/admin/ambulance/intake-mode-notice"
+import { AutoRefresh } from "@/components/admin/auto-refresh"
+import { DateFilter } from "@/components/admin/date-filter"
 import { SectionHeader } from "@/components/admin/section-header"
 import {
-  AMBULANCE_BOOKINGS,
-  BOOKING_TABS,
-  type BookingTab,
-  bookingTab,
-} from "@/lib/admin-ambulance-content"
+  countBookings,
+  getIntakeMode,
+  isUuid,
+  listBookings,
+} from "@/lib/admin/ambulance-ops"
+import { BOOKING_TABS } from "@/lib/admin/ambulance-ops-meta"
+import { listCityOptions } from "@/lib/admin/coverage"
+import { istDay } from "@/lib/admin/ist-day"
 import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
@@ -19,52 +28,92 @@ export const metadata: Metadata = {
   description: "Confirmed, live and past ambulance journeys.",
 }
 
-const TAB_LABELS: Record<BookingTab, string> = {
-  upcoming: "Upcoming",
-  live: "Live",
-  flagged: "Flagged",
-  completed: "Completed",
-  cancelled: "Cancelled / no-show",
-}
+const one = (v: string | string[] | undefined) =>
+  typeof v === "string" ? v : undefined
 
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined)
-
-export default async function BookingsPage({ searchParams }: PageProps<"/admin/bookings">) {
+export default async function BookingsPage({
+  searchParams,
+}: PageProps<"/admin/bookings">) {
   const check = await requireAdmin()
   if (!check.ok) return null
 
   const params = await searchParams
-  const raw = one(params.tab)
-  const tab: BookingTab = BOOKING_TABS.includes(raw as BookingTab) ? (raw as BookingTab) : "upcoming"
+  const tab =
+    BOOKING_TABS.find((t) => t.value === one(params.tab)) ?? BOOKING_TABS[0]!
+  const city = one(params.city)
+  const cityId = city && isUuid(city) ? city : undefined
+  const query = one(params.q)?.trim() ?? ""
+  const day = one(params.date)
+  const date = istDay(day) ? day : undefined
+  const page = Math.max(1, Math.floor(Number(one(params.page))) || 1)
 
-  // TODO(data): bookings admin projection (W05 backend gap: name not in api-contracts yet).
-  const all = [...AMBULANCE_BOOKINGS].sort(
-    (a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime()
-  )
-  const items = all.filter((b) => bookingTab(b) === tab)
-  const count = (t: BookingTab) => all.filter((b) => bookingTab(b) === t).length
+  const [data, counts, cities, intakeMode] = await Promise.all([
+    listBookings({ tab: tab.value, cityId, date, query, page }),
+    countBookings(cityId, date),
+    listCityOptions(),
+    getIntakeMode(),
+  ])
+  const href = (value: string, toPage = 1) => {
+    const search = new URLSearchParams({ tab: value })
+    if (cityId) search.set("city", cityId)
+    if (date) search.set("date", date)
+    if (query) search.set("q", query)
+    if (toPage > 1) search.set("page", String(toPage))
+    return `/admin/bookings?${search}`
+  }
 
   return (
     <main className="mx-auto grid w-full max-w-[90rem] grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
+      <AutoRefresh tables={["bookings"]} />
       <SectionHeader
         as="page"
         title="Ambulance Bookings"
         description="Scheduled journeys the users confirmed. Cancel or record a no-show from the booking page."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <DateFilter label="Filter by pickup date" />
+            <CityFilter cities={cities} />
+          </div>
+        }
       />
-      <SampleDataNote />
+      <IntakeModeNotice mode={intakeMode} />
+      <AdminSearch
+        placeholder="Search by booking code"
+        label="Search bookings by booking code"
+        className="max-w-md"
+      />
       <AdminFilterTabs
         label="Filter bookings"
         tabs={BOOKING_TABS.map((t) => ({
-          label: TAB_LABELS[t],
-          href: `/admin/bookings?tab=${t}`,
+          label: t.label,
+          href: href(t.value),
           selected: t === tab,
-          count: count(t),
+          count: counts?.[t.value],
         }))}
       />
-      {items.length === 0 ? (
-        <AdminEmptyState icon={IconCalendarOff} title={`No ${TAB_LABELS[tab].toLowerCase()} bookings`} />
+      {"error" in data ? (
+        <AdminLoadError />
+      ) : data.rows.length === 0 ? (
+        <AdminEmptyState
+          icon={IconCalendarOff}
+          title={`No bookings in "${tab.label}"`}
+          clearHref={
+            cityId || date || query
+              ? `/admin/bookings?tab=${tab.value}`
+              : undefined
+          }
+        />
       ) : (
-        <BookingsTable items={items} />
+        <>
+          <BookingsTable items={data.rows} />
+          <AdminPagination
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            hrefFor={(p) => href(tab.value, p)}
+            itemLabel="bookings"
+          />
+        </>
       )}
     </main>
   )

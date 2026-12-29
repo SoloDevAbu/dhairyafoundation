@@ -54,12 +54,11 @@ describe("adminBreadcrumbs", () => {
     )
   })
 
-  it("nests CSR pages and their detail ids", () => {
-    expect(adminBreadcrumbs("/admin/csr/requests/CSR-1041")).toEqual([
+  it("links CSR requests and their detail ids", () => {
+    expect(adminBreadcrumbs("/admin/csr/requests/CSR-1001")).toEqual([
       { label: "Dashboard", href: "/admin" },
-      { label: "CSR Partnerships" },
-      { label: "Company Requests", href: "/admin/csr/requests" },
-      { label: "CSR-1041" },
+      { label: "CSR Requests", href: "/admin/csr/requests" },
+      { label: "CSR-1001" },
     ])
   })
 })

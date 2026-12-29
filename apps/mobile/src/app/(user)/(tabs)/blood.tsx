@@ -4,10 +4,10 @@ import {
   type BloodRequestUrgency,
 } from "@workspace/shared/constants"
 import { publicBloodRequestSchema } from "@workspace/shared/schemas"
-import { router } from "expo-router"
-import { CheckCircle2, Minus, Phone, Plus } from "lucide-react-native"
-import { useState } from "react"
-import { Alert, Linking, Text, View } from "react-native"
+import { router, useFocusEffect } from "expo-router"
+import { CheckCircle2, ChevronRight, Minus, Phone, Plus } from "lucide-react-native"
+import { useCallback, useState } from "react"
+import { Linking, Text, View } from "react-native"
 
 import { ScreenContainer, TabHeader } from "@/components/common"
 import {
@@ -19,10 +19,21 @@ import {
   Input,
   PressableArea,
 } from "@/components/ui"
+import { useAuth } from "@/features/auth/auth-context"
+import {
+  BLOOD_STATUS_LABELS,
+  BLOOD_STATUS_TONES,
+} from "@/features/blood/status"
+import { showAlert } from "@/lib/app-alert"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-import { createBloodRequest } from "@/services/blood"
+import { useLoad } from "@/lib/use-load"
+import {
+  bloodRequestCode,
+  createBloodRequest,
+  getMyBloodRequests,
+} from "@/services/blood"
 
 /** Same fields, limits and wording as the website form (`/request-blood`). */
 const MAX_UNITS = 20
@@ -119,7 +130,7 @@ export default function BloodScreen() {
     if (!form.consent) next.consent = "Please confirm this is a genuine requirement."
     setErrors(next)
     if (!parsed.success || Object.keys(next).length > 0) {
-      Alert.alert("Check the form", "Some required fields are missing or invalid.")
+      showAlert("Check the form", "Some required fields are missing or invalid.")
       return
     }
 
@@ -141,7 +152,7 @@ export default function BloodScreen() {
   }
 
   if (sent) {
-    const shortId = sent.id.slice(0, 8).toUpperCase()
+    const shortId = bloodRequestCode(sent.id)
     return (
       <ScreenContainer inTabs>
         <View style={styles.done}>
@@ -159,18 +170,11 @@ export default function BloodScreen() {
           </Text>
         </View>
         <Button
-          label="Track Donor Responses"
+          label="See Request Status"
           onPress={() =>
             router.push({
               pathname: "/blood-request/[id]",
-              params: {
-                id: shortId,
-                patient: form.patient_name,
-                group: sent.group,
-                units: String(sent.units),
-                hospital: form.hospital_name,
-                donors: String(sent.notified),
-              },
+              params: { id: sent.id },
             })
           }
         />
@@ -199,6 +203,8 @@ export default function BloodScreen() {
         title="Need Blood Urgently?"
         subtitle="Submit a request and we alert matching donors near the hospital."
       />
+
+      <MyRequests />
 
       <Card>
         <Input
@@ -359,7 +365,68 @@ export default function BloodScreen() {
   )
 }
 
+/** Requests already sent, so their status can be opened again later. */
+function MyRequests() {
+  const styles = useStyles()
+  const { colors } = useTheme()
+  const userId = useAuth().session?.user.id ?? null
+  const { data, error, reload } = useLoad(userId, () =>
+    getMyBloodRequests(userId!)
+  )
+  useFocusEffect(
+    useCallback(() => {
+      void reload()
+    }, [reload])
+  )
+
+  if (error && !data) {
+    return (
+      <Card>
+        <Text style={styles.hint}>
+          Couldn&apos;t load your earlier requests. {error.message}
+        </Text>
+        <Button label="Try Again" variant="secondary" onPress={reload} />
+      </Card>
+    )
+  }
+  if (!data?.length) return null
+  return (
+    <Card>
+      <Text style={styles.label}>Your requests</Text>
+      {data.map((r) => (
+        <PressableArea
+          key={r.id}
+          onPress={() =>
+            router.push({ pathname: "/blood-request/[id]", params: { id: r.id } })
+          }
+          style={styles.request}
+          accessibilityRole="button"
+          accessibilityLabel={`Request for ${r.patientName}, ${BLOOD_STATUS_LABELS[r.status]}`}
+        >
+          <View style={styles.flex}>
+            <Text style={styles.label}>
+              {r.bloodGroup} · {r.patientName}
+            </Text>
+            <Text style={styles.hint}>{r.hospitalName}</Text>
+          </View>
+          <Badge
+            tone={BLOOD_STATUS_TONES[r.status]}
+            label={BLOOD_STATUS_LABELS[r.status]}
+          />
+          <ChevronRight size={18} color={colors.mutedForeground} />
+        </PressableArea>
+      ))}
+    </Card>
+  )
+}
+
 const useStyles = makeStyles((colors) => ({
+  request: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   flex: { flex: 1 },
   group: { gap: 8 },
   label: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.foreground },

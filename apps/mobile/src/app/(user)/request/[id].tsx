@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { CircleAlert, Clock, Radio } from "lucide-react-native"
-import { useState } from "react"
-import { ActivityIndicator, Alert, Text, View } from "react-native"
+import { useEffect, useState } from "react"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import { HelplineButton, ResponseCard, RouteSummary } from "@/components/ambulance"
 import { ScreenContainer, ScreenHeader } from "@/components/common"
@@ -15,8 +15,11 @@ import { CATEGORY_LABELS } from "@/features/booking/catalog"
 import type { AmbulanceCategory } from "@/features/booking/types"
 import { countdown, useNow } from "@/features/booking/use-now"
 import { formatKm } from "@/features/maps/geo"
+import { showAlert } from "@/lib/app-alert"
+import { useLoad } from "@/lib/use-load"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { cancelRequest, getResponses } from "@/services/ambulance"
 
 type CategoryFilter = "all" | AmbulanceCategory
 const FILTERS: CategoryFilter[] = ["all", "basic", "medium", "advanced"]
@@ -46,39 +49,74 @@ export default function RequestScreen() {
   const { colors } = useTheme()
   const now = useNow()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { requests, cancelRequest } = useBooking()
+  const { requests, loading, error, refresh } = useBooking()
   const [sort, setSort] = useState<SortKey>("earliest")
   const [filter, setFilter] = useState<CategoryFilter>("all")
 
+  const [cancelling, setCancelling] = useState(false)
+
   const request = requests.find((r) => r.id === id)
+  const collecting = request?.status === "collecting"
+  const responses = useLoad(
+    collecting ? id : null,
+    () => getResponses(id),
+    5_000
+  )
+
+  // The server just closed it (time up, booked elsewhere): show the new state.
+  const closedCode = responses.error?.code
+  useEffect(() => {
+    if (closedCode === "REQUEST_EXPIRED" || closedCode === "REQUEST_CLOSED") {
+      void refresh()
+    }
+  }, [closedCode, refresh])
 
   if (!request) {
     return (
       <ScreenContainer header={<ScreenHeader title="Request" />}>
-        <Text style={styles.sub}>This request was not found.</Text>
-        <Button label="Back to Ambulance" onPress={() => router.replace("/home")} />
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.sub}>
+              {error?.message ?? "This request was not found."}
+            </Text>
+            {error ? <Button label="Try Again" onPress={refresh} /> : null}
+            <Button
+              label="Back to Ambulance"
+              variant="secondary"
+              onPress={() => router.replace("/home")}
+            />
+          </>
+        )}
       </ScreenContainer>
     )
   }
 
-  const accepted = request.responses.filter((r) => r.status === "accepted")
-  const declined = request.responses.filter(
-    (r) => r.status === "rejected" || r.status === "withdrawn"
-  ).length
-  const waiting = request.responses.filter((r) => r.status === "pending").length
+  const accepted = responses.data ?? []
   const shown = sortResponses(
-    filter === "all" ? accepted : accepted.filter((r) => r.driver.category === filter),
+    filter === "all" ? accepted : accepted.filter((r) => r.category === filter),
     sort
   )
-  const cheapest = accepted.length > 1
-    ? Math.min(...accepted.map((r) => r.estimatedFarePaise))
-    : null
-  const topRating = accepted.length > 1
-    ? Math.max(...accepted.map((r) => r.driver.averageRating ?? 0))
-    : null
+  const cheapest =
+    accepted.length > 1
+      ? Math.min(...accepted.map((r) => r.estimatedFarePaise))
+      : null
+  const topRating =
+    accepted.length > 1
+      ? Math.max(...accepted.map((r) => r.averageRating ?? 0))
+      : null
+
+  const cancel = async () => {
+    setCancelling(true)
+    const result = await cancelRequest(request.id)
+    await refresh()
+    setCancelling(false)
+    if (!result.ok) showAlert("Not cancelled", result.message)
+  }
 
   const confirmCancel = () =>
-    Alert.alert(
+    showAlert(
       "Cancel this request?",
       "Drivers who accepted will be told the request closed.",
       [
@@ -86,12 +124,11 @@ export default function RequestScreen() {
         {
           text: "Cancel Request",
           style: "destructive",
-          onPress: () => cancelRequest(request.id),
+          onPress: cancel,
         },
       ]
     )
 
-  const collecting = request.status === "collecting"
   const closed =
     request.status === "expired" ||
     request.status === "no_drivers_available" ||
@@ -102,13 +139,18 @@ export default function RequestScreen() {
       header={
         <ScreenHeader
           title="Choose your ambulance"
-          subtitle={`${request.city.name} · ${formatKm(request.distanceKm)}`}
+          subtitle={`${request.cityName} · ${formatKm(request.distanceKm)}`}
           right={<HelplineButton compact />}
         />
       }
       footer={
         collecting ? (
-          <Button label="Cancel Request" variant="secondary" onPress={confirmCancel} />
+          <Button
+            label="Cancel Request"
+            variant="secondary"
+            loading={cancelling}
+            onPress={confirmCancel}
+          />
         ) : closed ? (
           <Button label="Start a New Request" onPress={() => router.replace("/home")} />
         ) : undefined
@@ -125,13 +167,12 @@ export default function RequestScreen() {
             <View style={styles.liveRow}>
               <Radio size={16} color={colors.primary} />
               <Text style={styles.liveText}>
-                Sent to {request.recipients} verified drivers in {request.city.name}
+                Sent to {request.recipients} verified drivers in {request.cityName}
               </Text>
             </View>
             <View style={styles.counts}>
               <Count value={accepted.length} label="accepted" tone="success" />
-              <Count value={waiting} label="waiting" tone="neutral" />
-              <Count value={declined} label="declined" tone="neutral" />
+              <Count value={request.recipients} label="notified" tone="neutral" />
               <View style={styles.timer}>
                 <Clock size={14} color={colors.primary} />
                 <Text style={styles.timerText}>{countdown(request.expiresAt, now)}</Text>
@@ -200,6 +241,16 @@ export default function RequestScreen() {
             })}
           </View>
 
+          {responses.error && !closedCode?.startsWith("REQUEST_") ? (
+            <View style={styles.waiting}>
+              <Text style={styles.sub}>{responses.error.message}</Text>
+              <Button
+                label="Try Again"
+                variant="secondary"
+                onPress={responses.reload}
+              />
+            </View>
+          ) : null}
           {accepted.length === 0 ? (
             <View style={styles.waiting}>
               <ActivityIndicator color={colors.primary} />
@@ -219,8 +270,7 @@ export default function RequestScreen() {
                 badge={
                   r.estimatedFarePaise === cheapest
                     ? "Lowest price"
-                    : r.driver.averageRating !== null &&
-                        r.driver.averageRating === topRating
+                    : r.averageRating !== null && r.averageRating === topRating
                       ? "Top rated"
                       : undefined
                 }

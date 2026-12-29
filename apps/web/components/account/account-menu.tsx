@@ -3,6 +3,7 @@
 import Link from "next/link"
 import {
   IconChevronDown,
+  IconDevices,
   IconLogout,
   IconUserCircle,
 } from "@tabler/icons-react"
@@ -37,8 +38,15 @@ type AccountMenuProps = {
    * Signs out in the browser instead of through the Server Action form. Used
    * by the public site header, which reads the session in the browser.
    */
-  onSignOut?: () => void
+  onSignOut?: (where: SignOutWhere) => void
 }
+
+type SignOutWhere = "this-device" | "all-devices"
+
+const SIGN_OUT_ITEMS = [
+  { where: "this-device", label: "Sign Out", Icon: IconLogout },
+  { where: "all-devices", label: "Sign Out All Devices", Icon: IconDevices },
+] as const
 
 export function AccountMenu({
   name,
@@ -81,21 +89,27 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        {onSignOut ? (
-          <DropdownMenuItem variant="destructive" onSelect={onSignOut}>
-            <IconLogout aria-hidden />
-            Sign Out
-          </DropdownMenuItem>
-        ) : (
-          /* Signs out on the server so the session cookie is cleared. */
-          <form action={signOut.bind(null, "/")}>
-            <DropdownMenuItem asChild variant="destructive">
-              <button type="submit" className="w-full">
-                <IconLogout aria-hidden />
-                Sign Out
-              </button>
+        {SIGN_OUT_ITEMS.map(({ where, label, Icon }) =>
+          onSignOut ? (
+            <DropdownMenuItem
+              key={where}
+              variant="destructive"
+              onSelect={() => onSignOut(where)}
+            >
+              <Icon aria-hidden />
+              {label}
             </DropdownMenuItem>
-          </form>
+          ) : (
+            /* Signs out on the server so the session cookie is cleared. */
+            <form key={where} action={signOut.bind(null, "/", where)}>
+              <DropdownMenuItem asChild variant="destructive">
+                <button type="submit" className="w-full">
+                  <Icon aria-hidden />
+                  {label}
+                </button>
+              </DropdownMenuItem>
+            </form>
+          )
         )}
       </DropdownMenuContent>
     </DropdownMenu>

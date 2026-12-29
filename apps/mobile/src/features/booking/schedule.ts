@@ -1,20 +1,9 @@
-import type { DriverProfile, Slot } from "@/features/booking/types"
+/** IST calendar helpers. Free times and trip lengths are decided by the server. */
 
-/**
- * Scheduling rules from docs/driver-availability-and-scheduling.md (initial values):
- * IST calendar, 30 local dates, 30-minute grid, 30 min turnaround,
- * 40 km/h planning speed, 60 min earliest departure lead.
- */
-export const SCHEDULE = {
-  horizonDays: 30,
-  gridMin: 30,
-  turnaroundMin: 30,
-  planningKmh: 40,
-  leadMin: 60,
-} as const
+/** Days ahead a driver can be booked. */
+const HORIZON_DAYS = 30
 
 const IST_OFFSET_MS = 330 * 60_000
-const MIN = 60_000
 
 /** IST calendar parts for an instant (works whatever the phone's time zone is). */
 export function istParts(ms: number) {
@@ -65,50 +54,9 @@ export function relativeIstDate(ms: number, now = Date.now()) {
   return formatIstDate(ms)
 }
 
-/** Planned trip time, rounded up to whole grid steps (at least one). */
-export function plannedDurationMin(distanceKm: number) {
-  const metresPerMin = (SCHEDULE.planningKmh * 1000) / 60
-  const raw = (distanceKm * 1000) / metresPerMin
-  return Math.max(1, Math.ceil(raw / SCHEDULE.gridMin)) * SCHEDULE.gridMin
-}
-
 /** The next 30 IST date keys starting today. */
 export function horizonDates(now = Date.now()) {
-  return Array.from({ length: SCHEDULE.horizonDays }, (_, i) =>
+  return Array.from({ length: HORIZON_DAYS }, (_, i) =>
     istDateKey(now + i * 86_400_000)
   )
-}
-
-/**
- * Selectable starts for one driver on one IST date: inside working hours,
- * at least the lead time from now, and the whole [start, end + turnaround)
- * interval free of the driver's existing blocks.
- */
-export function slotsForDate(
-  driver: DriverProfile,
-  dateKey: string,
-  distanceKm: number,
-  busy: Slot[],
-  now = Date.now()
-): Slot[] {
-  const weekday = new Date(`${dateKey}T00:00:00Z`).getUTCDay()
-  const blockMin = plannedDurationMin(distanceKm) + SCHEDULE.turnaroundMin
-  const earliest = now + SCHEDULE.leadMin * MIN
-  const slots: Slot[] = []
-  for (const [day, from, to] of driver.weeklyHours) {
-    if (day !== weekday) continue
-    const windowStart = istInstant(dateKey, from)
-    const windowEnd = istInstant(dateKey, to)
-    for (
-      let start = windowStart;
-      start + blockMin * MIN <= windowEnd;
-      start += SCHEDULE.gridMin * MIN
-    ) {
-      if (start < earliest) continue
-      const end = start + blockMin * MIN
-      const clash = busy.some((b) => start < b.end && b.start < end)
-      if (!clash) slots.push({ start, end })
-    }
-  }
-  return slots
 }

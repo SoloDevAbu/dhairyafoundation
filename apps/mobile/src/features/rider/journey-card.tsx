@@ -23,13 +23,13 @@ export function JourneyCard({ journey: j }: { journey: Journey }) {
       onPress={() => router.push({ pathname: "/journey/[id]", params: { id: j.id } })}
       style={[styles.card, live && styles.live]}
       accessibilityRole="button"
-      accessibilityLabel={`Journey ${j.code}, ${relativeIstDate(j.start)} ${formatIstTime(j.start)}`}
+      accessibilityLabel={`Journey ${j.code}, ${relativeIstDate(j.scheduledStart)} ${formatIstTime(j.scheduledStart)}`}
     >
       <View style={styles.head}>
         <View style={styles.when}>
           <CalendarClock size={16} color={colors.primary} />
           <Text style={styles.whenText}>
-            {relativeIstDate(j.start)} · {formatIstTime(j.start)} – {formatIstTime(j.end)}
+            {relativeIstDate(j.scheduledStart)} · {formatIstTime(j.scheduledStart)} – {formatIstTime(j.expectedEnd)}
           </Text>
         </View>
         <ChevronRight size={18} color={colors.mutedForeground} />

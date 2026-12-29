@@ -5,6 +5,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui/components/sidebar"
 import { Toaster } from "@workspace/ui/components/sonner"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
 
+import { AdminIdleWatch } from "@/components/admin/admin-idle-watch"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
 import { AdminTopbar } from "@/components/admin/admin-topbar"
 import {
@@ -13,6 +14,8 @@ import {
   countUnverifiedDonors,
 } from "@/lib/admin/blood"
 import { countAidQueues } from "@/lib/admin/aid"
+import { countOpenComplaints } from "@/lib/admin/complaints"
+import { countFlaggedFares } from "@/lib/admin/fare-disputes"
 import { countPendingApplications } from "@/lib/admin/riders"
 import type { AdminBadges } from "@/lib/admin-nav"
 import type { AdminIdentity } from "@/lib/auth/admin-identity"
@@ -42,7 +45,7 @@ export default async function AdminLayout({
     redirect(
       check.reason === "signed-out"
         ? "/admin/login"
-        : "/admin/login?error=forbidden"
+        : `/admin/login?error=${check.reason}`
     )
   }
 
@@ -56,19 +59,30 @@ export default async function AdminLayout({
     memberSince: profile.created_at.slice(0, 10),
     roleLabel: "Admin",
   }
-  const [riderApprovals, donorApplications, bloodRequests, enquiries, aid] =
-    await Promise.all([
-      countPendingApplications(),
-      countUnverifiedDonors(),
-      countOpenBloodRequests(),
-      countOpenEnquiries(),
-      countAidQueues(),
-    ])
+  const [
+    riderApprovals,
+    donorApplications,
+    bloodRequests,
+    enquiries,
+    fareDisputes,
+    complaints,
+    aid,
+  ] = await Promise.all([
+    countPendingApplications(),
+    countUnverifiedDonors(),
+    countOpenBloodRequests(),
+    countOpenEnquiries(),
+    countFlaggedFares(),
+    countOpenComplaints(),
+    countAidQueues(),
+  ])
   const badges: AdminBadges = {
     riderApprovals,
     donorApplications,
     bloodRequests,
     enquiries,
+    fareDisputes,
+    complaints,
     aidApplications: aid.applications,
     aidVerification: aid.verification,
     aidCommittee: aid.committee,
@@ -83,6 +97,7 @@ export default async function AdminLayout({
           {children}
         </SidebarInset>
       </SidebarProvider>
+      <AdminIdleWatch />
       <Toaster position="top-right" />
     </TooltipProvider>
   )

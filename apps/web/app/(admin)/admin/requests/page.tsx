@@ -3,16 +3,23 @@ import { IconInbox } from "@tabler/icons-react"
 
 import { AdminEmptyState } from "@/components/admin/admin-empty-state"
 import { AdminFilterTabs } from "@/components/admin/admin-filter-tabs"
+import { AdminLoadError } from "@/components/admin/admin-load-error"
+import { AdminPagination } from "@/components/admin/admin-pagination"
+import { CityFilter } from "@/components/admin/ambulance/city-filter"
+import { IntakeModeNotice } from "@/components/admin/ambulance/intake-mode-notice"
 import { RequestsTable } from "@/components/admin/ambulance/requests-table"
-import { SampleDataNote } from "@/components/admin/ambulance/sample-data-note"
-import { KpiGrid } from "@/components/admin/kpi-card"
+import { AutoRefresh } from "@/components/admin/auto-refresh"
+import { DateFilter } from "@/components/admin/date-filter"
 import { SectionHeader } from "@/components/admin/section-header"
 import {
-  AMBULANCE_REQUESTS,
-  REQUEST_TABS,
-  type RequestTab,
-  requestTab,
-} from "@/lib/admin-ambulance-content"
+  countRequests,
+  getIntakeMode,
+  isUuid,
+  listRequests,
+} from "@/lib/admin/ambulance-ops"
+import { REQUEST_TABS } from "@/lib/admin/ambulance-ops-meta"
+import { listCityOptions } from "@/lib/admin/coverage"
+import { istDay } from "@/lib/admin/ist-day"
 import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
@@ -20,65 +27,83 @@ export const metadata: Metadata = {
   description: "Monitor ambulance requests, driver responses and follow-ups.",
 }
 
-const TAB_LABELS: Record<RequestTab, string> = {
-  collecting: "Collecting",
-  "follow-up": "Needs follow-up",
-  confirmed: "Confirmed",
-  closed: "Expired / cancelled",
-}
+const one = (v: string | string[] | undefined) =>
+  typeof v === "string" ? v : undefined
 
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined)
-
-export default async function RequestsPage({ searchParams }: PageProps<"/admin/requests">) {
+export default async function RequestsPage({
+  searchParams,
+}: PageProps<"/admin/requests">) {
   const check = await requireAdmin()
   if (!check.ok) return null
 
   const params = await searchParams
-  const raw = one(params.tab)
-  const tab: RequestTab = REQUEST_TABS.includes(raw as RequestTab) ? (raw as RequestTab) : "collecting"
+  const tab =
+    REQUEST_TABS.find((t) => t.value === one(params.tab)) ?? REQUEST_TABS[0]!
+  const city = one(params.city)
+  const cityId = city && isUuid(city) ? city : undefined
+  const day = one(params.date)
+  const date = istDay(day) ? day : undefined
+  const page = Math.max(1, Math.floor(Number(one(params.page))) || 1)
 
-  // TODO(data): admin_list_requests(city_id?, status?, date?) + Realtime invalidations.
-  const all = AMBULANCE_REQUESTS
-  const items = all.filter((r) => requestTab(r) === tab)
-  const count = (t: RequestTab) => all.filter((r) => requestTab(r) === t).length
-
-  const responses = all.flatMap((r) => r.responses)
-  const answered = responses.filter((x) => x.status !== "pending" && x.status !== "expired").length
-  const accepted = responses.filter((x) =>
-    ["accepted", "selected", "not_selected", "withdrawn"].includes(x.status)
-  ).length
+  const [data, counts, cities, intakeMode] = await Promise.all([
+    listRequests({ tab: tab.value, cityId, date, page }),
+    countRequests(cityId, date),
+    listCityOptions(),
+    getIntakeMode(),
+  ])
+  const href = (value: string, toPage = 1) => {
+    const query = new URLSearchParams({ tab: value })
+    if (cityId) query.set("city", cityId)
+    if (date) query.set("date", date)
+    if (toPage > 1) query.set("page", String(toPage))
+    return `/admin/requests?${query}`
+  }
 
   return (
     <main className="mx-auto grid w-full max-w-[90rem] grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
+      <AutoRefresh tables={["ambulance_requests", "driver_responses"]} />
       <SectionHeader
         as="page"
         title="Ambulance Requests"
         description="Every request reaches all eligible drivers in the pickup city. Users choose the driver; admins follow up, never assign."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <DateFilter label="Filter by request date" />
+            <CityFilter cities={cities} />
+          </div>
+        }
       />
-      <SampleDataNote />
-      <KpiGrid
-        label="Request summary"
-        className="lg:grid-cols-4"
-        items={[
-          { label: "Collecting now", value: String(count("collecting")), note: "Open for responses", noteTone: "primary", icon: "clipboard" },
-          { label: "Needs follow-up", value: String(count("follow-up")), note: "No drivers or failed delivery", noteTone: "warning", icon: "phone" },
-          { label: "Confirmed", value: String(count("confirmed")), note: "Became bookings", noteTone: "success", icon: "circle-check" },
-          { label: "Acceptance rate", value: `${answered ? Math.round((accepted / answered) * 100) : 0}%`, note: `${accepted} of ${answered} answers`, noteTone: "neutral", icon: "truck" },
-        ]}
-      />
+      <IntakeModeNotice mode={intakeMode} />
       <AdminFilterTabs
         label="Filter requests"
         tabs={REQUEST_TABS.map((t) => ({
-          label: TAB_LABELS[t],
-          href: `/admin/requests?tab=${t}`,
+          label: t.label,
+          href: href(t.value),
           selected: t === tab,
-          count: count(t),
+          count: counts?.[t.value],
         }))}
       />
-      {items.length === 0 ? (
-        <AdminEmptyState icon={IconInbox} title={`No ${TAB_LABELS[tab].toLowerCase()} requests`} />
+      {"error" in data ? (
+        <AdminLoadError />
+      ) : data.rows.length === 0 ? (
+        <AdminEmptyState
+          icon={IconInbox}
+          title={`No requests in "${tab.label}"`}
+          clearHref={
+            cityId || date ? `/admin/requests?tab=${tab.value}` : undefined
+          }
+        />
       ) : (
-        <RequestsTable items={items} />
+        <>
+          <RequestsTable items={data.rows} />
+          <AdminPagination
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            hrefFor={(p) => href(tab.value, p)}
+            itemLabel="requests"
+          />
+        </>
       )}
     </main>
   )

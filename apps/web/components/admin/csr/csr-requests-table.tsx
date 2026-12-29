@@ -8,60 +8,55 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 
-import {
-  CSR_REQUEST_STATUS_META,
-  type CsrRequest,
-  csrItemTitle,
-  formatCsrDate,
-  formatInr,
-} from "@/lib/csr-content"
+import { formatCsrDate, formatInr } from "@/lib/csr-content"
+import { CSR_REQUEST_STATUS_META, type CsrRequest } from "@/lib/csr-requests"
 
 import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
 import { TonePill } from "../tone-pill"
 
-/** Company sponsor requests list. */
+/** Companies that want to donate their CSR funds. */
 export function CsrRequestsTable({ items }: { items: CsrRequest[] }) {
   return (
-    <AdminTableCard minWidth="60rem">
+    <AdminTableCard minWidth="52rem">
       <TableHeader>
         <TableRow>
           <TableHead className={ADMIN_TH}>Request</TableHead>
           <TableHead className={ADMIN_TH}>Company</TableHead>
           <TableHead className={ADMIN_TH}>Contact</TableHead>
-          <TableHead className={ADMIN_TH}>Project / event</TableHead>
-          <TableHead className={`${ADMIN_TH} text-right`}>Proposed</TableHead>
+          <TableHead className={`${ADMIN_TH} text-right`}>Amount</TableHead>
           <TableHead className={ADMIN_TH}>Status</TableHead>
-          <TableHead className={ADMIN_TH}>Received</TableHead>
+          <TableHead className={ADMIN_TH}>Sent on</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {items.map((r) => {
           const meta = CSR_REQUEST_STATUS_META[r.status]
           return (
-            <TableRow key={r.id}>
+            <TableRow key={r.reference}>
               <TableCell>
                 <Link
-                  href={`/admin/csr/requests/${r.id}`}
+                  href={`/admin/csr/requests/${r.reference}`}
                   className="font-mono text-sm font-semibold text-primary hover:underline"
                 >
-                  {r.id}
+                  {r.reference}
                 </Link>
               </TableCell>
-              <TableCell className="font-medium">{r.company}</TableCell>
+              <TableCell className="font-medium">{r.companyName}</TableCell>
               <TableCell className="text-sm">
                 {r.contactPerson}
-                <p className="text-xs text-muted-foreground">{r.email}</p>
-              </TableCell>
-              <TableCell className="max-w-72 truncate text-sm">
-                {r.itemId === "general" ? "General CSR grant" : csrItemTitle(r.itemId)}
+                <p className="font-mono text-xs text-muted-foreground">
+                  {r.phone}
+                </p>
               </TableCell>
               <TableCell className="text-right font-mono">
-                {formatInr(r.agreedAmountInr ?? r.proposedAmountInr)}
+                {formatInr(r.payment?.amountInr ?? r.amountInr)}
               </TableCell>
               <TableCell>
                 <TonePill tone={meta.tone}>{meta.label}</TonePill>
               </TableCell>
-              <TableCell className="text-sm whitespace-nowrap">{formatCsrDate(r.createdAt)}</TableCell>
+              <TableCell className="text-sm whitespace-nowrap">
+                {formatCsrDate(r.createdAt)}
+              </TableCell>
             </TableRow>
           )
         })}

@@ -6,7 +6,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router"
 import { ArrowLeft, ShieldCheck } from "lucide-react-native"
 import { useEffect, useState } from "react"
-import { Alert, Text, View } from "react-native"
+import { Text, View } from "react-native"
 
 import { ScreenContainer } from "@/components/common"
 import { Button, Card, PressableArea } from "@/components/ui"
@@ -14,7 +14,7 @@ import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
 import { OtpCells } from "@/features/auth/otp-cells"
 import type { Role } from "@/features/auth/role-picker"
-import { useRiderVerification } from "@/features/rider/verification-context"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 import { requestPhoneOtp, verifyPhoneOtp } from "@/services/auth"
@@ -26,7 +26,6 @@ export default function OtpScreen() {
     phone: string
     role: string
   }>()
-  const { startApplication } = useRiderVerification()
   const { refresh } = useAuth()
   const [code, setCode] = useState("")
   const [error, setError] = useState<string>()
@@ -58,8 +57,6 @@ export default function OtpScreen() {
       role === "rider" ? "rider" : ("user" satisfies Role)
     )
     setLoading(false)
-    // New driver: upload documents for admin approval before any duty.
-    if (route === "/rider-documents") startApplication()
     router.replace(route)
   }
 
@@ -123,11 +120,13 @@ export default function OtpScreen() {
                   setCode("")
                   setSeconds(OTP_RESEND_SECONDS)
                   const result = await requestPhoneOtp(phone)
-                  Alert.alert(
+                  showAlert(
                     result.ok ? "Code sent" : "Code not sent",
                     result.ok
                       ? `A new code was sent to +91 ${phone}.`
-                      : result.error
+                      : result.error,
+                    undefined,
+                    result.ok ? "success" : "error"
                   )
                 }}
               >

@@ -1,8 +1,8 @@
 import { CalendarOff } from "lucide-react-native"
 import { useMemo, useState } from "react"
-import { Alert, ScrollView, Text, View } from "react-native"
+import { ActivityIndicator, ScrollView, Text, View } from "react-native"
 
-import { Button, Card, PressableArea, Switch } from "@/components/ui"
+import { Button, Card, PressableArea, Select, Switch } from "@/components/ui"
 import {
   formatIstDate,
   horizonDates,
@@ -13,11 +13,37 @@ import {
 import { JourneyCard } from "@/features/rider/journey-card"
 import { useRider } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import type { ApiResult } from "@/services/api"
+import {
+  blockTime,
+  getCalendar,
+  setSchedule,
+  type WorkWindow,
+} from "@/services/driver"
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const DAY_MS = 86_400_000
+const DAY_MIN = 1440
+
+/** Whole hours of a day, as minutes in text (Select works with text values). */
+const HOURS = Array.from({ length: 24 }, (_, h) => String(h * 60))
+
+const clock = (minutes: number) => {
+  const m = minutes % DAY_MIN
+  const h = Math.floor(m / 60)
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+}
+const HOUR_LABELS = Object.fromEntries(HOURS.map((h) => [h, clock(Number(h))]))
+
+const windowText = (w: WorkWindow) =>
+  w.end - w.start === DAY_MIN
+    ? "24 hours"
+    : `${clock(w.start)} – ${clock(w.end)}${w.end > DAY_MIN ? " next day" : ""}`
 
 /**
  * Driver calendar: confirmed journeys per day, blocked days, weekly working
@@ -26,30 +52,86 @@ const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "
 export default function CalendarScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { journeys, week, setDay, blocks, blockDay, unblock } = useRider()
+  const { journeys, refresh } = useRider()
   const dates = useMemo(() => horizonDates().slice(0, 14), [])
   const [date, setDate] = useState(dates[0]!)
+  const [saving, setSaving] = useState(false)
 
-  const dayJourneys = journeys
-    .filter((j) => istDateKey(j.start) === date)
-    .sort((a, b) => a.start - b.start)
-  const block = blocks.find((b) => istDateKey(b.start) === date)
+  const calendar = useLoad(dates[0]!, () =>
+    getCalendar(
+      istInstant(dates[0]!, "00:00"),
+      istInstant(dates.at(-1)!, "00:00") + DAY_MS
+    )
+  )
+  const windows = calendar.data?.windows ?? []
+  const blocks = calendar.data?.blocks ?? []
+
+  const dayStart = (d: string) => istInstant(d, "00:00")
+  const blocksOn = (d: string) =>
+    blocks.filter((b) => b.start < dayStart(d) + DAY_MS && b.end > dayStart(d))
+  const journeysOn = (d: string) =>
+    journeys.filter(
+      (j) =>
+        istDateKey(j.scheduledStart) === d &&
+        j.status !== "cancelled" &&
+        j.status !== "no_show"
+    )
+
+  const dayJourneys = journeysOn(date)
+  const dayBlocks = blocksOn(date)
   const weekday = istParts(istInstant(date, "12:00")).weekday
-  const hours = week.find((d) => d.weekday === weekday)
+  const hours = windows.filter((w) => w.weekday === weekday)
 
-  const toggleBlock = () => {
-    if (block) {
-      unblock(block.id)
-      return
-    }
-    if (dayJourneys.some((j) => j.status !== "cancelled")) {
-      Alert.alert(
+  const save = async (run: (revision: number) => Promise<ApiResult<unknown>>) => {
+    if (!calendar.data || saving) return
+    setSaving(true)
+    const result = await run(calendar.data.revision)
+    await Promise.all([calendar.reload(), refresh()])
+    setSaving(false)
+    if (!result.ok) showAlert("Calendar not changed", result.message)
+  }
+
+  /** Saves one day; `null` = not working that day. Other days stay as they are. */
+  const setDay = (day: number, next: { start: number; end: number } | null) =>
+    save((revision) =>
+      setSchedule(
+        [
+          ...windows.filter((w) => w.weekday !== day),
+          ...(next ? [{ weekday: day, ...next }] : []),
+        ],
+        revision
+      )
+    )
+
+  const setHours = (w: WorkWindow, start: number, end: number) => {
+    // Same or earlier end = the shift finishes the next day.
+    const finish = end <= start ? end + DAY_MIN : end
+    void setDay(w.weekday, { start, end: finish })
+  }
+
+  const confirmBlock = () => {
+    if (dayJourneys.length > 0) {
+      showAlert(
         "You have a journey that day",
         "Booked journeys cannot be removed by blocking. Contact the NGO to change them."
       )
       return
     }
-    blockDay(date)
+    showAlert(
+      `Block ${formatIstDate(istInstant(date, "12:00"))}?`,
+      "Users can't book you that day. You can't undo this in the app: to open the day again, call the helpline.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Block Day",
+          style: "destructive",
+          onPress: () =>
+            save((revision) =>
+              blockTime(dayStart(date), dayStart(date) + DAY_MS, revision)
+            ),
+        },
+      ]
+    )
   }
 
   return (
@@ -62,8 +144,8 @@ export default function CalendarScreen() {
         {dates.map((d) => {
           const p = istParts(istInstant(d, "12:00"))
           const active = d === date
-          const count = journeys.filter((j) => istDateKey(j.start) === d).length
-          const blocked = blocks.some((b) => istDateKey(b.start) === d)
+          const count = journeysOn(d).length
+          const blocked = blocksOn(d).length > 0
           return (
             <PressableArea
               key={d}
@@ -87,23 +169,36 @@ export default function CalendarScreen() {
         })}
       </ScrollView>
 
-      <View style={styles.between}>
-        <View>
-          <Text style={styles.title}>{formatIstDate(istInstant(date, "12:00"))}</Text>
-          <Text style={styles.muted}>
-            {block
-              ? "Blocked: no new bookings"
-              : hours?.on
-                ? `Working ${hours.from} – ${hours.to}`
-                : "Day off"}
-          </Text>
+      {calendar.loading ? <ActivityIndicator color={colors.primary} /> : null}
+      {calendar.error ? (
+        <Card>
+          <Text style={styles.muted}>{calendar.error.message}</Text>
+          <Button label="Try Again" variant="secondary" onPress={calendar.reload} />
+        </Card>
+      ) : null}
+
+      {calendar.data ? (
+        <View style={styles.between}>
+          <View style={styles.flex}>
+            <Text style={styles.title}>{formatIstDate(istInstant(date, "12:00"))}</Text>
+            <Text style={styles.muted}>
+              {dayBlocks.length > 0
+                ? `Blocked: no new bookings${dayBlocks[0]!.reason ? ` · ${dayBlocks[0]!.reason}` : ""}`
+                : hours.length > 0
+                  ? `Working ${hours.map(windowText).join(", ")}`
+                  : "Day off"}
+            </Text>
+          </View>
+          {dayBlocks.length === 0 ? (
+            <Button
+              label="Block Day"
+              variant="outline"
+              loading={saving}
+              onPress={confirmBlock}
+            />
+          ) : null}
         </View>
-        <Button
-          label={block ? "Unblock Day" : "Block Day"}
-          variant={block ? "secondary" : "outline"}
-          onPress={toggleBlock}
-        />
-      </View>
+      ) : null}
 
       {dayJourneys.length === 0 ? (
         <Card style={styles.center}>
@@ -114,24 +209,72 @@ export default function CalendarScreen() {
         dayJourneys.map((j) => <JourneyCard key={j.id} journey={j} />)
       )}
 
-      <Text style={styles.section}>Weekly working hours</Text>
-      <Card style={styles.week}>
-        {week.map((d, i) => (
-          <View key={d.weekday} style={[styles.dayRow, i > 0 && styles.divider]}>
-            <View style={styles.flex}>
-              <Text style={styles.dayName}>{WEEKDAY_NAMES[d.weekday]}</Text>
-              <Text style={styles.muted}>{d.on ? `${d.from} – ${d.to}` : "Not working"}</Text>
-            </View>
-            <Switch
-              value={d.on}
-              onValueChange={(on) => setDay(d.weekday, on)}
-              accessibilityLabel={`Work on ${WEEKDAY_NAMES[d.weekday]}`}
-            />
-          </View>
-        ))}
-      </Card>
+      {calendar.data ? (
+        <>
+          <Text style={styles.section}>Weekly working hours</Text>
+          <Card style={styles.week}>
+            {WEEKDAY_NAMES.map((name, day) => {
+              const own = windows.filter((w) => w.weekday === day)
+              // More than one window can only be set by the NGO: show it as it is.
+              const single = own.length === 1 ? own[0]! : null
+              return (
+                <View key={name} style={[styles.day, day > 0 && styles.divider]}>
+                  <View style={styles.dayRow}>
+                    <View style={styles.flex}>
+                      <Text style={styles.dayName}>{name}</Text>
+                      <Text style={styles.muted}>
+                        {own.length > 0
+                          ? own.map(windowText).join(", ")
+                          : "Not working"}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={own.length > 0}
+                      disabled={saving}
+                      onValueChange={(on) =>
+                        void setDay(day, on ? { start: 360, end: 1320 } : null)
+                      }
+                      accessibilityLabel={`Work on ${name}`}
+                    />
+                  </View>
+                  {single ? (
+                    <View style={styles.hours}>
+                      <View style={styles.flex}>
+                        <Select
+                          label="From"
+                          options={HOURS}
+                          labels={{
+                            ...HOUR_LABELS,
+                            [single.start]: clock(single.start),
+                          }}
+                          value={String(single.start)}
+                          onChange={(v) =>
+                            setHours(single, Number(v), single.end % DAY_MIN)
+                          }
+                        />
+                      </View>
+                      <View style={styles.flex}>
+                        <Select
+                          label="To"
+                          options={HOURS}
+                          labels={{
+                            ...HOUR_LABELS,
+                            [single.end % DAY_MIN]: clock(single.end),
+                          }}
+                          value={String(single.end % DAY_MIN)}
+                          onChange={(v) => setHours(single, single.start, Number(v))}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              )
+            })}
+          </Card>
+        </>
+      ) : null}
       <Text style={styles.muted}>
-        Block extra time when you need to travel back. Times are in IST.
+        Choose the same From and To for 24 hours. Times are in IST.
       </Text>
     </RiderScreen>
   )
@@ -164,7 +307,9 @@ const useStyles = makeStyles((colors) => ({
   markerJob: { backgroundColor: colors.success },
   markerBlocked: { backgroundColor: colors.mutedForeground },
   week: { gap: 0, paddingVertical: 4 },
-  dayRow: { flexDirection: "row", alignItems: "center", minHeight: 56 },
+  day: { gap: 8, paddingVertical: 8 },
+  dayRow: { flexDirection: "row", alignItems: "center", minHeight: 48 },
+  hours: { flexDirection: "row", gap: 12 },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   dayName: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.foreground },
 }))

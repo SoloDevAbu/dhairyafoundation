@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { Info } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Text, View } from "react-native"
+import { Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import {
@@ -19,7 +19,7 @@ import {
   type RegisterValues,
   validateRegister,
 } from "@/features/auth/register-form"
-import { useRiderVerification } from "@/features/rider/verification-context"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 import { signUpWithEmail } from "@/services/auth"
@@ -29,7 +29,6 @@ export default function RegisterScreen() {
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ role?: string }>()
   const { refresh } = useAuth()
-  const { startApplication } = useRiderVerification()
   const [values, setValues] = useState<RegisterValues>({
     role: params.role === "rider" ? "rider" : "user",
     fullName: "",
@@ -55,7 +54,7 @@ export default function RegisterScreen() {
     setErrors(next)
     setFormError(undefined)
     if (Object.keys(next).length) {
-      Alert.alert(
+      showAlert(
         "Check the form",
         "Some required fields are missing or invalid."
       )
@@ -74,7 +73,7 @@ export default function RegisterScreen() {
     }
     if (result.needsEmailConfirmation) {
       setLoading(false)
-      Alert.alert(
+      showAlert(
         "Confirm your email",
         `We sent a link to ${values.email.trim()}. Open it to confirm your account, then sign in here.`,
         [
@@ -92,7 +91,6 @@ export default function RegisterScreen() {
     }
     const route = homeRouteFor(await refresh(), values.role)
     setLoading(false)
-    if (route === "/rider-documents") startApplication()
     router.replace(route)
   }
 

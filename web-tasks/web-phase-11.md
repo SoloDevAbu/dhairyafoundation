@@ -9,6 +9,8 @@
 
 ## Progress Tracker
 
+> **Status 2026-12-27 — code written, signed-in check pending.** Pages use the V2 backend; web typecheck, lint, 76 tests and build pass. Items stay open until an admin walks through them on staging.
+
 - [ ] **Task W11.1:** Confirm V2 coverage/review contracts on staging; fill spec §6 gaps with exact payloads
 - [ ] **Task W11.2:** Service Cities page (list, create, activate/deactivate, affected-driver preview)
 - [ ] **Task W11.3:** Facilities catalogue page

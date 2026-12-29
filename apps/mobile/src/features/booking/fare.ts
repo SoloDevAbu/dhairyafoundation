@@ -12,6 +12,15 @@ export function inrFromPaise(paise: number) {
   return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`
 }
 
+/** Exact amount to pay: "₹1,250", or "₹1,250.50" when there are paise. */
+export function inrExactFromPaise(paise: number) {
+  const digits = paise % 100 === 0 ? 0 : 2
+  return `₹${(paise / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`
+}
+
 /** "₹20/km" (keeps paise when the rate has them: "₹18.50/km"). */
 export function ratePerKm(paise: number) {
   const rupees = paise / 100

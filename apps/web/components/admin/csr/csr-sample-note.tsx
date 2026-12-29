@@ -8,8 +8,8 @@ export function CsrSampleNote() {
     <Alert>
       <IconFlask aria-hidden />
       <AlertDescription>
-        Sample data. The CSR backend is not built yet; changes and uploads here stay
-        in this browser tab and are lost on reload.
+        Sample data. The CSR backend is not built yet; changes and uploads here
+        stay in this browser tab and are lost on reload.
       </AlertDescription>
     </Alert>
   )

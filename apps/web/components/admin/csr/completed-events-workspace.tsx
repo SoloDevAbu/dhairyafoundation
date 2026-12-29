@@ -65,7 +65,11 @@ function PickFiles({
  * Impact section of /csr. An event needs at least one photo and an impact
  * report before it can go live. Mock: local state and object URLs only.
  */
-export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEvent[] }) {
+export function CompletedEventsWorkspace({
+  initial,
+}: {
+  initial: CompletedCsrEvent[]
+}) {
   const [events, setEvents] = React.useState(initial)
   const urls = React.useRef<string[]>([])
 
@@ -89,7 +93,8 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
                   <div className="grid gap-0.5">
                     <h2 className="font-semibold">{e.title}</h2>
                     <p className="text-xs text-muted-foreground">
-                      {formatCsrDate(e.date)} · {e.location}, {e.city} · {e.partner}
+                      {formatCsrDate(e.date)} · {e.location}, {e.city} ·{" "}
+                      {e.partner}
                     </p>
                   </div>
                   <TonePill tone={e.published ? "success" : "neutral"}>
@@ -101,20 +106,37 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
 
                 <dl className="flex flex-wrap gap-2">
                   {e.impact.map((m) => (
-                    <div key={m.label} className="flex flex-col-reverse rounded-lg bg-secondary/60 px-3 py-1.5 text-sm">
-                      <dt className="text-xs text-muted-foreground">{m.label}</dt>
+                    <div
+                      key={m.label}
+                      className="flex flex-col-reverse rounded-lg bg-secondary/60 px-3 py-1.5 text-sm"
+                    >
+                      <dt className="text-xs text-muted-foreground">
+                        {m.label}
+                      </dt>
                       <dd className="font-mono font-semibold">{m.value}</dd>
                     </div>
                   ))}
                 </dl>
 
                 <div className="grid gap-2">
-                  <p className="text-xs font-semibold text-muted-foreground">Photos ({e.photos.length})</p>
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Photos ({e.photos.length})
+                  </p>
                   {e.photos.length > 0 ? (
                     <ul className="flex flex-wrap gap-2">
                       {e.photos.map((p, i) => (
-                        <li key={`${p.src}-${i}`} className="group relative size-20 overflow-hidden rounded-lg ring-1 ring-border">
-                          <Image src={p.src} alt={p.alt} fill sizes="80px" className="object-cover" unoptimized={p.src.startsWith("blob:")} />
+                        <li
+                          key={`${p.src}-${i}`}
+                          className="group relative size-20 overflow-hidden rounded-lg ring-1 ring-border"
+                        >
+                          <Image
+                            src={p.src}
+                            alt={p.alt}
+                            fill
+                            sizes="80px"
+                            className="object-cover"
+                            unoptimized={p.src.startsWith("blob:")}
+                          />
                           <Button
                             size="icon-xs"
                             variant="secondary"
@@ -122,8 +144,14 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
                             aria-label={`Remove photo ${i + 1}`}
                             onClick={() =>
                               patch(e.id, (x) => {
-                                const photos = x.photos.filter((_, j) => j !== i)
-                                return { ...x, photos, published: photos.length > 0 && x.published }
+                                const photos = x.photos.filter(
+                                  (_, j) => j !== i
+                                )
+                                return {
+                                  ...x,
+                                  photos,
+                                  published: photos.length > 0 && x.published,
+                                }
                               })
                             }
                           >
@@ -133,13 +161,22 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No photos yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No photos yet.
+                    </p>
                   )}
                 </div>
 
                 <p className="flex items-center gap-2 text-sm">
-                  <IconFileTypePdf className="size-5 shrink-0 text-primary" aria-hidden />
-                  {e.impactReport ?? <span className="text-muted-foreground">No impact report uploaded</span>}
+                  <IconFileTypePdf
+                    className="size-5 shrink-0 text-primary"
+                    aria-hidden
+                  />
+                  {e.impactReport ?? (
+                    <span className="text-muted-foreground">
+                      No impact report uploaded
+                    </span>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Included in the {fyLabel(e.financialYear)} annual report.
@@ -158,12 +195,21 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
                           urls.current.push(src)
                           return { src, alt: `${e.title}, ${e.city}` }
                         })
-                        patch(e.id, (x) => ({ ...x, photos: [...x.photos, ...photos] }))
-                        toast.success(`${files.length} photo${files.length > 1 ? "s" : ""} added`)
+                        patch(e.id, (x) => ({
+                          ...x,
+                          photos: [...x.photos, ...photos],
+                        }))
+                        toast.success(
+                          `${files.length} photo${files.length > 1 ? "s" : ""} added`
+                        )
                       }}
                     />
                     <PickFiles
-                      label={e.impactReport ? "Replace report" : "Upload impact report"}
+                      label={
+                        e.impactReport
+                          ? "Replace report"
+                          : "Upload impact report"
+                      }
                       icon={IconUpload}
                       accept="application/pdf"
                       onPick={([f]) => {
@@ -180,14 +226,20 @@ export function CompletedEventsWorkspace({ initial }: { initial: CompletedCsrEve
                       disabled={!ready && !e.published}
                       onCheckedChange={(published) => {
                         patch(e.id, (x) => ({ ...x, published }))
-                        toast.success(published ? `${e.title} published to /csr` : `${e.title} removed from the website`)
+                        toast.success(
+                          published
+                            ? `${e.title} published to /csr`
+                            : `${e.title} removed from the website`
+                        )
                       }}
                     />
                     <FieldLabel htmlFor={`pub-${e.id}`}>Publish</FieldLabel>
                   </Field>
                 </div>
                 {!ready && !e.published ? (
-                  <p className="text-xs text-warning">Add at least one photo and the impact report to publish.</p>
+                  <p className="text-xs text-warning">
+                    Add at least one photo and the impact report to publish.
+                  </p>
                 ) : null}
               </CardContent>
             </Card>

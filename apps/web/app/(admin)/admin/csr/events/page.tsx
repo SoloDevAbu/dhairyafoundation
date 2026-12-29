@@ -8,7 +8,8 @@ import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
   title: "Completed CSR Events",
-  description: "Publish completed CSR events with photos and impact reports to the website.",
+  description:
+    "Publish completed CSR events with photos and impact reports to the website.",
 }
 
 export default async function CsrEventsPage() {

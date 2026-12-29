@@ -1,8 +1,6 @@
 import { Check } from "lucide-react-native"
 import { Text, View } from "react-native"
 
-import { FACILITY_LABELS } from "@/features/booking/catalog"
-import type { FacilityCode } from "@/features/booking/types"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -11,7 +9,8 @@ export function FacilityChips({
   facilities,
   max,
 }: {
-  facilities: FacilityCode[]
+  /** Facility names from the server. */
+  facilities: string[]
   /** Show at most this many, then "+N". */
   max?: number
 }) {
@@ -24,7 +23,7 @@ export function FacilityChips({
       {shown.map((f) => (
         <View key={f} style={styles.chip}>
           <Check size={12} color={colors.successText} strokeWidth={3} />
-          <Text style={styles.text}>{FACILITY_LABELS[f]}</Text>
+          <Text style={styles.text}>{f}</Text>
         </View>
       ))}
       {rest > 0 ? (

@@ -1,53 +1,68 @@
 import { Image } from "expo-image"
-import { Camera, FileText, Images, X } from "lucide-react-native"
+import { Camera, FileText, Images } from "lucide-react-native"
+import { useState } from "react"
 import { ActivityIndicator, Text, View } from "react-native"
 
-import { Badge, Button, Card, PressableArea } from "@/components/ui"
-import {
-  formatBytes,
-  type RequiredDocument,
-} from "@/features/rider/documents"
+import { Badge, Button, Card } from "@/components/ui"
+import { formatWhen, type UploadItem } from "@/features/rider/documents"
 import type { UploadSource } from "@/features/rider/pick-document"
-import type { DocStatus, RiderDoc } from "@/features/rider/verification-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import type {
+  PickedFile,
+  ReviewItem,
+  ReviewStatus,
+} from "@/services/driver-application"
 
-const STATUS: Record<
-  DocStatus,
-  { label: string; tone: "primary" | "success" | "neutral" | "destructive" }
-> = {
-  missing: { label: "Required", tone: "primary" },
-  ready: { label: "Uploaded", tone: "success" },
-  pending: { label: "Under review", tone: "neutral" },
-  verified: { label: "Verified", tone: "success" },
-  rejected: { label: "Rejected", tone: "destructive" },
-}
+type Tone = "primary" | "success" | "neutral" | "destructive"
 
-export const docStatusLabel = (s: DocStatus) => STATUS[s]
+/** `submitted`: the application is with the NGO, so uploads are being checked. */
+export const reviewLabel = (
+  status: ReviewStatus,
+  submitted: boolean
+): { label: string; tone: Tone } =>
+  status === "missing"
+    ? { label: "Required", tone: "primary" }
+    : status === "verified"
+      ? { label: "Verified", tone: "success" }
+      : status === "rejected"
+        ? { label: "Rejected", tone: "destructive" }
+        : submitted
+          ? { label: "Under review", tone: "neutral" }
+          : { label: "Uploaded", tone: "success" }
 
-/** One required document: status, uploaded file, rejection reason and upload buttons. */
+/** One required file: status, rejection reason and upload buttons. */
 export function DocumentCard({
   doc,
   value,
+  preview,
   onPick,
-  onRemove,
   busy,
+  disabledText,
   error,
 }: {
-  doc: RequiredDocument
-  value: RiderDoc
+  doc: UploadItem
+  value: ReviewItem
+  /** The file just uploaded from this phone. */
+  preview?: PickedFile
   onPick: (source: UploadSource) => void
-  onRemove: () => void
   busy?: boolean
+  /** Why it can't be uploaded yet. */
+  disabledText?: string
   error?: string
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
   const { Icon } = doc
-  const status = STATUS[value.status]
-  const canUpload = value.status === "missing" || value.status === "rejected"
-  const file = value.file
-  const isPdf = file?.mimeType === "application/pdf"
+  const [replacing, setReplacing] = useState(false)
+  const status = reviewLabel(value.status, false)
+  const needed = value.status === "missing" || value.status === "rejected"
+  const isPdf = preview?.mimeType === "application/pdf"
+
+  const choose = (source: UploadSource) => {
+    setReplacing(false)
+    onPick(source)
+  }
 
   return (
     <Card style={[value.status === "rejected" && styles.rejectedCard]}>
@@ -64,43 +79,37 @@ export function DocumentCard({
         </View>
       </View>
 
-      {file && (
+      {value.id && value.status !== "rejected" ? (
         <View style={styles.file}>
-          {isPdf ? (
-            <View style={styles.thumb}>
-              <FileText size={22} color={colors.mutedForeground} />
-            </View>
-          ) : (
+          {preview && !isPdf ? (
             <Image
-              source={{ uri: file.uri }}
+              source={{ uri: preview.uri }}
               style={styles.thumb}
               contentFit="cover"
               accessibilityLabel={`${doc.title} preview`}
             />
+          ) : (
+            <View style={styles.thumb}>
+              <FileText size={22} color={colors.mutedForeground} />
+            </View>
           )}
           <View style={styles.fileText}>
             <Text style={styles.fileName} numberOfLines={1}>
-              {file.name}
+              {preview?.name ?? "Saved with the NGO"}
             </Text>
             <Text style={styles.meta}>
-              {[isPdf ? "PDF" : "Image", formatBytes(file.sizeBytes)]
-                .filter(Boolean)
-                .join(" · ")}
+              Uploaded {formatWhen(value.uploadedAt)}
             </Text>
           </View>
-          {value.status === "ready" && (
-            <PressableArea
-              onPress={onRemove}
-              style={styles.remove}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${doc.title}`}
-            >
-              <X size={18} color={colors.mutedForeground} />
-            </PressableArea>
-          )}
+          {!busy && !replacing ? (
+            <Button
+              label="Replace"
+              variant="ghost"
+              onPress={() => setReplacing(true)}
+            />
+          ) : null}
         </View>
-      )}
+      ) : null}
 
       {value.status === "rejected" && (
         <View style={styles.reason}>
@@ -112,23 +121,27 @@ export function DocumentCard({
         </View>
       )}
 
-      {canUpload &&
-        (busy ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : (
+      {busy ? (
+          <ActivityIndicator
+            color={colors.primary}
+            accessibilityLabel={`Uploading ${doc.title}`}
+          />
+        ) : disabledText ? (
+          <Text style={styles.hint}>{disabledText}</Text>
+        ) : needed || replacing ? (
           <View style={styles.sources}>
             <Button
               label="Camera"
               variant="secondary"
               icon={<Camera size={18} color={colors.foreground} />}
-              onPress={() => onPick("camera")}
+              onPress={() => choose("camera")}
               style={styles.source}
             />
             <Button
               label="Gallery"
               variant="secondary"
               icon={<Images size={18} color={colors.foreground} />}
-              onPress={() => onPick("gallery")}
+              onPress={() => choose("gallery")}
               style={styles.source}
             />
             {doc.allowPdf && (
@@ -136,12 +149,12 @@ export function DocumentCard({
                 label="PDF"
                 variant="secondary"
                 icon={<FileText size={18} color={colors.foreground} />}
-                onPress={() => onPick("pdf")}
+                onPress={() => choose("pdf")}
                 style={styles.source}
               />
             )}
           </View>
-        ))}
+        ) : null}
 
       {error && <Text style={styles.error}>{error}</Text>}
     </Card>
@@ -204,13 +217,6 @@ const useStyles = makeStyles((colors) => ({
     color: colors.foreground,
   },
   meta: { fontFamily: fonts.body, fontSize: 12, color: colors.mutedForeground },
-  remove: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   reason: {
     gap: 2,
     padding: 12,

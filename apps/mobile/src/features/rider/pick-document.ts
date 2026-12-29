@@ -1,13 +1,9 @@
-import type { RiderDocumentType } from "@workspace/shared/constants"
-import { registerRiderDocumentSchema } from "@workspace/shared/schemas"
 import * as DocumentPicker from "expo-document-picker"
 import * as ImagePicker from "expo-image-picker"
-import { Alert, Linking } from "react-native"
+import { Linking } from "react-native"
 
-import {
-  type DocFile,
-  MOCK_RIDER_USER_ID,
-} from "@/features/rider/verification-context"
+import { showAlert } from "@/lib/app-alert"
+import type { PickedFile } from "@/services/driver-application"
 
 export type UploadSource = "camera" | "gallery" | "pdf"
 
@@ -18,13 +14,6 @@ const EXT_MIME: Record<string, string> = {
   webp: "image/webp",
   pdf: "application/pdf",
 }
-const MIME_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/pdf": "pdf",
-}
-
 const extOf = (name: string) => name.split(".").pop()?.toLowerCase() ?? ""
 
 async function askPermission(
@@ -33,7 +22,7 @@ async function askPermission(
 ) {
   const perm = await request()
   if (perm.granted) return true
-  Alert.alert(
+  showAlert(
     `${what} permission needed`,
     `Allow ${what.toLowerCase()} access to upload your documents.`,
     perm.canAskAgain
@@ -46,27 +35,26 @@ async function askPermission(
   return false
 }
 
-type Picked = { uri: string; name: string; mimeType?: string; size?: number }
+type Picked = { uri: string; name: string; mimeType?: string }
 
 async function pick(
-  type: RiderDocumentType,
-  source: UploadSource
+  source: UploadSource,
+  face: boolean
 ): Promise<Picked | undefined> {
-  const photo = type === "profile_photo"
   if (source === "pdf") {
     const res = await DocumentPicker.getDocumentAsync({
       type: "application/pdf",
       copyToCacheDirectory: true,
     })
     const a = res.canceled ? undefined : res.assets[0]
-    return a && { uri: a.uri, name: a.name, mimeType: a.mimeType, size: a.size }
+    return a && { uri: a.uri, name: a.name, mimeType: a.mimeType }
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],
     quality: 0.7,
-    allowsEditing: photo,
-    aspect: photo ? [1, 1] : undefined,
-    cameraType: photo
+    allowsEditing: face,
+    aspect: face ? [1, 1] : undefined,
+    cameraType: face
       ? ImagePicker.CameraType.front
       : ImagePicker.CameraType.back,
   }
@@ -92,48 +80,24 @@ async function pick(
       uri: a.uri,
       name: a.fileName ?? a.uri.split("/").pop() ?? "photo.jpg",
       mimeType: a.mimeType,
-      size: a.fileSize,
     }
   )
 }
 
 /**
- * Lets the driver pick a file and checks it with the same rules as `register_rider_document`
- * (JPG / PNG / WebP / PDF, max 5 MB). Returns nothing when cancelled.
+ * Lets the driver pick a file (JPG / PNG / WebP / PDF). Returns nothing when
+ * cancelled. `face` opens the front camera and a square crop. The 5 MB limit
+ * is checked on the real bytes when it is uploaded.
  */
 export async function pickDocument(
-  type: RiderDocumentType,
-  source: UploadSource
-): Promise<{ file?: DocFile; error?: string }> {
-  const picked = await pick(type, source)
+  source: UploadSource,
+  face = false
+): Promise<{ file?: PickedFile; error?: string }> {
+  const picked = await pick(source, face)
   if (!picked) return {}
-
   const mimeType = picked.mimeType ?? EXT_MIME[extOf(picked.name)] ?? ""
-  const ext = MIME_EXT[mimeType] ?? extOf(picked.name)
-  const storagePath = `${MOCK_RIDER_USER_ID}/${type}/${Date.now()}.${ext}`
-  const parsed = registerRiderDocumentSchema.safeParse({
-    document_type: type,
-    storage_path: storagePath,
-    mime_type: mimeType,
-    // Size can be unknown for some gallery images; the server checks it again on upload.
-    file_size_bytes: picked.size ?? 1,
-  })
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]
-    return {
-      error:
-        issue?.path[0] === "mime_type"
-          ? "Use a JPG, PNG, WebP or PDF file."
-          : (issue?.message ?? "This file can't be used."),
-    }
+  if (!Object.values(EXT_MIME).includes(mimeType)) {
+    return { error: "Use a JPG, PNG, WebP or PDF file." }
   }
-  return {
-    file: {
-      uri: picked.uri,
-      name: picked.name,
-      mimeType,
-      sizeBytes: picked.size,
-      storagePath,
-    },
-  }
+  return { file: { uri: picked.uri, name: picked.name, mimeType } }
 }

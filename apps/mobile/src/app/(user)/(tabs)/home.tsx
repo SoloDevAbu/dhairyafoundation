@@ -8,12 +8,10 @@ import {
   Phone,
   Route as RouteIcon,
   Search,
-  Users,
 } from "lucide-react-native"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   Text,
   View,
@@ -22,21 +20,19 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import {
   BookingCard,
+  callHelpline,
   HelplineButton,
   RouteSummary,
 } from "@/components/ambulance"
 import { callSos, SOS_NUMBER } from "@/components/common"
 import { Button, PressableArea } from "@/components/ui"
-import {
-  BOOKING_ERROR_TEXT,
-  useBooking,
-} from "@/features/booking/booking-context"
-import { PLACES, resolveServiceCity } from "@/features/booking/catalog"
+import { useBooking } from "@/features/booking/booking-context"
+import { PLACES } from "@/features/booking/catalog"
 import { countdown, useNow } from "@/features/booking/use-now"
 import { distanceKm, formatDuration, formatKm } from "@/features/maps/geo"
-import { IdleVehicleMarker } from "@/features/maps/map-markers"
 import { RouteMap } from "@/features/maps/route-map"
 import { useRoute } from "@/features/maps/use-route"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -55,18 +51,23 @@ export default function AmbulanceHomeScreen() {
     locate,
     destination,
     setDestination,
-    cityDrivers,
+    city,
+    cityError,
+    intakeOpen,
     activeRequest,
     liveBooking,
     bookings,
+    loading,
+    error,
+    refresh,
     createRequest,
   } = useBooking()
+  const [sending, setSending] = useState(false)
 
   const { route, loading: routing } = useRoute(
     pickup?.coords,
     destination?.coords
   )
-  const city = pickup ? resolveServiceCity(pickup.coords) : null
 
   const nextBooking = bookings
     .filter((b) => b.status === "confirmed")
@@ -92,14 +93,18 @@ export default function AmbulanceHomeScreen() {
     )
   }
 
-  const submit = () => {
-    if (!route) return
-    const res = createRequest(route)
+  const submit = async () => {
+    setSending(true)
+    const res = await createRequest()
+    setSending(false)
     if (!res.ok) {
-      Alert.alert("Cannot send request", BOOKING_ERROR_TEXT[res.error])
+      showAlert("Request not sent", res.message, [
+        { text: "OK", style: "cancel" },
+        { text: "Call Helpline", onPress: callHelpline },
+      ])
       return
     }
-    router.push({ pathname: "/request/[id]", params: { id: res.value } })
+    router.push({ pathname: "/request/[id]", params: { id: res.data } })
   }
 
   const openSearch = (mode: "pickup" | "drop") =>
@@ -121,16 +126,7 @@ export default function AmbulanceHomeScreen() {
           bottom: sheetBottom + 24,
           left: 56,
         }}
-      >
-        {!destination &&
-          cityDrivers.map((d, i) => (
-            <IdleVehicleMarker
-              key={d.riderId}
-              position={d.base}
-              heading={(i * 67) % 360}
-            />
-          ))}
-      </RouteMap>
+      />
 
       {/* Top: pickup / destination search card + emergency */}
       <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
@@ -212,7 +208,21 @@ export default function AmbulanceHomeScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.sheetContent}
         >
-          {liveBooking ? (
+          {loading ? (
+            <View style={styles.block}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={[styles.sub, styles.textCenter]}>
+                Checking your bookings…
+              </Text>
+            </View>
+          ) : error && bookings.length === 0 && !activeRequest ? (
+            <View style={styles.block}>
+              <Text style={styles.title}>Could not load your bookings</Text>
+              <Text style={styles.sub}>{error.message}</Text>
+              <Button label="Try Again" onPress={refresh} />
+              <HelplineButton />
+            </View>
+          ) : liveBooking ? (
             <View style={styles.block}>
               <Text style={styles.title}>Your ambulance is on the move</Text>
               <Text style={styles.sub}>
@@ -241,8 +251,8 @@ export default function AmbulanceHomeScreen() {
                 </View>
               </View>
               <Text style={styles.sub}>
-                {activeRequest.responses.filter((r) => r.status === "accepted").length}{" "}
-                of {activeRequest.recipients} drivers accepted · compare and choose
+                {activeRequest.accepted} of {activeRequest.recipients} drivers
+                accepted · compare and choose
               </Text>
               <RouteSummary
                 pickup={activeRequest.pickup.name}
@@ -287,36 +297,37 @@ export default function AmbulanceHomeScreen() {
                   </Text>
                   <Text style={styles.statLabel}>drive time</Text>
                 </View>
-                <View style={styles.stat}>
-                  <Users size={16} color={colors.mutedForeground} />
-                  <Text style={styles.statValue}>{city ? cityDrivers.length : 0}</Text>
-                  <Text style={styles.statLabel}>drivers</Text>
-                </View>
               </View>
               {route && !route.onRoad ? (
                 <Text style={styles.note}>
                   Road map unavailable: showing an approximate route.
                 </Text>
               ) : null}
-              {city ? (
-                <Text style={styles.sub}>
-                  Your request goes to every verified ambulance in{" "}
-                  <Text style={styles.strong}>{city.name}</Text>. Drivers send
-                  their price, then you choose the driver and a time.
-                </Text>
-              ) : (
+              {intakeOpen === false ? (
                 <View style={styles.errorBox}>
                   <Text style={styles.errorText}>
-                    We do not serve this pickup area yet. Call our helpline and
-                    we will arrange help.
+                    Ambulance requests from the app are not open yet. Call our
+                    helpline and we will send an ambulance.
                   </Text>
                   <HelplineButton />
                 </View>
+              ) : cityError ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>{cityError.message}</Text>
+                  <HelplineButton />
+                </View>
+              ) : (
+                <Text style={styles.sub}>
+                  Your request goes to every verified ambulance in{" "}
+                  <Text style={styles.strong}>{city?.label ?? "your city"}</Text>.
+                  Drivers send their price, then you choose the driver and a
+                  time.
+                </Text>
               )}
               <Button
                 label={routing ? "Finding shortest route…" : "Request Ambulance"}
-                loading={routing}
-                disabled={!route || !city}
+                loading={routing || sending}
+                disabled={!city || intakeOpen === false}
                 onPress={submit}
               />
             </View>
@@ -325,8 +336,8 @@ export default function AmbulanceHomeScreen() {
               <Text style={styles.title}>Where should we take you?</Text>
               <Text style={styles.sub}>
                 {city
-                  ? `${cityDrivers.length} verified ambulances serve ${city.name}.`
-                  : "Choose a pickup inside a service city."}
+                  ? `Verified ambulances serve ${city.label}.`
+                  : (cityError?.message ?? "Checking your pickup area…")}
               </Text>
               <View style={styles.quick}>
                 {nearbyHospitals.map(({ p, km }) => (
@@ -459,6 +470,7 @@ const useStyles = makeStyles((colors) => ({
   },
   sheetContent: { paddingTop: 12, paddingBottom: 16 },
   block: { gap: 14 },
+  textCenter: { textAlign: "center" },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontFamily: fonts.title, fontSize: 20, color: colors.foreground },
   sub: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.mutedForeground },

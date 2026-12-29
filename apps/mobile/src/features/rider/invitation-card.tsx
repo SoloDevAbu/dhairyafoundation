@@ -1,14 +1,23 @@
 import { router } from "expo-router"
 import { Clock, Hourglass, MapPin, Navigation } from "lucide-react-native"
-import { Alert, Text, View } from "react-native"
+import { useState } from "react"
+import { Text, View } from "react-native"
 
 import { Badge, Button } from "@/components/ui"
-import { estimateFarePaise, inrFromPaise, ratePerKm } from "@/features/booking/fare"
+import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
 import { countdown, useNow } from "@/features/booking/use-now"
 import { formatKm } from "@/features/maps/geo"
-import { type Invitation, useRider } from "@/features/rider/rider-context"
+import { useRider } from "@/features/rider/rider-context"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import type { ApiResult } from "@/services/api"
+import {
+  acceptInvitation,
+  type Invitation,
+  rejectInvitation,
+  withdrawResponse,
+} from "@/services/driver"
 
 const CLOSED_LABEL: Partial<Record<Invitation["status"], { text: string; tone: "success" | "neutral" | "destructive" }>> = {
   selected: { text: "Booked by user", tone: "success" },
@@ -27,29 +36,47 @@ export function InvitationCard({ invitation: inv }: { invitation: Invitation }) 
   const styles = useStyles()
   const { colors } = useTheme()
   const now = useNow()
-  const { ratePaisePerKm, accept, reject, withdraw, requestsEnabled } = useRider()
-  const rate = inv.acceptedRatePaise ?? ratePaisePerKm
-  const estimate = estimateFarePaise(inv.distanceKm, rate)
+  const { requestsEnabled, journeys, refresh } = useRider()
+  const [busy, setBusy] = useState(false)
+  const rate = inv.ratePaisePerKm
+  const estimate = inv.estimatedFarePaise
+  const journey = inv.responseId
+    ? journeys.find((j) => j.responseId === inv.responseId)
+    : undefined
   const closed = CLOSED_LABEL[inv.status]
 
-  const confirmAccept = () =>
-    Alert.alert(
+  const run = async (title: string, action: () => Promise<ApiResult<unknown>>) => {
+    setBusy(true)
+    const result = await action()
+    await refresh()
+    setBusy(false)
+    if (!result.ok) showAlert(title, result.message)
+  }
+
+  const confirmAccept = () => {
+    if (rate === null || estimate === null) return
+    showAlert(
       "Accept this request?",
       `You quote ${ratePerKm(rate)} · about ${inrFromPaise(estimate)}. The user compares drivers and picks a time from your calendar. Nothing is booked yet.`,
       [
         { text: "Back", style: "cancel" },
-        { text: "Accept", onPress: () => accept(inv.id) },
+        {
+          text: "Accept",
+          onPress: () =>
+            run("Not accepted", () => acceptInvitation(inv.id, rate)),
+        },
       ]
     )
+  }
   const confirmReject = () =>
-    Alert.alert("Decline this request?", "It will leave your inbox.", [
+    showAlert("Decline this request?", "It will leave your inbox.", [
       { text: "Back", style: "cancel" },
-      { text: "Decline", style: "destructive", onPress: () => reject(inv.id) },
+      { text: "Decline", style: "destructive", onPress: () => run("Not declined", () => rejectInvitation(inv.id)) },
     ])
   const confirmWithdraw = () =>
-    Alert.alert("Withdraw your interest?", "The user will no longer see your card.", [
+    showAlert("Withdraw your interest?", "The user will no longer see your card.", [
       { text: "Keep", style: "cancel" },
-      { text: "Withdraw", style: "destructive", onPress: () => withdraw(inv.id) },
+      { text: "Withdraw", style: "destructive", onPress: () => run("Not withdrawn", () => withdrawResponse(inv.responseId!)) },
     ])
 
   return (
@@ -87,18 +114,19 @@ export function InvitationCard({ invitation: inv }: { invitation: Invitation }) 
 
       <View style={styles.stats}>
         <Stat label="Distance" value={formatKm(inv.distanceKm)} />
-        <Stat label={inv.acceptedRatePaise ? "Your quote" : "Your rate"} value={ratePerKm(rate)} />
-        <Stat label="Estimate" value={inrFromPaise(estimate)} strong />
+        <Stat label={inv.status === "pending" ? "Your rate" : "Your quote"} value={rate === null ? "Not set" : ratePerKm(rate)} />
+        <Stat label="Estimate" value={estimate === null ? "—" : inrFromPaise(estimate)} strong />
       </View>
 
       {inv.status === "pending" ? (
         <View style={styles.actions}>
-          <Button label="Decline" variant="secondary" onPress={confirmReject} style={styles.flex} />
+          <Button label="Decline" variant="secondary" disabled={busy} onPress={confirmReject} style={styles.flex} />
           <Button
             label="Accept"
             variant="success"
             onPress={confirmAccept}
-            disabled={!requestsEnabled}
+            loading={busy}
+            disabled={!requestsEnabled || rate === null}
             style={styles.flex}
           />
         </View>
@@ -108,13 +136,19 @@ export function InvitationCard({ invitation: inv }: { invitation: Invitation }) 
           <Text style={[styles.muted, styles.flex]}>
             The user is comparing drivers. No time is blocked until they confirm.
           </Text>
-          <Button label="Withdraw" variant="ghost" onPress={confirmWithdraw} />
+          <Button
+            label="Withdraw"
+            variant="ghost"
+            loading={busy}
+            disabled={!inv.responseId}
+            onPress={confirmWithdraw}
+          />
         </View>
-      ) : inv.status === "selected" && inv.journeyId ? (
+      ) : inv.status === "selected" && journey ? (
         <Button
           label="Open Journey"
           onPress={() =>
-            router.push({ pathname: "/journey/[id]", params: { id: inv.journeyId! } })
+            router.push({ pathname: "/journey/[id]", params: { id: journey.id } })
           }
         />
       ) : null}

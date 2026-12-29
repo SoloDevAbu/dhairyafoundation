@@ -1,11 +1,11 @@
 import Link from "next/link"
-import { IconCalendarEvent, IconDroplet } from "@tabler/icons-react"
+import { IconCurrencyRupee, IconHeart } from "@tabler/icons-react"
 
+import type { DonationStatus } from "@workspace/shared"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -29,94 +29,99 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@workspace/ui/components/item"
+import { cn } from "@workspace/ui/lib/utils"
 
-import {
-  bloodGroupLabel,
-  type DonorAccount,
-  formatDate,
-} from "@/lib/profile-content"
+import { formatDay, formatPaise } from "@/lib/admin/rider-meta"
+import { receiptHref } from "@/lib/donation-receipt"
+import type { MyDonation } from "@/lib/profile/donations"
 
-export function DonationHistoryCard({ donor }: { donor: DonorAccount }) {
-  const { donations } = donor
-  const units = donations.reduce((sum, donation) => sum + donation.units, 0)
-  const group = bloodGroupLabel(donor.bloodGroup)
+const STATUS: Record<DonationStatus, { label: string; className: string }> = {
+  created: { label: "Not completed", className: "text-muted-foreground" },
+  authorized: { label: "Processing", className: "text-warning" },
+  captured: { label: "Received", className: "text-success" },
+  failed: { label: "Failed", className: "text-primary" },
+  refunded: { label: "Refunded", className: "text-muted-foreground" },
+}
 
+/** The signed-in user's own money donations with receipt links. */
+export function DonationHistoryCard({
+  donations,
+}: {
+  donations: MyDonation[] | null
+}) {
   return (
     <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(7)]">
       <CardHeader>
         <CardTitle>
-          <h2 className="text-xl font-bold">My Donation History</h2>
+          <h2 className="text-xl font-bold">My Donations</h2>
         </CardTitle>
         <CardDescription>
-          Verified by the camp or hospital blood bank after each donation.
+          Money you gave on this website while signed in.
         </CardDescription>
-        {donations.length > 0 ? (
-          <CardAction>
-            <Badge variant="secondary" className="h-7 rounded-full px-3">
-              {units} {units === 1 ? "unit" : "units"}
-            </Badge>
-          </CardAction>
-        ) : null}
       </CardHeader>
       <CardContent>
-        {donations.length === 0 ? (
+        {donations === null ? (
+          <p role="alert" className="text-sm text-muted-foreground">
+            We could not load your donations. Please refresh the page.
+          </p>
+        ) : donations.length === 0 ? (
           <Empty className="rounded-xl border border-dashed bg-secondary/40">
             <EmptyHeader>
               <EmptyMedia
                 variant="icon"
                 className="size-12 rounded-full bg-primary-container text-primary"
               >
-                <IconDroplet className="size-6" />
+                <IconHeart className="size-6" />
               </EmptyMedia>
               <EmptyTitle>No donations yet</EmptyTitle>
               <EmptyDescription>
-                Your verified donations will appear here after each camp or
-                hospital visit.
+                Your donations and receipts will appear here.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button asChild size="lg" className="h-11">
-                <Link href="/camps">
-                  <IconCalendarEvent aria-hidden />
-                  Find a Camp Near You
-                </Link>
+                <Link href="/donate">Donate</Link>
               </Button>
             </EmptyContent>
           </Empty>
         ) : (
           <ItemGroup>
-            {donations.map((donation, index) => (
-              <div key={donation.id}>
+            {donations.map((d, index) => (
+              <div key={d.id}>
                 {index > 0 ? <ItemSeparator /> : null}
                 <Item className="px-0">
                   <ItemMedia
                     variant="icon"
                     className="size-11 rounded-xl bg-primary-container text-primary"
                   >
-                    <IconDroplet className="size-5" aria-hidden />
+                    <IconCurrencyRupee className="size-5" aria-hidden />
                   </ItemMedia>
                   <ItemContent>
                     <ItemTitle className="text-base font-semibold">
-                      {donation.place}
+                      {formatPaise(d.amountPaise)}
                     </ItemTitle>
                     <ItemDescription>
-                      <time dateTime={donation.date}>
-                        {formatDate(donation.date)}
-                      </time>{" "}
-                      · {donation.units}{" "}
-                      {donation.units === 1 ? "Unit" : "Units"} ({group})
+                      <time dateTime={d.createdAt}>
+                        {formatDay(d.createdAt)}
+                      </time>
+                      {d.receiptNumber ? ` · ${d.receiptNumber}` : ""}
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
-                    {donation.status === "verified" ? (
-                      <Badge className="rounded-full bg-success/10 px-2.5 font-semibold text-success">
-                        Verified
-                      </Badge>
-                    ) : (
-                      <Badge className="rounded-full bg-warning/10 px-2.5 font-semibold text-warning">
-                        Pending
-                      </Badge>
-                    )}
+                    <Badge
+                      variant="secondary"
+                      className={cn(
+                        "rounded-full px-2.5 font-semibold",
+                        STATUS[d.status].className
+                      )}
+                    >
+                      {STATUS[d.status].label}
+                    </Badge>
+                    {d.status === "captured" ? (
+                      <Button asChild variant="outline" size="sm">
+                        <Link href={receiptHref(d.id, d.orderId)}>Receipt</Link>
+                      </Button>
+                    ) : null}
                   </ItemActions>
                 </Item>
               </div>

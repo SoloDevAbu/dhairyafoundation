@@ -3,12 +3,17 @@ import {
   BellRing,
   CalendarClock,
   CircleCheck,
-  FlaskConical,
   Navigation,
   Phone,
 } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Linking, Modal, Text, View } from "react-native"
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Text,
+  View,
+} from "react-native"
 
 import {
   DriverAvatar,
@@ -17,13 +22,14 @@ import {
   StatusTimeline,
   type TimelineStep,
 } from "@/components/ambulance"
-import { ScreenContainer, ScreenHeader } from "@/components/common"
+import { AppAlertHost, ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card, PressableArea } from "@/components/ui"
 import { useBooking } from "@/features/booking/booking-context"
 import {
   BOOKING_STATUS_LABELS,
   CATEGORY_LABELS,
 } from "@/features/booking/catalog"
+import { FareChangeCard } from "@/features/booking/fare-change-card"
 import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
 import {
   formatIstDate,
@@ -33,8 +39,12 @@ import {
 import type { Booking, BookingStatus } from "@/features/booking/types"
 import { formatKm } from "@/features/maps/geo"
 import { RouteMap } from "@/features/maps/route-map"
+import { useRoute } from "@/features/maps/use-route"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import { cancelBooking, getBookingExtras } from "@/services/ambulance"
 
 const CANCEL_REASONS = [
   "Patient no longer needs transport",
@@ -83,15 +93,29 @@ export default function BookingScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>()
-  const { bookings, cancelBooking, simulateDeparture } = useBooking()
+  const { bookings, loading, error, refresh } = useBooking()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState<string | null>(null)
 
+  const [cancelling, setCancelling] = useState(false)
+
   const b = bookings.find((x) => x.id === id)
+  const extras = useLoad(b ? id : null, () => getBookingExtras(id), 20_000)
+  const { route } = useRoute(b?.pickup.coords, b?.destination.coords)
+
   if (!b) {
     return (
       <ScreenContainer header={<ScreenHeader title="Booking" />}>
-        <Text style={styles.muted}>Booking not found.</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.muted}>
+              {error?.message ?? "Booking not found."}
+            </Text>
+            <Button label="Try Again" onPress={refresh} />
+          </>
+        )}
       </ScreenContainer>
     )
   }
@@ -102,25 +126,46 @@ export default function BookingScreen() {
     b.status === "in_progress"
   const ended = b.status === "cancelled" || b.status === "no_show"
 
+  const paid =
+    b.paymentMethod === "online"
+      ? b.paidOnline
+      : extras.data?.confirmedFarePaise != null
+  const rated = extras.data?.rating != null
+
+  const cancel = async () => {
+    if (!reason) return
+    setCancelling(true)
+    const result = await cancelBooking(b.id, reason)
+    await refresh()
+    setCancelling(false)
+    if (!result.ok) {
+      showAlert("Not cancelled", result.message)
+      return
+    }
+    setCancelOpen(false)
+  }
+
   const callDriver = () =>
     Linking.openURL(`tel:${b.driver.phone}`).catch(() =>
-      Alert.alert("Unable to place call", `Please dial ${b.driver.phone}.`)
+      showAlert("Unable to place call", `Please dial ${b.driver.phone}.`)
     )
 
   const footer =
     b.status === "confirmed" ? (
       <View style={styles.row}>
-        <Button
-          label="Change Time"
-          variant="secondary"
-          style={styles.flex}
-          onPress={() =>
-            router.push({
-              pathname: "/request/schedule/[responseId]",
-              params: { responseId: b.responseId, bookingId: b.id },
-            })
-          }
-        />
+        {b.responseId ? (
+          <Button
+            label="Change Time"
+            variant="secondary"
+            style={styles.flex}
+            onPress={() =>
+              router.push({
+                pathname: "/request/schedule/[responseId]",
+                params: { responseId: b.responseId!, bookingId: b.id },
+              })
+            }
+          />
+        ) : null}
         <Button
           label="Cancel"
           variant="outline"
@@ -136,9 +181,9 @@ export default function BookingScreen() {
           router.push({ pathname: "/booking/track/[id]", params: { id: b.id } })
         }
       />
-    ) : b.status === "completed" && (!b.paid || !b.rated) ? (
+    ) : b.status === "completed" && extras.data && (!paid || !rated) ? (
       <Button
-        label={b.paid ? "Rate Your Driver" : `Pay ${inrFromPaise(b.agreedFarePaise)} & Rate`}
+        label={paid ? "Rate Your Driver" : "Payment & Rating"}
         onPress={() =>
           router.push({ pathname: "/trip-completed", params: { id: b.id } })
         }
@@ -172,6 +217,14 @@ export default function BookingScreen() {
         </View>
       ) : null}
 
+      {extras.data?.fareChange ? (
+        <FareChangeCard
+          change={extras.data.fareChange}
+          currentPaise={b.farePaise}
+          onDone={() => Promise.all([extras.reload(), refresh()])}
+        />
+      ) : null}
+
       <Card>
         <View style={styles.between}>
           <View style={styles.when}>
@@ -188,7 +241,7 @@ export default function BookingScreen() {
             preview
             pickup={b.pickup.coords}
             drop={b.destination.coords}
-            route={b.route}
+            route={route?.path}
             padding={{ top: 30, right: 30, bottom: 30, left: 30 }}
           />
         </View>
@@ -202,17 +255,20 @@ export default function BookingScreen() {
 
       <Card>
         <View style={styles.driver}>
-          <DriverAvatar initials={b.driver.initials} verified={b.driver.verified} size={52} />
+          <DriverAvatar name={b.driver.name} size={52} />
           <View style={styles.flex}>
             <Text style={styles.name}>{b.driver.name}</Text>
             <Text style={styles.muted}>
-              {CATEGORY_LABELS[b.driver.category]} · {b.driver.vehicleModel}
+              {b.driver.category
+                ? `${CATEGORY_LABELS[b.driver.category]} · `
+                : ""}
+              {b.driver.vehicleModel}
             </Text>
             <View style={styles.plate}>
               <Text style={styles.plateText}>{b.driver.vehicleNumber}</Text>
             </View>
           </View>
-          {!ended && b.status !== "completed" ? (
+          {b.driver.phone && !ended && b.status !== "completed" ? (
             <PressableArea
               onPress={callDriver}
               style={styles.call}
@@ -227,8 +283,10 @@ export default function BookingScreen() {
 
       {ended ? (
         <Card>
-          <Text style={styles.section}>Cancelled</Text>
-          <Text style={styles.muted}>{b.cancelReason}</Text>
+          <Text style={styles.section}>{BOOKING_STATUS_LABELS[b.status]}</Text>
+          {b.cancelReason ? (
+            <Text style={styles.muted}>{b.cancelReason}</Text>
+          ) : null}
           <Text style={styles.muted}>The driver&apos;s time was released. No fee is charged.</Text>
         </Card>
       ) : (
@@ -251,32 +309,20 @@ export default function BookingScreen() {
         <Text style={styles.section}>Fare</Text>
         <Line label="Rate" value={ratePerKm(b.ratePaisePerKm)} />
         <Line label="Distance" value={formatKm(b.distanceKm)} />
-        <Line label="Agreed fare" value={inrFromPaise(b.agreedFarePaise)} strong />
+        <Line label="Agreed fare" value={inrFromPaise(b.farePaise)} strong />
         <Line
           label="Payment"
-          value={`${b.paymentMethod === "cash" ? "Cash" : "Online"} · ${b.paid ? "Paid" : "after trip"}`}
+          value={`${b.paymentMethod === "cash" ? "Cash" : "Online"} · ${paid ? "Paid" : "after trip"}`}
         />
       </Card>
 
-      {b.status === "confirmed" ? (
-        <View style={styles.dev}>
-          <View style={styles.devHead}>
-            <FlaskConical size={16} color={colors.mutedForeground} />
-            <Text style={styles.devTitle}>Demo only</Text>
-          </View>
-          <Text style={styles.muted}>
-            Pretend it is pickup time: the driver leaves now and live tracking starts.
-          </Text>
-          <Button
-            label="Driver Leaves Now"
-            variant="secondary"
-            onPress={() => {
-              simulateDeparture(b.id)
-              router.push({ pathname: "/booking/track/[id]", params: { id: b.id } })
-            }}
-          />
-        </View>
-      ) : null}
+      <Button
+        label="Report a Problem"
+        variant="ghost"
+        onPress={() =>
+          router.push({ pathname: "/complaint", params: { bookingId: b.id } })
+        }
+      />
 
       <Modal
         visible={cancelOpen}
@@ -316,16 +362,14 @@ export default function BookingScreen() {
               <Button
                 label="Cancel Booking"
                 disabled={!reason}
+                loading={cancelling}
                 style={styles.flex}
-                onPress={() => {
-                  if (!reason) return
-                  cancelBooking(b.id, reason)
-                  setCancelOpen(false)
-                }}
+                onPress={cancel}
               />
             </View>
           </View>
         </View>
+        <AppAlertHost />
       </Modal>
     </ScreenContainer>
   )
@@ -386,16 +430,6 @@ const useStyles = makeStyles((colors) => ({
   lineLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.mutedForeground },
   lineValue: { fontFamily: fonts.mono, fontSize: 14, color: colors.foreground },
   lineStrong: { fontFamily: fonts.title, fontSize: 18 },
-  dev: {
-    gap: 8,
-    padding: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.border,
-  },
-  devHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  devTitle: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.mutedForeground },
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,

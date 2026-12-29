@@ -27,7 +27,9 @@ export default async function AdminLoginPage({
         initialError={
           error === "forbidden"
             ? "This account cannot open the admin portal. Sign in with a staff account."
-            : undefined
+            : error === "expired"
+              ? "You were signed out to keep the admin portal safe. Please sign in again."
+              : undefined
         }
       />
     </main>

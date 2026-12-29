@@ -1,23 +1,27 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { ArrowLeft, MapPinCheck, Phone, Share2, Siren } from "lucide-react-native"
-import { Alert, Linking, Share, Text, View } from "react-native"
+import { Linking, Share, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { DriverAvatar } from "@/components/ambulance"
 import { callSos, SOS_NUMBER } from "@/components/common"
 import { Button, PressableArea } from "@/components/ui"
 import { useBooking } from "@/features/booking/booking-context"
-import { CATEGORY_LABELS } from "@/features/booking/catalog"
+import { BOOKING_STATUS_LABELS, CATEGORY_LABELS } from "@/features/booking/catalog"
 import { formatIstTime } from "@/features/booking/schedule"
-import { etaMinutes, formatKm, pointAlong } from "@/features/maps/geo"
+import { etaMinutes, formatKm } from "@/features/maps/geo"
 import { RouteMap } from "@/features/maps/route-map"
+import { useLeg } from "@/features/maps/use-leg"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import { getLiveLocation } from "@/services/ambulance"
 
 /**
- * Live tracking (Uber / Ola style): the ambulance moves along the shortest
- * road route, first to the pickup, then to the drop. Tracking exists only
- * from `driver_en_route` until the trip ends (docs/booking-state-machines.md).
+ * Live tracking (Uber / Ola style): the driver's real position and the road
+ * still ahead, first to the pickup, then to the drop. The server shares the
+ * position only from `driver_en_route` until the trip ends.
  */
 export default function TrackScreen() {
   const styles = useStyles()
@@ -26,6 +30,21 @@ export default function TrackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { bookings } = useBooking()
   const b = bookings.find((x) => x.id === id)
+
+  const tracking =
+    b?.status === "driver_en_route" ||
+    b?.status === "arrived_at_pickup" ||
+    b?.status === "in_progress"
+  const live = useLoad(tracking ? id : null, () => getLiveLocation(id), 5_000)
+  const position = live.data?.active ? live.data.position : null
+  const { route } = useLeg(
+    position,
+    b
+      ? b.status === "in_progress"
+        ? b.destination.coords
+        : b.pickup.coords
+      : null
+  )
 
   if (!b) {
     return (
@@ -39,32 +58,39 @@ export default function TrackScreen() {
   const arrived = b.status === "arrived_at_pickup"
   const moving = b.status === "driver_en_route" || b.status === "in_progress"
   const done = b.status === "completed"
-  const tracking = moving || arrived
 
-  const leg = b.leg ?? (toPickup ? [] : b.route)
-  const along = leg.length ? pointAlong(leg, b.progress) : null
-  const remainingKm = (b.legKm ?? b.distanceKm) * (1 - b.progress)
-  const eta = etaMinutes(remainingKm)
-  const arriveAt = Date.now() + eta * 60_000
+  const remainingKm = route?.distanceKm ?? null
+  const eta = remainingKm === null ? null : etaMinutes(remainingKm)
+  const arriveAt = eta === null ? null : formatIstTime(Date.now() + eta * 60_000)
 
   const title = done
     ? "Trip completed"
     : arrived
       ? "Your ambulance has arrived"
-      : toPickup
-        ? `Arriving in ${eta} min`
-        : `${eta} min to drop`
+      : !tracking
+        ? BOOKING_STATUS_LABELS[b.status]
+        : eta === null
+          ? toPickup
+            ? "Your ambulance is on the way"
+            : "On the way to drop"
+          : toPickup
+            ? `Arriving in about ${eta} min`
+            : `About ${eta} min to drop`
   const subtitle = done
     ? `Reached ${b.destination.name}`
     : arrived
       ? `Meet ${b.driver.name.split(" ")[0]} at the pickup point`
-      : toPickup
-        ? `${formatKm(remainingKm)} away · at pickup by ${formatIstTime(arriveAt)}`
-        : `${formatKm(remainingKm)} left · reach ${b.destination.name} by ${formatIstTime(arriveAt)}`
+      : !moving
+        ? ""
+        : remainingKm === null
+          ? "Waiting for the driver's location…"
+          : toPickup
+            ? `${formatKm(remainingKm)} away · at pickup by ${arriveAt}`
+            : `${formatKm(remainingKm)} left · reach ${b.destination.name} by ${arriveAt}`
 
   const callDriver = () =>
     Linking.openURL(`tel:${b.driver.phone}`).catch(() =>
-      Alert.alert("Unable to place call", `Please dial ${b.driver.phone}.`)
+      showAlert("Unable to place call", `Please dial ${b.driver.phone}.`)
     )
 
   const share = () =>
@@ -81,14 +107,12 @@ export default function TrackScreen() {
         pickupLabel={toPickup ? "Pickup" : undefined}
         drop={toPickup ? null : b.destination.coords}
         dropLabel={toPickup ? undefined : b.destination.name}
-        route={leg.length ? leg : null}
+        route={arrived ? null : route?.path}
         vehicle={
-          along && tracking
+          position
             ? {
-                position: along.position,
-                heading: along.heading,
-                done: along.done,
-                ahead: along.ahead,
+                position,
+                heading: live.data?.heading ?? 0,
                 title: b.driver.vehicleNumber,
               }
             : null
@@ -106,7 +130,7 @@ export default function TrackScreen() {
         >
           <ArrowLeft size={20} color={colors.foreground} />
         </PressableArea>
-        {tracking ? (
+        {tracking && position && !live.data?.stale ? (
           <View style={styles.livePill}>
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>LIVE</Text>
@@ -128,23 +152,29 @@ export default function TrackScreen() {
         <View style={styles.head}>
           <View style={styles.flex}>
             <Text style={styles.title}>{title}</Text>
-            <Text style={styles.muted}>{subtitle}</Text>
+            {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
           </View>
           {arrived ? <MapPinCheck size={28} color={colors.successText} /> : null}
         </View>
 
-        {moving ? (
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${Math.round(b.progress * 100)}%` }]} />
-          </View>
+        {tracking && live.data?.stale && live.data.updatedAt ? (
+          <Text style={styles.warn}>
+            Driver&apos;s phone is offline. Last seen at{" "}
+            {formatIstTime(live.data.updatedAt)}.
+          </Text>
+        ) : tracking && live.error ? (
+          <Text style={styles.warn}>{live.error.message}</Text>
         ) : null}
 
         <View style={styles.driver}>
-          <DriverAvatar initials={b.driver.initials} verified={b.driver.verified} size={48} />
+          <DriverAvatar name={b.driver.name} size={48} />
           <View style={styles.flex}>
             <Text style={styles.name}>{b.driver.name}</Text>
             <Text style={styles.muted}>
-              {CATEGORY_LABELS[b.driver.category]} · {b.driver.vehicleModel}
+              {b.driver.category
+                ? `${CATEGORY_LABELS[b.driver.category]} · `
+                : ""}
+              {b.driver.vehicleModel}
             </Text>
           </View>
           <View style={styles.plate}>
@@ -154,18 +184,20 @@ export default function TrackScreen() {
 
         {done ? (
           <Button
-            label="Pay & Rate Trip"
+            label="Payment & Rating"
             onPress={() => router.replace({ pathname: "/trip-completed", params: { id: b.id } })}
           />
         ) : (
           <View style={styles.actions}>
-            <Button
-              label="Call Driver"
-              variant="success"
-              icon={<Phone size={18} color={colors.primaryForeground} />}
-              onPress={callDriver}
-              style={styles.flex}
-            />
+            {b.driver.phone ? (
+              <Button
+                label="Call Driver"
+                variant="success"
+                icon={<Phone size={18} color={colors.primaryForeground} />}
+                onPress={callDriver}
+                style={styles.flex}
+              />
+            ) : null}
             <Button
               label="Share Trip"
               variant="secondary"
@@ -175,7 +207,7 @@ export default function TrackScreen() {
             />
           </View>
         )}
-        {!tracking && !done ? (
+        {b.status === "confirmed" ? (
           <Text style={styles.muted}>
             Live location appears when the driver leaves for your pickup.
           </Text>
@@ -246,8 +278,7 @@ const useStyles = makeStyles((colors) => ({
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { fontFamily: fonts.title, fontSize: 22, color: colors.foreground },
   muted: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.secondary, overflow: "hidden" },
-  progressFill: { height: 4, backgroundColor: colors.primary },
+  warn: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.warning },
   driver: { flexDirection: "row", alignItems: "center", gap: 12 },
   name: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.foreground },
   plate: {

@@ -11,13 +11,13 @@ import {
 import { type ComponentType, useRef, useState } from "react"
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   Text,
   View,
 } from "react-native"
 
+import { AppAlertHost } from "@/components/common"
 import { Button, PressableArea } from "@/components/ui"
 import {
   METHOD_LABELS,
@@ -25,6 +25,7 @@ import {
   type PaymentMethod,
   type RidePaymentResult,
 } from "@/features/payment/mock-gateway"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -76,7 +77,7 @@ export function PaymentSheet({
   }
 
   const confirmCash = () =>
-    Alert.alert(
+    showAlert(
       "Paid the driver?",
       `Confirm only after you have handed ${amountLabel} to the driver.`,
       [
@@ -242,6 +243,7 @@ export function PaymentSheet({
           )}
         </Pressable>
       </Pressable>
+      <AppAlertHost />
     </Modal>
   )
 }

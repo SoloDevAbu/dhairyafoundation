@@ -4,18 +4,24 @@ import {
   Check,
   CircleX,
   Clock,
-  FlaskConical,
   Phone,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react-native"
-import { Alert, Linking, Text, View } from "react-native"
+import { ActivityIndicator, Linking, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card } from "@/components/ui"
-import { docStatusLabel } from "@/features/rider/document-card"
-import { formatWhen, REQUIRED_DOCUMENTS } from "@/features/rider/documents"
-import { useRiderVerification } from "@/features/rider/verification-context"
+import { useAuth } from "@/features/auth/auth-context"
+import { useApplication } from "@/features/rider/application-context"
+import { reviewLabel } from "@/features/rider/document-card"
+import {
+  AMBULANCE_PHOTO,
+  formatWhen,
+  PORTRAIT,
+  REQUIRED_DOCUMENTS,
+} from "@/features/rider/documents"
+import { showAlert } from "@/lib/app-alert"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { type Colors, fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
@@ -31,18 +37,50 @@ type StepState = "done" | "current" | "failed" | "todo"
 export default function RiderVerificationScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { state, actionNeeded, startApplication, mock } =
-    useRiderVerification()
+  const { data, error, reload } = useApplication()
+  const { refresh } = useAuth()
 
-  if (state.approval === "not_submitted")
-    return <Redirect href="/rider-documents" />
+  if (!data) {
+    return (
+      <ScreenContainer header={<ScreenHeader title="Verification Status" />}>
+        {error ? (
+          <>
+            <Text style={styles.body}>{error.message}</Text>
+            <Button label="Try Again" onPress={reload} />
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
+      </ScreenContainer>
+    )
+  }
 
-  const approved = state.approval === "approved"
-  const rejected = state.approval === "rejected"
-  const fixCount = REQUIRED_DOCUMENTS.filter((d) => {
-    const s = state.docs[d.type].status
-    return s === "rejected" || s === "ready"
-  }).length
+  const { application } = data
+  if (!application) return <Redirect href="/rider-documents" />
+
+  const approved = application.status === "approved"
+  const suspended = application.status === "suspended"
+  const rejected = application.status === "rejected"
+  const submitted = application.status === "pending"
+  const items = [
+    ...(data.ambulance
+      ? [
+          {
+            key: "ambulance",
+            title: `Ambulance ${data.ambulance.registrationNumber}`,
+            Icon: AMBULANCE_PHOTO.Icon,
+            value: data.ambulance,
+          },
+        ]
+      : []),
+    { key: "portrait", ...PORTRAIT, value: data.portrait },
+    { key: "photo", ...AMBULANCE_PHOTO, value: data.ambulancePhoto },
+    ...REQUIRED_DOCUMENTS.map((d) => ({
+      key: d.type,
+      ...d,
+      value: data.documents[d.type],
+    })),
+  ]
   const openedFromSettings = router.canGoBack()
 
   const hero: {
@@ -55,62 +93,59 @@ export default function RiderVerificationScreen() {
         Icon: BadgeCheck,
         tone: "successText",
         title: "You're approved!",
-        body: "All documents are verified. You can go on duty and receive emergency rides.",
+        body: "Set your working hours in Calendar and turn requests on to start.",
       }
-    : rejected
+    : suspended
       ? {
           Icon: CircleX,
           tone: "destructive",
-          title: "Application not approved",
+          title: "Account suspended",
           body:
-            state.rejectReason ??
-            "Your application could not be approved. Call the helpline for details.",
+            application.reason ??
+            "Your driver account is suspended. Call the helpline for details.",
         }
-      : actionNeeded
+      : rejected
         ? {
             Icon: TriangleAlert,
             tone: "destructive",
             title: "Action needed",
             body:
-              fixCount === 1
-                ? "1 document needs to be uploaded again. Review continues once you resubmit."
-                : `${fixCount} documents need to be uploaded again. Review continues once you resubmit.`,
+              application.reason ??
+              "Some details were rejected. Fix them and submit again.",
           }
         : {
             Icon: Clock,
             tone: "warning",
-            title: "Documents under review",
-            body: "Our team is checking your documents. This usually takes 24–48 hours. We'll notify you once it's done.",
+            title: "Application under review",
+            body: "Our team is checking your details. This usually takes 24–48 hours. The result shows here.",
           }
 
   const reviewStep: StepState = approved
     ? "done"
-    : rejected
-      ? "failed"
-      : actionNeeded
-        ? "failed"
-        : "current"
+    : submitted
+      ? "current"
+      : "failed"
   const steps: { title: string; detail: string; state: StepState }[] = [
-    { title: "Account created", detail: "Mobile number verified", state: "done" },
+    { title: "Account created", detail: "", state: "done" },
     {
-      title: "Documents submitted",
-      detail: formatWhen(state.submittedAt),
+      title: "Application submitted",
+      detail: formatWhen(application.submittedAt),
       state: "done",
     },
     {
       title: "Admin review",
       detail: approved
-        ? `Verified ${formatWhen(state.reviewedAt)}`
-        : rejected
-          ? "Not approved"
-          : actionNeeded
-            ? "Waiting for re-upload"
-            : "In progress",
+        ? `Approved ${formatWhen(application.reviewedAt)}`
+        : submitted
+          ? "In progress"
+          : suspended
+            ? "Suspended"
+            : "Changes needed",
       state: reviewStep,
     },
     {
       title: "Ready to drive",
-      detail: approved ? "Go on duty from the Duty tab" : "After approval",
+      detail: approved ? "Turn requests on from the Today tab" : "After approval",
       state: approved ? "done" : "todo",
     },
   ]
@@ -119,8 +154,9 @@ export default function RiderVerificationScreen() {
 
   const onBack = () => {
     if (openedFromSettings) return router.back()
-    Alert.alert("Sign out?", "You can sign in again to check your status.", [
-      { text: "Cancel", style: "cancel" },
+    showAlert("Leave this screen?", "You can check your status any time.", [
+      { text: "Stay", style: "cancel" },
+      { text: "Book an Ambulance", onPress: () => router.replace("/home") },
       {
         text: "Sign Out",
         onPress: async () => {
@@ -131,37 +167,27 @@ export default function RiderVerificationScreen() {
     ])
   }
 
-  const applyAgain = () =>
-    Alert.alert(
-      "Apply again?",
-      "You'll upload all documents again for a new review.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Apply Again",
-          onPress: () => {
-            startApplication()
-            router.replace("/rider-documents")
-          },
-        },
-      ]
-    )
+  const startDriving = async () => {
+    // The account may still say "pending" from before the approval.
+    await refresh()
+    router.replace("/duty")
+  }
 
   const footer = approved ? (
-    openedFromSettings ? undefined : (
+    openedFromSettings ? (
       <Button
-        label="Start Driving"
-        variant="success"
-        onPress={() => router.replace("/duty")}
+        label="Change Details"
+        variant="outline"
+        onPress={() => router.push("/rider-documents")}
       />
+    ) : (
+      <Button label="Start Driving" variant="success" onPress={startDriving} />
     )
-  ) : actionNeeded ? (
+  ) : rejected ? (
     <Button
-      label="Re-upload Documents"
+      label="Fix and Resubmit"
       onPress={() => router.push("/rider-documents")}
     />
-  ) : rejected ? (
-    <Button label="Apply Again" variant="outline" onPress={applyAgain} />
   ) : (
     <Button
       label="Call Helpline"
@@ -175,8 +201,8 @@ export default function RiderVerificationScreen() {
     <ScreenContainer
       header={
         <ScreenHeader
-          title={approved && openedFromSettings ? "My Documents" : "Verification Status"}
-          subtitle={`Application #${state.applicationId}`}
+          title={approved && openedFromSettings ? "My Application" : "Verification Status"}
+          subtitle={`Submitted ${formatWhen(application.submittedAt)}`}
           onBack={onBack}
         />
       }
@@ -206,21 +232,20 @@ export default function RiderVerificationScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Documents</Text>
+        <Text style={styles.sectionTitle}>What we check</Text>
         <Card style={styles.docs}>
-          {REQUIRED_DOCUMENTS.map((d, i) => {
-            const doc = state.docs[d.type]
-            const status = docStatusLabel(doc.status)
+          {items.map((d, i) => {
+            const status = reviewLabel(d.value.status, true)
             return (
               <View
-                key={d.type}
+                key={d.key}
                 style={[styles.docRow, i > 0 && styles.divider]}
               >
                 <d.Icon size={20} color={colors.mutedForeground} />
                 <View style={styles.docText}>
                   <Text style={styles.docTitle}>{d.title}</Text>
-                  {doc.status === "rejected" && doc.reason && (
-                    <Text style={styles.docReason}>{doc.reason}</Text>
+                  {d.value.status === "rejected" && d.value.reason && (
+                    <Text style={styles.docReason}>{d.value.reason}</Text>
                   )}
                 </View>
                 <Badge label={status.label} tone={status.tone} />
@@ -238,39 +263,6 @@ export default function RiderVerificationScreen() {
           {NGO_HELPLINE}
         </Text>
       </Card>
-
-      {__DEV__ && (
-        <Card style={styles.dev}>
-          <View style={styles.devHead}>
-            <FlaskConical size={18} color={colors.mutedForeground} />
-            <Text style={styles.devTitle}>Demo: admin decision (dev only)</Text>
-          </View>
-          <Text style={styles.meta}>
-            Admins approve or reject on the web panel. These buttons stand in
-            for that until the backend is connected.
-          </Text>
-          <Button label="Approve all" variant="secondary" onPress={mock.approveAll} />
-          <Button
-            label="Reject driving licence"
-            variant="secondary"
-            onPress={() =>
-              mock.rejectDocument(
-                "driving_license",
-                "Photo is blurry; licence number can't be read."
-              )
-            }
-          />
-          <Button
-            label="Reject application"
-            variant="secondary"
-            onPress={() =>
-              mock.rejectApplication(
-                "The vehicle RC does not match the vehicle number in your application."
-              )
-            }
-          />
-        </Card>
-      )}
     </ScreenContainer>
   )
 }
@@ -415,12 +407,5 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 16,
     color: colors.primary,
     padding: 8,
-  },
-  dev: { gap: 10, borderStyle: "dashed" },
-  devHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  devTitle: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 14,
-    color: colors.mutedForeground,
   },
 }))

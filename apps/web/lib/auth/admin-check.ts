@@ -9,7 +9,7 @@ export type SessionResult =
 
 export type AdminCheck =
   | { ok: true; context: SessionContext }
-  | { ok: false; reason: "signed-out" | "forbidden" }
+  | { ok: false; reason: "signed-out" | "forbidden" | "expired" }
 
 /**
  * Pure decision: is this session an active admin? The role comes only from

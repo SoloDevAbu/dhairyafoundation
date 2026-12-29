@@ -123,7 +123,7 @@ export function AdminTopbar({ admin }: { admin: AdminIdentity }) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {/* Signs out on the server so the session cookie is cleared. */}
-            <form action={signOut.bind(null, "/admin/login")}>
+            <form action={signOut.bind(null, "/admin/login", "this-device")}>
               <DropdownMenuItem asChild variant="destructive">
                 <button type="submit" className="w-full">
                   <IconLogout aria-hidden />

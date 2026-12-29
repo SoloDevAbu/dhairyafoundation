@@ -1,28 +1,31 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { CalendarX } from "lucide-react-native"
 import { useMemo, useState } from "react"
-import { Alert, ScrollView, Text, View } from "react-native"
+import {
+  ActivityIndicator,
+  ScrollView,
+  Text,
+  View,
+} from "react-native"
 
 import { DriverAvatar, HelplineButton } from "@/components/ambulance"
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Button, PressableArea } from "@/components/ui"
-import {
-  BOOKING_ERROR_TEXT,
-  useBooking,
-} from "@/features/booking/booking-context"
+import { useBooking } from "@/features/booking/booking-context"
 import {
   formatIstDate,
   formatIstTime,
   horizonDates,
+  istDateKey,
   istInstant,
   istParts,
-  plannedDurationMin,
-  slotsForDate,
 } from "@/features/booking/schedule"
 import type { Slot } from "@/features/booking/types"
-import { formatDuration } from "@/features/maps/geo"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import { getDriverCard, getSlots, rescheduleBooking } from "@/services/ambulance"
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
@@ -45,59 +48,92 @@ export default function ScheduleScreen() {
     requestId?: string
     bookingId?: string
   }>()
-  const { requests, bookings, busyFor, rescheduleBooking } = useBooking()
+  const { bookings, refresh } = useBooking()
+  const [saving, setSaving] = useState(false)
 
   const booking = bookingId ? bookings.find((b) => b.id === bookingId) : undefined
-  const request = requestId ? requests.find((r) => r.id === requestId) : undefined
-  const response = request?.responses.find((r) => r.responseId === responseId)
-  const driver = booking?.driver ?? response?.driver
-  const distanceKm = booking?.distanceKm ?? request?.distanceKm ?? 0
+  const card = useLoad(bookingId ? null : responseId, () =>
+    getDriverCard(responseId)
+  )
+  const free = useLoad(
+    `${responseId}:${bookingId ?? ""}`,
+    () => getSlots(responseId, bookingId),
+    60_000
+  )
+  const driver = booking
+    ? { name: booking.driver.name, photoUrl: null, verified: true }
+    : card.data
 
   const dates = useMemo(() => horizonDates(), [])
-  const busy = useMemo(
-    () => (driver ? busyFor(driver, bookingId) : []),
-    [driver, busyFor, bookingId]
-  )
   const slotsByDate = useMemo(() => {
     const map = new Map<string, Slot[]>()
-    if (!driver) return map
-    for (const d of dates) map.set(d, slotsForDate(driver, d, distanceKm, busy))
+    for (const s of free.data ?? []) {
+      const key = istDateKey(s.start)
+      map.set(key, [...(map.get(key) ?? []), s])
+    }
     return map
-  }, [driver, dates, distanceKm, busy])
+  }, [free.data])
 
   const firstOpen = dates.find((d) => (slotsByDate.get(d)?.length ?? 0) > 0)
-  const [date, setDate] = useState<string | undefined>(firstOpen)
-  const [slot, setSlot] = useState<Slot | null>(null)
+  const [picked, setDate] = useState<string>()
+  const date = picked ?? firstOpen
+  const [choice, setSlot] = useState<Slot | null>(null)
+  // A refresh can take the chosen time away.
+  const slot =
+    free.data?.find((s) => s.startAt === choice?.startAt) ?? null
 
-  if (!driver) {
+  if (!free.data) {
     return (
-      <ScreenContainer header={<ScreenHeader title="Choose time" />}>
-        <Text style={styles.muted}>This driver is not available.</Text>
+      <ScreenContainer
+        header={
+          <ScreenHeader title="Choose time" right={<HelplineButton compact />} />
+        }
+      >
+        {free.loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.muted}>{free.error?.message}</Text>
+            <Button label="Try Again" onPress={free.reload} />
+            <Button
+              label="Go Back"
+              variant="secondary"
+              onPress={() => router.back()}
+            />
+          </>
+        )}
       </ScreenContainer>
     )
   }
 
   const daySlots = date ? (slotsByDate.get(date) ?? []) : []
-  const tripMin = plannedDurationMin(distanceKm)
+  const driverName = driver?.name ?? "This driver"
 
-  const next = () => {
+  const next = async () => {
     if (!slot) return
     if (booking) {
-      const res = rescheduleBooking(booking.id, slot)
+      setSaving(true)
+      const res = await rescheduleBooking(booking, slot.startAt)
+      setSaving(false)
       if (!res.ok) {
-        Alert.alert("Time not available", BOOKING_ERROR_TEXT[res.error])
+        showAlert("Time not changed", res.message)
+        void free.reload()
+        void refresh()
         return
       }
-      Alert.alert(
+      void refresh()
+      showAlert(
         "Time changed",
-        `${formatIstDate(slot.start)} at ${formatIstTime(slot.start)}. ${driver.name} has been informed.`
+        `${formatIstDate(slot.start)} at ${formatIstTime(slot.start)}. ${driverName} has been informed.`,
+        undefined,
+        "success"
       )
       router.back()
       return
     }
     router.push({
       pathname: "/request/review",
-      params: { requestId: requestId!, responseId, start: String(slot.start) },
+      params: { requestId: requestId!, responseId, startAt: slot.startAt },
     })
   }
 
@@ -106,7 +142,7 @@ export default function ScheduleScreen() {
       header={
         <ScreenHeader
           title={booking ? "Change time" : "Choose date & time"}
-          subtitle={`Times in IST · trip about ${formatDuration(tripMin)}`}
+          subtitle="Times in IST"
           right={<HelplineButton compact />}
         />
       }
@@ -122,15 +158,21 @@ export default function ScheduleScreen() {
           <Button
             label={booking ? "Confirm New Time" : "Review Booking"}
             disabled={!slot}
+            loading={saving}
             onPress={next}
           />
         </View>
       }
     >
       <View style={styles.driverRow}>
-        <DriverAvatar initials={driver.initials} verified={driver.verified} size={40} />
+        <DriverAvatar
+          name={driverName}
+          photoUrl={driver?.photoUrl}
+          verified={driver?.verified}
+          size={40}
+        />
         <View style={styles.flex}>
-          <Text style={styles.driverName}>{driver.name}</Text>
+          <Text style={styles.driverName}>{driverName}</Text>
           <Text style={styles.muted}>Showing only this driver&apos;s free times</Text>
         </View>
       </View>

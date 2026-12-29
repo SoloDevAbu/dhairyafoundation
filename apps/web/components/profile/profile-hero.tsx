@@ -48,22 +48,16 @@ export function ProfileHero({
   const location = [values.area ?? donor.area, values.city ?? donor.city]
     .filter(Boolean)
     .join(", ")
-  const last = donor.donations[0]
-  const units = donor.donations.reduce((sum, d) => sum + d.units, 0)
   const memberSince = new Date(
     `${donor.memberSince}T00:00:00`
   ).toLocaleDateString("en-IN", { month: "short", year: "numeric" })
 
   const stats = [
-    { label: "Donations", value: String(donor.donations.length) },
-    { label: "Units Donated", value: String(units) },
     {
-      label: "Last Donation",
-      value: last
-        ? formatDate(last.date)
-        : donor.donorRecord?.lastDonatedOn
-          ? formatDate(donor.donorRecord.lastDonatedOn)
-          : "—",
+      label: "Last Blood Donation",
+      value: donor.donorRecord?.lastDonatedOn
+        ? formatDate(donor.donorRecord.lastDonatedOn)
+        : "—",
     },
     { label: "Member Since", value: memberSince },
   ]
@@ -159,16 +153,11 @@ export function ProfileHero({
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 border-t bg-secondary/40 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 border-t bg-secondary/40">
         {stats.map(({ label, value }, index) => (
           <div
             key={label}
-            className={cn(
-              "px-5 py-4 sm:px-8",
-              index % 2 === 1 && "border-l",
-              index > 1 && "border-t sm:border-t-0",
-              index === 2 && "sm:border-l"
-            )}
+            className={cn("px-5 py-4 sm:px-8", index === 1 && "border-l")}
           >
             <dt className="text-xs font-medium text-muted-foreground">
               {label}

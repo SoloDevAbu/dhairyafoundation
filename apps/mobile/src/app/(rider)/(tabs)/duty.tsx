@@ -1,86 +1,111 @@
 import { router } from "expo-router"
 import { BellRing, CircleAlert, Pencil } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Modal, Text, View } from "react-native"
+import { ActivityIndicator, Modal, Text, View } from "react-native"
 
 import { FacilityChips } from "@/components/ambulance"
+import { AppAlertHost } from "@/components/common"
 import { Button, Card, Input, PressableArea } from "@/components/ui"
 import { CATEGORY_LABELS } from "@/features/booking/catalog"
-import { ratePerKm } from "@/features/booking/fare"
+import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
+import { BLOCK_TEXT } from "@/features/rider/eligibility"
 import { JourneyCard } from "@/features/rider/journey-card"
-import {
-  inr,
-  MOCK_RIDER,
-  todayTrips,
-  useRider,
-} from "@/features/rider/rider-context"
+import { sumFares, todayTrips, useRider } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-
-const BLOCK_TEXT = {
-  requests_off: "Requests are off. Turn them on in the header to get new requests.",
-  no_hours: "Add working hours in Calendar so users can book you.",
-  dues: "Pay NGO commission dues to get new requests.",
-}
+import { updateRate } from "@/services/driver"
 
 /** Driver home: eligibility, your ₹/km card, today's numbers, next journey, new requests. */
 export default function DutyScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
   const {
-    ratePaisePerKm,
-    setRate,
+    card,
     trips,
-    duesRupees,
+    loading,
+    refresh,
     journeys,
     activeJourney,
     pendingCount,
     eligibility,
   } = useRider()
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(String(ratePaisePerKm / 100))
+  const [draft, setDraft] = useState("")
+  const [saving, setSaving] = useState(false)
+  const rate = card?.ratePaisePerKm ?? null
 
   const today = todayTrips(trips)
-  const earned = today.reduce((s, t) => s + t.payout, 0)
-  const next = journeys
-    .filter((j) => j.status === "confirmed")
-    .sort((a, b) => a.start - b.start)[0]
+  const blocks = (eligibility?.blocking ?? []).flatMap((c) => BLOCK_TEXT[c] ?? [])
+  const next = journeys.find((j) => j.status === "confirmed")
 
-  const saveRate = () => {
+  const saveRate = async () => {
     const rupees = Number(draft)
-    if (!Number.isFinite(rupees) || rupees <= 0 || Math.round(rupees * 100) !== rupees * 100) {
-      Alert.alert("Invalid rate", "Enter a positive amount per km, up to 2 decimals.")
+    if (!Number.isFinite(rupees) || rupees <= 0 || !/^\d+(\.\d{1,2})?$/.test(draft.trim())) {
+      showAlert("Invalid rate", "Enter a positive amount per km, up to 2 decimals.")
       return
     }
-    setRate(Math.round(rupees * 100))
+    setSaving(true)
+    const result = await updateRate(Math.round(rupees * 100))
+    await refresh()
+    setSaving(false)
+    if (!result.ok) {
+      showAlert("Rate not saved", result.message)
+      return
+    }
     setEditing(false)
   }
 
   return (
     <RiderScreen>
-      {eligibility.map((e) => (
-        <View key={e} style={styles.block}>
+      {loading ? <ActivityIndicator color={colors.primary} /> : null}
+
+      {blocks.map((b) => (
+        <View key={b.text} style={styles.block}>
           <CircleAlert size={18} color={colors.destructive} />
-          <Text style={styles.blockText}>{BLOCK_TEXT[e]}</Text>
+          <Text style={styles.blockText}>{b.text}</Text>
         </View>
       ))}
+      {blocks.some((b) => b.fix === "hours") ? (
+        <Button
+          label="Set Working Hours"
+          variant="outline"
+          onPress={() => router.navigate("/calendar")}
+        />
+      ) : null}
+      {blocks.some((b) => b.fix === "dues") ? (
+        <Button
+          label="Pay Commission"
+          variant="outline"
+          onPress={() => router.push("/pay-commission")}
+        />
+      ) : null}
+      {blocks.some((b) => b.fix === "application") ? (
+        <Button
+          label="Open My Application"
+          variant="outline"
+          onPress={() => router.push("/rider-verification")}
+        />
+      ) : null}
 
       <View style={styles.rateCard}>
         <View style={styles.between}>
           <Text style={styles.overline}>YOUR AMBULANCE CARD</Text>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{CATEGORY_LABELS[MOCK_RIDER.category]}</Text>
-          </View>
+          {card?.category ? (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{CATEGORY_LABELS[card.category]}</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.between}>
           <View>
             <Text style={styles.small}>Your rate</Text>
-            <Text style={styles.rate}>{ratePerKm(ratePaisePerKm)}</Text>
+            <Text style={styles.rate}>{rate === null ? "Not set" : ratePerKm(rate)}</Text>
           </View>
           <PressableArea
             onPress={() => {
-              setDraft(String(ratePaisePerKm / 100))
+              setDraft(rate === null ? "" : String(rate / 100))
               setEditing(true)
             }}
             style={styles.edit}
@@ -91,7 +116,9 @@ export default function DutyScreen() {
             <Text style={styles.editText}>Change</Text>
           </PressableArea>
         </View>
-        <FacilityChips facilities={MOCK_RIDER.facilities} />
+        {card && card.facilities.length > 0 ? (
+          <FacilityChips facilities={card.facilities} />
+        ) : null}
         <Text style={styles.muted}>
           Users see this card with your photo and rating. Estimate = trip km × your
           rate. No base fare. Rate changes apply to new acceptances only.
@@ -101,15 +128,19 @@ export default function DutyScreen() {
       <View style={styles.row}>
         <Card style={styles.stat}>
           <Text style={styles.small}>Today&apos;s fares</Text>
-          <Text style={styles.statGreen}>{inr(earned)}</Text>
+          <Text style={styles.statGreen}>{inrFromPaise(sumFares(today))}</Text>
           <Text style={styles.muted}>
             {today.length} trip{today.length === 1 ? "" : "s"}
           </Text>
         </Card>
         <Card style={styles.stat}>
           <Text style={styles.small}>NGO dues</Text>
-          <Text style={styles.statValue}>{inr(duesRupees)}</Text>
-          <Text style={styles.muted}>10% commission</Text>
+          <Text style={styles.statValue}>{eligibility ? inrFromPaise(eligibility.duesPaise) : "—"}</Text>
+          <Text style={styles.muted}>
+            {eligibility
+              ? `${eligibility.unpaidCashRides} of ${eligibility.maxUnpaidCashRides} unpaid cash trips`
+              : "Commission"}
+          </Text>
         </Card>
       </View>
 
@@ -141,7 +172,9 @@ export default function DutyScreen() {
         </>
       ) : (
         <Card style={styles.center}>
-          <Text style={styles.title}>No journeys booked</Text>
+          <Text style={styles.title}>
+            {loading ? "Checking your journeys…" : "No journeys booked"}
+          </Text>
           <Text style={[styles.muted, styles.textCenter]}>
             When a user chooses you, the journey appears here and in Calendar.
           </Text>
@@ -165,10 +198,11 @@ export default function DutyScreen() {
             </Text>
             <View style={styles.row}>
               <Button label="Cancel" variant="secondary" onPress={() => setEditing(false)} style={styles.flex} />
-              <Button label="Save" onPress={saveRate} style={styles.flex} />
+              <Button label="Save" loading={saving} onPress={saveRate} style={styles.flex} />
             </View>
           </View>
         </View>
+        <AppAlertHost />
       </Modal>
     </RiderScreen>
   )

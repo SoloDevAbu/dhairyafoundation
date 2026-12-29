@@ -40,7 +40,13 @@ const nextFy = (fy: string) => {
 }
 
 /** Hidden PDF input behind a button. */
-function UploadButton({ label, onPick }: { label: string; onPick: (file: File) => void }) {
+function UploadButton({
+  label,
+  onPick,
+}: {
+  label: string
+  onPick: (file: File) => void
+}) {
   const ref = React.useRef<HTMLInputElement>(null)
   return (
     <>
@@ -55,8 +61,10 @@ function UploadButton({ label, onPick }: { label: string; onPick: (file: File) =
           const file = e.target.files?.[0]
           e.target.value = ""
           if (!file) return
-          if (file.type !== "application/pdf") return void toast.error("Only PDF files can be uploaded.")
-          if (file.size > MAX_MB * 1024 * 1024) return void toast.error(`The PDF must be under ${MAX_MB} MB.`)
+          if (file.type !== "application/pdf")
+            return void toast.error("Only PDF files can be uploaded.")
+          if (file.size > MAX_MB * 1024 * 1024)
+            return void toast.error(`The PDF must be under ${MAX_MB} MB.`)
           onPick(file)
         }}
       />
@@ -72,7 +80,11 @@ function UploadButton({ label, onPick }: { label: string; onPick: (file: File) =
  * Mock: uploads stay in this tab as object URLs.
  * TODO(data): private Storage upload + public signed URL / published flag RPC.
  */
-export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] }) {
+export function AnnualReportsWorkspace({
+  initial,
+}: {
+  initial: AnnualReport[]
+}) {
   const [reports, setReports] = React.useState(initial)
   const urls = React.useRef<string[]>([])
 
@@ -82,7 +94,9 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
   }, [])
 
   const patch = (fy: string, p: Partial<AnnualReport>) =>
-    setReports((list) => list.map((r) => (r.financialYear === fy ? { ...r, ...p } : r)))
+    setReports((list) =>
+      list.map((r) => (r.financialYear === fy ? { ...r, ...p } : r))
+    )
 
   const upload = (fy: string, file: File) => {
     const url = URL.createObjectURL(file)
@@ -97,7 +111,11 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
   }
 
   const live = reports.filter((r) => r.published && r.fileUrl)
-  const newest = reports.map((r) => r.financialYear).sort().at(-1) ?? "2025-26"
+  const newest =
+    reports
+      .map((r) => r.financialYear)
+      .sort()
+      .at(-1) ?? "2025-26"
 
   return (
     <div className="grid gap-4">
@@ -115,7 +133,15 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
           variant="outline"
           onClick={() => {
             const fy = nextFy(newest)
-            setReports((list) => [{ financialYear: fy, eventsCovered: 0, amountUtilisedInr: 0, published: false }, ...list])
+            setReports((list) => [
+              {
+                financialYear: fy,
+                eventsCovered: 0,
+                amountUtilisedInr: 0,
+                published: false,
+              },
+              ...list,
+            ])
             toast.success(`${fyLabel(fy)} added`)
           }}
         >
@@ -142,17 +168,32 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
             <TableRow key={r.financialYear}>
               <TableCell>
                 <p className="font-medium">{fyLabel(r.financialYear)}</p>
-                <p className="text-xs text-muted-foreground">{fyRange(r.financialYear)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {fyRange(r.financialYear)}
+                </p>
               </TableCell>
               <TableCell className="max-w-72">
                 {r.fileUrl ? (
-                  <a href={r.fileUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm hover:text-primary">
-                    <IconFileTypePdf className="size-5 shrink-0 text-primary" aria-hidden />
+                  <a
+                    href={r.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 text-sm hover:text-primary"
+                  >
+                    <IconFileTypePdf
+                      className="size-5 shrink-0 text-primary"
+                      aria-hidden
+                    />
                     <span className="min-w-0 truncate">{r.fileName}</span>
-                    <IconExternalLink className="size-3.5 shrink-0" aria-hidden />
+                    <IconExternalLink
+                      className="size-3.5 shrink-0"
+                      aria-hidden
+                    />
                   </a>
                 ) : (
-                  <span className="text-sm text-muted-foreground">Not uploaded</span>
+                  <span className="text-sm text-muted-foreground">
+                    Not uploaded
+                  </span>
                 )}
                 {r.uploadedAt ? (
                   <p className="text-xs text-muted-foreground">
@@ -160,8 +201,12 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
                   </p>
                 ) : null}
               </TableCell>
-              <TableCell className="text-right font-mono">{r.eventsCovered}</TableCell>
-              <TableCell className="text-right font-mono">{formatInrShort(r.amountUtilisedInr)}</TableCell>
+              <TableCell className="text-right font-mono">
+                {r.eventsCovered}
+              </TableCell>
+              <TableCell className="text-right font-mono">
+                {formatInrShort(r.amountUtilisedInr)}
+              </TableCell>
               <TableCell>
                 {r.published && r.fileUrl ? (
                   <TonePill tone="success">Live</TonePill>
@@ -195,8 +240,9 @@ export function AnnualReportsWorkspace({ initial }: { initial: AnnualReport[] })
         </TableBody>
       </AdminTableCard>
       <p className="text-xs text-muted-foreground">
-        Upload the audited report after the year closes on 31 March. Replacing a published PDF
-        updates the website download immediately. PDF only, up to {MAX_MB} MB.
+        Upload the audited report after the year closes on 31 March. Replacing a
+        published PDF updates the website download immediately. PDF only, up to{" "}
+        {MAX_MB} MB.
       </p>
     </div>
   )

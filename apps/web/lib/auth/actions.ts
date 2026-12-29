@@ -5,6 +5,8 @@ import {
   emailLoginSchema,
   otpRequestSchema,
   otpVerifySchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
   sessionContextSchema,
   signupIdentitySchema,
 } from "@workspace/shared"
@@ -31,7 +33,7 @@ async function checkSignedInAccount(
 ): Promise<string | null> {
   const { data, error } = await supabase.rpc("get_my_session_context")
   if (error) {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     const code = parseRpcError(error)?.code
     return code === "NOT_FOUND"
       ? "We could not find your profile. Please call our helpline."
@@ -40,13 +42,13 @@ async function checkSignedInAccount(
 
   const parsed = sessionContextSchema.safeParse(data)
   if (!parsed.success) {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     return getErrorMessage("INTERNAL_ERROR")
   }
 
   const { profile } = parsed.data
   if (profile.account_status !== "active") {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "global" })
     const reason = profile.status_reason?.trim()
     return reason
       ? `${getErrorMessage("ACCOUNT_SUSPENDED")} Reason: ${reason}`
@@ -152,6 +154,94 @@ export async function signUpWithEmail(input: {
 }
 
 /**
+ * Forgot password, step 1: emails a 6-digit code. The answer is the same
+ * whether or not the email has an account, so a send failure (which Supabase
+ * only reports for real accounts) is logged here and not shown.
+ */
+export async function requestPasswordReset(input: {
+  email: string
+}): Promise<AuthActionResult> {
+  const parsed = passwordResetRequestSchema.safeParse(input)
+  if (!parsed.success) return { error: getErrorMessage("VALIDATION_ERROR") }
+
+  const supabase = await createClient()
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email)
+  // The per-IP limit applies to every email, so it reveals nothing.
+  if (error?.code === "over_request_rate_limit") {
+    return { error: authErrorMessage(error, "otp-send") }
+  }
+  if (error) {
+    console.error("Password reset email failed", {
+      code: error.code,
+      status: error.status,
+    })
+  }
+  return { ok: true }
+}
+
+export type ResetPasswordResult = {
+  error: string
+  /** The code was accepted (and used up): only the password needs a retry. */
+  codeAccepted?: boolean
+}
+
+/**
+ * Forgot password, step 2: checks the emailed code, which signs the user in,
+ * then saves the new password and signs out other devices. Redirects on
+ * success.
+ */
+export async function resetPassword(
+  input: {
+    email: string
+    otp: string
+    password: string
+    confirmPassword: string
+    codeAccepted?: boolean
+  },
+  next?: string
+): Promise<ResetPasswordResult> {
+  const request = passwordResetRequestSchema.safeParse(input)
+  const parsed = passwordResetSchema.safeParse(input)
+  if (!request.success || !parsed.success) {
+    return { error: getErrorMessage("VALIDATION_ERROR") }
+  }
+  const { email } = request.data
+
+  const supabase = await createClient()
+  if (input.codeAccepted) {
+    // Retry after the code was used: the session must be for the same email.
+    const { data } = await supabase.auth.getUser()
+    if (data.user?.email?.toLowerCase() !== email.toLowerCase()) {
+      return { error: authErrorMessage({}, "otp-verify") }
+    }
+  } else {
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: parsed.data.otp,
+      type: "recovery",
+    })
+    if (error) return { error: authErrorMessage(error, "otp-verify") }
+  }
+
+  const blocked = await checkSignedInAccount(supabase)
+  if (blocked) return { error: blocked }
+
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  })
+  if (error) {
+    return {
+      error: authErrorMessage(error, "password-update"),
+      codeAccepted: true,
+    }
+  }
+
+  // The password is already changed, so a failure here must not block.
+  await supabase.auth.signOut({ scope: "others" })
+  redirect(safeNextPath(next))
+}
+
+/**
  * Admin portal sign-in. Only an active account with `profiles.role = 'admin'`
  * stays signed in; anyone else is signed out again with one generic message.
  */
@@ -173,16 +263,30 @@ export async function signInAdmin(input: {
     context.data.role !== "admin" ||
     context.data.account_status !== "active"
   ) {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     return { error: "This account cannot open the admin portal." }
   }
 
   redirect("/admin")
 }
 
-/** Signs out on the server (clears the session cookie) and goes home. */
-export async function signOut(redirectTo: "/" | "/admin/login" = "/") {
+/**
+ * Signs out on the server (clears the session cookie). `this-device` leaves
+ * the person's other devices signed in; `all-devices` is for a lost phone.
+ */
+export async function signOut(
+  redirectTo: "/" | "/admin/login",
+  where: "this-device" | "all-devices"
+) {
   const supabase = await createClient()
-  await supabase.auth.signOut()
-  redirect(redirectTo)
+  if (where === "all-devices") {
+    const { error } = await supabase.auth.signOut({ scope: "global" })
+    if (error) {
+      await supabase.auth.signOut({ scope: "local" })
+      redirect("/login?error=signout")
+    }
+  } else {
+    await supabase.auth.signOut({ scope: "local" })
+  }
+  redirect(redirectTo === "/admin/login" ? "/admin/login" : "/")
 }

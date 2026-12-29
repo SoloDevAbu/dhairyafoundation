@@ -1,19 +1,17 @@
 "use client"
 
 import * as React from "react"
-import { IconPlugConnected } from "@tabler/icons-react"
 import { toast } from "sonner"
 
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
-  Card,
-  CardAction,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@workspace/ui/components/sheet"
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -22,123 +20,166 @@ import {
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { reconcileDonation } from "@/lib/admin/donations-actions"
 import {
-  RECEIPT_80G_META,
-  type RazorpayDonation,
-} from "@/lib/admin-finance-content"
+  canReconcile,
+  DONATION_STATUS_META,
+  maskPan,
+  type AdminDonation,
+} from "@/lib/admin/donations-meta"
+import {
+  formatDateTime,
+  formatDay,
+  formatPaise,
+  formatPhone,
+} from "@/lib/admin/rider-meta"
 
-import { formatValue } from "../format"
-import { TONE_SOFT } from "../tone"
+import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
+import { TonePill } from "../tone-pill"
 
-export function DonationsTable({
-  donations,
-}: {
-  donations: RazorpayDonation[]
-}) {
-  // Payment IDs whose PAN-request link was sent from this screen.
-  const [linkSent, setLinkSent] = React.useState<Set<string>>(new Set())
-
-  // TODO(receipts): stream the stored 80G PDF from Supabase Storage.
-  const downloadReceipt = (d: RazorpayDonation) =>
-    toast.success(`Downloading ${d.receiptNo}`, {
-      description: `${d.donor} · ${formatValue(d.amount, "inr")}`,
-    })
-
-  // TODO(receipts): send the PAN-collection link via SMS / WhatsApp.
-  const sendPanLink = (d: RazorpayDonation) => {
-    setLinkSent((prev) => new Set(prev).add(d.paymentId))
-    toast.success(`PAN link sent to ${d.donor}`, {
-      description: "The 80G receipt is issued once they add their PAN.",
-    })
-  }
+/** Donations list; a row opens the donor's details in a side panel. */
+export function DonationsTable({ items }: { items: AdminDonation[] }) {
+  const [openId, setOpenId] = React.useState<string | null>(null)
+  const open = items.find((d) => d.id === openId) ?? null
 
   return (
-    <Card className="gap-0 pb-0">
-      <CardHeader className="border-b">
-        <CardTitle className="font-semibold">
-          <h2>Razorpay Donations &amp; 80G Receipts</h2>
-        </CardTitle>
-        <CardAction>
-          <Badge variant="outline" className="gap-1.5 text-muted-foreground">
-            <IconPlugConnected className="text-success" aria-hidden />
-            Live Webhook Synced
-          </Badge>
-        </CardAction>
-      </CardHeader>
-
-      <Table className="min-w-[44rem] [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4">
-        <TableHeader className="bg-secondary/70">
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="font-semibold">Payment ID</TableHead>
-            <TableHead className="font-semibold">Donor</TableHead>
-            <TableHead className="text-right font-semibold">Amount</TableHead>
-            <TableHead className="font-semibold">80G Status</TableHead>
-            <TableHead className="font-semibold">Receipt</TableHead>
+    <>
+      <AdminTableCard minWidth="70rem">
+        <TableHeader>
+          <TableRow>
+            <TableHead className={ADMIN_TH}>Date</TableHead>
+            <TableHead className={ADMIN_TH}>Donor</TableHead>
+            <TableHead className={cn(ADMIN_TH, "text-right")}>Amount</TableHead>
+            <TableHead className={ADMIN_TH}>80G / PAN</TableHead>
+            <TableHead className={ADMIN_TH}>Status</TableHead>
+            <TableHead className={ADMIN_TH}>Receipt</TableHead>
+            <TableHead className={ADMIN_TH}>Razorpay order</TableHead>
+            <TableHead className={ADMIN_TH}>
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {donations.length === 0 ? (
-            <TableRow className="hover:bg-transparent">
-              <TableCell
-                colSpan={5}
-                className="py-10 text-center text-muted-foreground"
-              >
-                No donations captured yet this month.
-              </TableCell>
-            </TableRow>
-          ) : (
-            donations.map((d) => {
-              const meta = RECEIPT_80G_META[d.status]
-              const sent = linkSent.has(d.paymentId)
-              return (
-                <TableRow key={d.paymentId}>
-                  <TableCell className="py-3 font-mono text-sm">
-                    {d.paymentId}
-                  </TableCell>
-                  <TableCell>
-                    {d.donor} ({d.city})
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatValue(d.amount, "inr")}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      className={cn("font-semibold", TONE_SOFT[meta.tone])}
+          {items.map((d) => {
+            const meta = DONATION_STATUS_META[d.status]
+            return (
+              <TableRow key={d.id}>
+                <TableCell className="py-3 text-sm whitespace-nowrap">
+                  {formatDay(d.createdAt)}
+                </TableCell>
+                <TableCell className="max-w-[14rem] truncate font-medium">
+                  {d.donor}
+                </TableCell>
+                <TableCell className="text-right font-mono">
+                  {formatPaise(d.amountPaise)}
+                </TableCell>
+                <TableCell className="text-sm">
+                  {d.requires80g ? "Yes" : "No"}
+                  {d.pan ? (
+                    <span className="block font-mono text-xs text-muted-foreground">
+                      {maskPan(d.pan)}
+                    </span>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  <TonePill tone={meta.tone}>{meta.label}</TonePill>
+                </TableCell>
+                <TableCell className="font-mono text-xs">
+                  {d.receiptNumber ?? "—"}
+                </TableCell>
+                <TableCell className="font-mono text-xs">{d.orderId}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-2">
+                    {canReconcile(d) ? <ReconcileButton donation={d} /> : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`View donation from ${d.donor}`}
+                      onClick={() => setOpenId(d.id)}
                     >
-                      {meta.label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {d.status === "issued" ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto px-0 font-semibold"
-                        aria-label={`Download 80G receipt for ${d.donor}`}
-                        onClick={() => downloadReceipt(d)}
-                      >
-                        Download PDF
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto px-0 font-semibold"
-                        aria-label={`${sent ? "Resend" : "Send"} PAN link to ${d.donor}`}
-                        onClick={() => sendPanLink(d)}
-                      >
-                        {sent ? "Resend Link" : "Send Link"}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })
-          )}
+                      View
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )
+          })}
         </TableBody>
-      </Table>
-    </Card>
+      </AdminTableCard>
+      <Sheet open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {open ? <Details donation={open} /> : null}
+        </SheetContent>
+      </Sheet>
+    </>
+  )
+}
+
+/** Asks Razorpay for the real state of an unfinished payment. */
+function ReconcileButton({ donation: d }: { donation: AdminDonation }) {
+  const [pending, startTransition] = React.useTransition()
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={pending}
+      aria-label={`Check payment from ${d.donor} with Razorpay`}
+      onClick={() =>
+        startTransition(async () => {
+          const result = await reconcileDonation(d.orderId)
+          if ("error" in result) toast.error(result.error)
+          else if (result.status === "captured") {
+            toast.success("Payment received")
+          } else if (result.status === "failed") {
+            toast.info("Razorpay says this payment failed")
+          } else toast.info("Still not paid")
+        })
+      }
+    >
+      {pending ? "Checking…" : "Check payment"}
+    </Button>
+  )
+}
+
+function Details({ donation: d }: { donation: AdminDonation }) {
+  const rows: [string, React.ReactNode][] = [
+    ["Status", DONATION_STATUS_META[d.status].label],
+    ["Started", formatDateTime(d.createdAt)],
+    ["Received", d.capturedAt ? formatDateTime(d.capturedAt) : "—"],
+    ["Receipt number", d.receiptNumber ?? "—"],
+    ["80G receipt", d.requires80g ? "Yes" : "No"],
+    ["PAN", d.pan ?? "—"],
+    ["Email", d.email ?? "—"],
+    ["Mobile", d.phone ? formatPhone(d.phone) : "—"],
+    ["Address", d.address ?? "—"],
+    ["Notes", d.notes ?? "—"],
+    ["Razorpay order", d.orderId],
+    ["Razorpay payment", d.paymentId ?? "—"],
+    ...(d.failureReason
+      ? [["Failure reason", d.failureReason] as [string, string]]
+      : []),
+  ]
+  return (
+    <>
+      <SheetHeader className="border-b pr-12">
+        <SheetTitle className="text-lg font-semibold">
+          {formatPaise(d.amountPaise)}
+        </SheetTitle>
+        <SheetDescription>{d.donor}</SheetDescription>
+      </SheetHeader>
+      <dl className="px-4 pb-4 text-sm">
+        {rows.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex items-baseline justify-between gap-4 border-b py-2.5 last:border-0"
+          >
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 text-right font-medium break-words">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }

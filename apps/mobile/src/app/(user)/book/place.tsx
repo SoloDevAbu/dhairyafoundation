@@ -1,7 +1,8 @@
+import * as Location from "expo-location"
 import { router, useLocalSearchParams } from "expo-router"
 import { Building2, Hospital, LocateFixed, MapPin, Search } from "lucide-react-native"
 import { useMemo, useState } from "react"
-import { Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Input, PressableArea } from "@/components/ui"
@@ -14,7 +15,10 @@ import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 const ICONS = { hospital: Hospital, city: Building2, place: MapPin }
 
-/** Search a pickup or a drop (hospital / city). Mock list until places search is wired. */
+/**
+ * Search a pickup or a drop (hospital / city). Common
+ * places first; anything else is looked up with the phone's own address search.
+ */
 export default function PlaceSearchScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
@@ -22,6 +26,8 @@ export default function PlaceSearchScreen() {
   const isPickup = mode === "pickup"
   const { pickup, locate, setPickup, setDestination } = useBooking()
   const [query, setQuery] = useState("")
+  const [searching, setSearching] = useState(false)
+  const [notFound, setNotFound] = useState(false)
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -43,6 +49,28 @@ export default function PlaceSearchScreen() {
     router.back()
   }
 
+  const findAddress = async () => {
+    const text = query.trim()
+    if (text.length < 3 || searching) return
+    setSearching(true)
+    setNotFound(false)
+    const [hit] = await Location.geocodeAsync(
+      /maharashtra|india/i.test(text) ? text : `${text}, Maharashtra, India`
+    ).catch(() => [])
+    setSearching(false)
+    if (!hit) {
+      setNotFound(true)
+      return
+    }
+    choose({
+      id: `address-${text}`,
+      name: text,
+      detail: "Searched address",
+      coords: { latitude: hit.latitude, longitude: hit.longitude },
+      kind: "place",
+    })
+  }
+
   return (
     <ScreenContainer
       header={
@@ -55,7 +83,11 @@ export default function PlaceSearchScreen() {
       <Input
         placeholder={isPickup ? "Search pickup area" : "Search hospital or city"}
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(t) => {
+          setQuery(t)
+          setNotFound(false)
+        }}
+        onSubmitEditing={findAddress}
         autoFocus
         returnKeyType="search"
         right={<Search size={18} color={colors.mutedForeground} />}
@@ -82,9 +114,36 @@ export default function PlaceSearchScreen() {
           </PressableArea>
         ) : null}
 
+        {query.trim().length >= 3 ? (
+          <PressableArea
+            onPress={findAddress}
+            disabled={searching}
+            style={styles.row}
+            accessibilityRole="button"
+          >
+            <View style={styles.icon}>
+              {searching ? (
+                <ActivityIndicator color={colors.primary} size="small" />
+              ) : (
+                <MapPin size={18} color={colors.primary} />
+              )}
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.name} numberOfLines={1}>
+                Find “{query.trim()}” on the map
+              </Text>
+              <Text style={styles.detail}>
+                {notFound
+                  ? "Not found. Add the area or city name and try again."
+                  : "Any address, hospital or village"}
+              </Text>
+            </View>
+          </PressableArea>
+        ) : null}
+
         {results.length === 0 ? (
           <Text style={styles.empty}>
-            No match. Try a hospital name or your city.
+            Not in our list. Use the map search above.
           </Text>
         ) : (
           results.map(({ p, km }) => {

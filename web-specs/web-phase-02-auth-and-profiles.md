@@ -70,6 +70,8 @@ Replace the fake login with real Supabase Auth on the public website and the adm
   - Otherwise redirect to `?next=` (only same-site relative paths) or `/profile`.
 - Errors: Supabase auth errors become friendly text; never reveal whether an email exists.
 
+- **Forgot password (2026-12-29):** `/forgot-password` emails a 6-digit code (`resetPasswordForEmail`), then checks it (`verifyOtp`, type `recovery`) and saves the new password (`updateUser`). It never says whether the email has an account. The admin sign-in page has no forgot password link.
+
 ### 4.2 Public Sign-Up (`/signup`)
 
 > **Decision (2026-12-14, Raj):** sign-up is **email + password only**. Asking for an OTP-verified phone in the same form would create a second Supabase user (account linking is out of scope, §3.2). Phone users sign up through the **Mobile OTP** tab on `/login` (a new number creates an account). See the W02 Completion Report.
@@ -123,7 +125,7 @@ Replace the fake login with real Supabase Auth on the public website and the adm
 
 ## 6. Security
 
-- Session cookies are HTTP-only and set on the server.
+- Session cookies are `Secure` in production and `SameSite=Lax`. They are not HTTP-only, because the browser client needs them. Admin time limits and sign-out rules: `docs/decisions/016-login-sessions.md`.
 - `next` redirect parameter accepts only relative paths starting with `/` (no open redirect).
 - Admin role comes only from `profiles.role` read on the server, never from `user_metadata` or the client.
 - Do not log emails, phones, OTPs or passwords.

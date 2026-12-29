@@ -235,8 +235,7 @@ export function UserDetailView({
             )}
 
             <p className="border-t pt-4 text-xs text-muted-foreground">
-              Bookings, payments and complaints for this user arrive with their
-              admin pages.
+              See this user&apos;s bookings and complaints on their admin pages.
             </p>
           </div>
         </DetailCard>

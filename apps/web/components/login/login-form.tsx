@@ -51,7 +51,7 @@ import {
   signInWithEmail as signInWithEmailAction,
   verifyPhoneOtp,
 } from "@/lib/auth/actions"
-import { SIGNUP_HREF, SITE } from "@/lib/site-content"
+import { FORGOT_PASSWORD_HREF, SIGNUP_HREF, SITE } from "@/lib/site-content"
 
 type Errors = Partial<Record<"phone" | "otp" | "email" | "password", string>>
 
@@ -205,7 +205,22 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
                   <FieldError id="email-error">{errors.email}</FieldError>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <Link
+                      href={
+                        next
+                          ? {
+                              pathname: FORGOT_PASSWORD_HREF,
+                              query: { next },
+                            }
+                          : FORGOT_PASSWORD_HREF
+                      }
+                      className="text-sm font-semibold text-primary hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
                   <div className="relative">
                     <Input
                       id="password"

@@ -1,13 +1,10 @@
 import { AVATAR_UPLOAD, BLOOD_GROUPS } from "@workspace/shared/constants"
-import {
-  donorPersonalSchema,
-  otpRequestSchema,
-} from "@workspace/shared/schemas"
+import { donorPersonalSchema, otpRequestSchema } from "@workspace/shared/schemas"
 import * as ImagePicker from "expo-image-picker"
 import { router } from "expo-router"
 import { Camera } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Linking, Text, View } from "react-native"
+import { Linking, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import {
@@ -20,9 +17,11 @@ import {
 } from "@/components/ui"
 import {
   formatPhone,
+  type PickedPhoto,
   type Profile,
   useProfile,
 } from "@/features/profile/profile-context"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -38,6 +37,7 @@ export default function EditProfileScreen() {
   const { colors } = useTheme()
   const { profile, saveProfile } = useProfile()
   const [form, setForm] = useState<Profile>(profile)
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
@@ -49,7 +49,7 @@ export default function EditProfileScreen() {
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (!perm.granted) {
-      Alert.alert(
+      showAlert(
         "Photos permission needed",
         "Allow photo access to choose a profile picture.",
         perm.canAskAgain
@@ -65,15 +65,15 @@ export default function EditProfileScreen() {
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [AVATAR_UPLOAD.ASPECT_RATIO, AVATAR_UPLOAD.ASPECT_RATIO],
-      quality: 0.8,
+      quality: 0.5,
     })
     const asset = result.canceled ? undefined : result.assets[0]
     if (!asset) return
     if (asset.fileSize && asset.fileSize > AVATAR_UPLOAD.MAX_SOURCE_BYTES) {
-      Alert.alert("Photo too large", "Please choose a photo under 15 MB.")
+      showAlert("Photo too large", "Please choose a photo under 15 MB.")
       return
     }
-    set("photoUri", asset.uri)
+    setPhoto({ uri: asset.uri, mimeType: asset.mimeType ?? "image/jpeg" })
   }
 
   const save = async () => {
@@ -81,12 +81,12 @@ export default function EditProfileScreen() {
       fullName: first(
         donorPersonalSchema.shape.fullName.safeParse(form.fullName)
       ),
-      city: form.city.trim().length < 2 ? "Please enter your city." : undefined,
+      city: form.city.trim().length === 1 ? "Please enter your city." : undefined,
       emergencyContact: form.emergencyContact
         ? first(otpRequestSchema.shape.phone.safeParse(form.emergencyContact))
         : undefined,
     }
-    if (form.emergencyContact && form.emergencyContact === form.phone) {
+    if (form.emergencyContact && form.emergencyContact === profile.phone) {
       next.emergencyContact = "Use someone else's number."
     }
     if (Object.values(next).some(Boolean)) {
@@ -94,12 +94,15 @@ export default function EditProfileScreen() {
       return
     }
     setSaving(true)
-    await saveProfile({
-      ...form,
-      fullName: form.fullName.trim(),
-      city: form.city.trim(),
-    })
+    const result = await saveProfile(
+      { ...form, fullName: form.fullName.trim(), city: form.city.trim() },
+      photo
+    )
     setSaving(false)
+    if (!result.ok) {
+      showAlert("Not saved", result.message)
+      return
+    }
     router.back()
   }
 
@@ -111,7 +114,7 @@ export default function EditProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel="Change profile photo"
         >
-          <Avatar name={form.fullName} uri={form.photoUri} size={96} />
+          <Avatar name={form.fullName} uri={photo?.uri ?? profile.photoUri} size={96} />
           <View style={styles.camera}>
             <Camera size={14} color={colors.primaryForeground} />
           </View>
@@ -129,29 +132,28 @@ export default function EditProfileScreen() {
           autoComplete="name"
           error={errors.fullName}
         />
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Input
-              label="Mobile Number"
-              mono
-              value={`+91 ${formatPhone(form.phone)}`}
-              editable={false}
-              style={styles.readonly}
-            />
-          </View>
-          <View style={styles.flex}>
-            <Select
-              label="Blood Group"
-              value={form.bloodGroup}
-              options={BLOOD_GROUPS}
-              onChange={(g) => set("bloodGroup", g)}
-            />
-          </View>
-        </View>
+        <Input
+          label="Mobile Number"
+          mono
+          value={
+            profile.phone ? `+91 ${formatPhone(profile.phone)}` : "Not added"
+          }
+          editable={false}
+          style={styles.readonly}
+        />
         <Text style={styles.hint}>
-          To change your mobile number, sign in again with the new number (OTP
-          check).
+          To change your mobile number, please call the helpline.
         </Text>
+      </Card>
+
+      <Card>
+        <Text style={styles.section}>Saved on this phone only</Text>
+        <Select
+          label="Blood Group"
+          value={form.bloodGroup}
+          options={BLOOD_GROUPS}
+          onChange={(g) => set("bloodGroup", g)}
+        />
         <Input
           label="City"
           value={form.city}
@@ -179,8 +181,11 @@ export default function EditProfileScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  flex: { flex: 1 },
-  row: { flexDirection: "row", gap: 10 },
+  section: {
+    fontFamily: fonts.titleSemi,
+    fontSize: 16,
+    color: colors.foreground,
+  },
   photo: { alignItems: "center", gap: 10 },
   camera: {
     position: "absolute",

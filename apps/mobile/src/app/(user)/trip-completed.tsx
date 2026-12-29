@@ -1,126 +1,86 @@
-import { router, useLocalSearchParams, usePreventRemove } from "expo-router"
-import { CircleAlert, CircleCheck, Star, Wallet } from "lucide-react-native"
+import { router, useLocalSearchParams } from "expo-router"
+import { CircleCheck, Star } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
+import { HelplineButton } from "@/components/ambulance"
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card, Input, PressableArea } from "@/components/ui"
 import { useBooking } from "@/features/booking/booking-context"
-import { ratePerKm } from "@/features/booking/fare"
+import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
 import { formatIstTime } from "@/features/booking/schedule"
-import {
-  METHOD_LABELS,
-  type RidePaymentResult,
-  ridePaymentAmountSchema,
-} from "@/features/payment/mock-gateway"
-import { PaymentSheet } from "@/features/payment/payment-sheet"
-import { formatPhone, useProfile } from "@/features/profile/profile-context"
+import type { Booking } from "@/features/booking/types"
+import { formatKm } from "@/features/maps/geo"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-
-/** ₹1,250 (Indian digit grouping). */
-const inr = (n: number) =>
-  `₹${Math.round(n)
-    .toString()
-    .replace(/\B(?=(\d{2})+(\d)(?!\d))/g, ",")}`
+import { useLoad } from "@/lib/use-load"
+import {
+  confirmFare,
+  getBookingExtras,
+  submitFeedback,
+} from "@/services/ambulance"
 
 const RATING_LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
 
 /**
- * Trip Completed (V2): drop-off summary, receipt for the agreed fare
- * (driver ₹/km × distance, no base fare) and driver rating.
- * Opened from the booking once the driver completes the trip.
+ * Trip Completed (V2): drop-off summary, the agreed fare (driver ₹/km ×
+ * distance, no base fare), what the passenger paid, and one driver rating.
  */
 export default function TripCompletedScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { profile } = useProfile()
-  const { bookings, markPaid, markRated } = useBooking()
-  const booking = bookings.find((b) => b.id === id)
+  const { bookings, loading, error, refresh } = useBooking()
+  const b = bookings.find((x) => x.id === id)
+  const completed = b?.status === "completed"
+  const extras = useLoad(completed ? id : null, () => getBookingExtras(id))
 
-  const bookingId = booking?.code ?? ""
-  const km = booking?.distanceKm ?? 0
-  const amountPaise = booking?.agreedFarePaise ?? 0
-  const total = amountPaise / 100
-  const droppedAt = booking ? formatIstTime(booking.events.at(-1)?.at ?? Date.now()) : ""
-  // A bad or missing fare must never turn into a ₹0 / wrong "Pay Now".
-  const fareValid =
-    !!booking &&
-    booking.status === "completed" &&
-    ridePaymentAmountSchema.safeParse(amountPaise).success
-
-  const [payOpen, setPayOpen] = useState(false)
-  const [payment, setPayment] = useState<RidePaymentResult | null>(
-    booking?.paid
-      ? { method: booking.paymentMethod === "cash" ? "cash" : "upi", paidAt: new Date() }
-      : null
-  )
-  const paid = payment !== null
-  const mustPay = fareValid && !paid
-
-  const [leaving, setLeaving] = useState(false)
-
-  // Header back, Android back and swipe: warn before leaving an unpaid trip
-  // (the trip is already cleared, so this screen is the only way to pay).
-  usePreventRemove(mustPay && !leaving, ({ repeat }) =>
-    Alert.alert(
-      "Payment pending",
-      `${inr(total)} for this trip is still unpaid. Pay now before leaving.`,
-      [
-        { text: "Pay Now", onPress: () => setPayOpen(true) },
-        {
-          text: "Leave",
-          style: "destructive",
-          onPress: () => {
-            setLeaving(true)
-            repeat()
-          },
-        },
-      ]
+  if (!b || !completed) {
+    return (
+      <ScreenContainer header={<ScreenHeader title="Trip Completed" />}>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.small}>
+              {error?.message ??
+                (b ? "This trip is not completed yet." : "Trip not found.")}
+            </Text>
+            <Button label="Refresh" onPress={refresh} />
+          </>
+        )}
+      </ScreenContainer>
     )
-  )
-
-  const onPaid = (result: RidePaymentResult) => {
-    setPayment(result)
-    setPayOpen(false)
-    if (booking) markPaid(booking.id)
   }
 
-  const bookAnother = () => router.replace("/home")
+  const confirmed = extras.data?.confirmedFarePaise ?? null
+  const paid = b.paymentMethod === "online" ? b.paidOnline : confirmed !== null
 
   return (
     <ScreenContainer
       header={
         <ScreenHeader
           title="Trip Completed"
-          right={
-            bookingId ? <Text style={styles.id}>#{bookingId}</Text> : undefined
-          }
+          subtitle={b.code}
+          right={<HelplineButton compact />}
         />
       }
       footer={
-        mustPay ? (
+        <>
           <Button
-            label={`Pay ${inr(total)} Now`}
-            icon={<Wallet size={20} color={colors.primaryForeground} />}
-            onPress={() => setPayOpen(true)}
+            label="Report a Problem"
+            variant="ghost"
+            onPress={() =>
+              router.push({ pathname: "/complaint", params: { bookingId: b.id } })
+            }
           />
-        ) : (
-          <View style={styles.row}>
-            <Button
-              label="Back to Home"
-              variant="secondary"
-              onPress={() => router.replace("/home")}
-              style={styles.flex}
-            />
-            <Button
-              label="Book Another"
-              onPress={bookAnother}
-              style={styles.flex}
-            />
-          </View>
-        )
+          <Button
+            label="Back to Home"
+            variant="secondary"
+            onPress={() => router.replace("/home")}
+          />
+        </>
       }
     >
       <View style={styles.hero}>
@@ -128,128 +88,173 @@ export default function TripCompletedScreen() {
           <CircleCheck size={26} color={colors.primaryForeground} />
         </View>
         <Text style={styles.heroTitle} accessibilityRole="header">
-          Reached {booking?.destination.name ?? "the drop"}
+          Reached {b.destination.name}
         </Text>
         <Text style={styles.heroText}>
-          Dropped off safely at {droppedAt} · {km.toFixed(1)} km
+          Completed at {formatIstTime(b.updatedAt)} · {formatKm(b.distanceKm)}
         </Text>
       </View>
 
       <Card>
         <View style={styles.between}>
-          <Text style={styles.cardTitle}>Payment Receipt</Text>
-          {!fareValid ? (
-            <Badge tone="destructive" label="Fare unavailable" />
-          ) : payment ? (
+          <Text style={styles.cardTitle}>Fare</Text>
+          {extras.data ? (
             <Badge
-              tone="success"
-              label={
-                payment.method === "cash"
-                  ? "Paid to driver"
-                  : `Paid via ${METHOD_LABELS[payment.method]}`
-              }
+              tone={paid ? "success" : "primary"}
+              label={paid ? "Paid" : "Payment due"}
             />
-          ) : (
-            <Badge tone="primary" label="Payment due" />
-          )}
+          ) : null}
         </View>
-        <View style={styles.lines}>
-          <View style={styles.between}>
-            <Text style={styles.lineLabel}>
-              {km.toFixed(1)} km × {booking ? ratePerKm(booking.ratePaisePerKm) : "—"}
-            </Text>
-            <Text style={styles.amount}>{inr(total)}</Text>
-          </View>
-          <View style={styles.between}>
-            <Text style={styles.lineLabel}>Base fare</Text>
-            <Text style={styles.amount}>{inr(0)}</Text>
-          </View>
-        </View>
-        <View style={[styles.between, styles.totalRow]}>
-          <Text style={styles.cardTitle}>
-            {paid ? "Total Paid" : "Amount Due"}
+        <View style={styles.between}>
+          <Text style={styles.lineLabel}>
+            {formatKm(b.distanceKm)} × {ratePerKm(b.ratePaisePerKm)}
           </Text>
-          <Text style={styles.total}>{inr(total)}</Text>
+          <Text style={styles.total}>{inrFromPaise(b.farePaise)}</Text>
         </View>
-        {!fareValid ? (
-          <View style={styles.errorRow}>
-            <CircleAlert size={16} color={colors.destructive} />
-            <Text style={[styles.small, styles.flex]}>
-              We could not load this trip's fare, so online payment is off. Pay
-              the driver directly or call the helpline to get your bill.
-            </Text>
-          </View>
-        ) : payment ? (
-          <View style={styles.lines}>
-            {payment.paymentId && (
-              <View style={styles.between}>
-                <Text style={styles.lineLabel}>Payment ID</Text>
-                <Text style={styles.mono}>{payment.paymentId}</Text>
-              </View>
-            )}
-            <Text style={styles.small}>
-              Receipt sent to +91 {formatPhone(profile.phone)} via SMS.
-            </Text>
-          </View>
-        ) : (
+        {confirmed !== null && confirmed !== b.farePaise ? (
           <Text style={styles.small}>
-            Pay online with UPI, card or net banking, or pay the driver in cash.
+            You told us you paid {inrFromPaise(confirmed)}. The NGO will check
+            the difference.
           </Text>
-        )}
+        ) : null}
       </Card>
 
-      <PaymentSheet
-        visible={payOpen && mustPay}
-        bookingId={bookingId}
-        amountPaise={amountPaise}
-        amountLabel={inr(total)}
-        onClose={() => setPayOpen(false)}
-        onPaid={onPaid}
-      />
+      {extras.loading ? <ActivityIndicator color={colors.primary} /> : null}
+      {extras.error && !extras.data ? (
+        <Card>
+          <Text style={styles.small}>{extras.error.message}</Text>
+          <Button
+            label="Try Again"
+            variant="secondary"
+            onPress={extras.reload}
+          />
+        </Card>
+      ) : null}
 
-      <Rating
-        driver={booking?.driver.name}
-        vehicle={booking?.driver.vehicleNumber}
-        onSent={() => booking && markRated(booking.id)}
-      />
+      {extras.data && !paid ? (
+        b.paymentMethod === "cash" ? (
+          <ConfirmPaid booking={b} onDone={extras.reload} />
+        ) : (
+          <Card>
+            <Text style={styles.cardTitle}>Online payment pending</Text>
+            <Text style={styles.small}>
+              We have not received your online payment yet. Please call the
+              helpline to finish it.
+            </Text>
+            <HelplineButton />
+          </Card>
+        )
+      ) : null}
+
+      {extras.data ? (
+        extras.data.rating !== null ? (
+          <Card style={styles.center}>
+            <Text style={styles.cardTitle}>Thanks for your feedback!</Text>
+            <Text style={[styles.small, styles.textCenter]}>
+              Your {extras.data.rating}-star rating helps us keep every ride
+              safe.
+            </Text>
+          </Card>
+        ) : (
+          <RateDriver booking={b} onDone={extras.reload} />
+        )
+      ) : null}
     </ScreenContainer>
   )
 }
 
-function Rating({
-  driver,
-  vehicle,
-  role,
-  onSent,
+/** Cash trips: the passenger says what they really paid. */
+function ConfirmPaid({
+  booking,
+  onDone,
 }: {
-  driver?: string
-  vehicle?: string
-  role?: string
-  onSent?: () => void
+  booking: Booking
+  onDone: () => Promise<void>
+}) {
+  const styles = useStyles()
+  const [other, setOther] = useState(false)
+  const [amount, setAmount] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const send = async (paise: number) => {
+    setBusy(true)
+    const result = await confirmFare(booking.id, paise)
+    await onDone()
+    setBusy(false)
+    if (!result.ok) showAlert("Not saved", result.message)
+  }
+  const sendOther = () => {
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(amount.trim())) {
+      showAlert("Check the amount", "Enter the amount in rupees, like 1250.")
+      return
+    }
+    void send(Math.round(Number(amount) * 100))
+  }
+
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>Did you pay the driver?</Text>
+      <Text style={styles.small}>
+        Pay in cash, then tell us how much. If the driver asked for more than
+        the agreed fare, enter what you really paid.
+      </Text>
+      {other ? (
+        <>
+          <Input
+            label="Amount paid (₹)"
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="decimal-pad"
+            mono
+          />
+          <Button label="Save Amount" loading={busy} onPress={sendOther} />
+        </>
+      ) : (
+        <>
+          <Button
+            label={`Yes, I Paid ${inrFromPaise(booking.farePaise)}`}
+            loading={busy}
+            onPress={() => send(booking.farePaise)}
+          />
+          <Button
+            label="I Paid a Different Amount"
+            variant="secondary"
+            disabled={busy}
+            onPress={() => setOther(true)}
+          />
+        </>
+      )}
+    </Card>
+  )
+}
+
+function RateDriver({
+  booking,
+  onDone,
+}: {
+  booking: Booking
+  onDone: () => Promise<void>
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
   const [stars, setStars] = useState(0)
-  const [feedback, setFeedback] = useState("")
-  const [sent, setSent] = useState(false)
+  const [comment, setComment] = useState("")
+  const [busy, setBusy] = useState(false)
 
-  if (sent) {
-    return (
-      <Card style={styles.center}>
-        <Text style={styles.cardTitle}>Thanks for your feedback!</Text>
-        <Text style={[styles.small, styles.textCenter]}>
-          Your {stars}-star rating helps us keep every ride safe.
-        </Text>
-      </Card>
-    )
+  const send = async () => {
+    setBusy(true)
+    const result = await submitFeedback(booking.id, stars, comment)
+    await onDone()
+    setBusy(false)
+    if (!result.ok) showAlert("Rating not sent", result.message)
   }
 
   return (
     <Card style={styles.center}>
       <View style={styles.center}>
-        <Text style={styles.cardTitle}>Rate Your {role ?? "Driver"}</Text>
+        <Text style={styles.cardTitle}>Rate Your Driver</Text>
         <Text style={styles.small}>
-          {driver} · {vehicle}
+          {booking.driver.name} · {booking.driver.vehicleNumber}
         </Text>
       </View>
       <View style={styles.stars} accessibilityRole="radiogroup">
@@ -273,8 +278,8 @@ function Rating({
       {stars > 0 && <Text style={styles.small}>{RATING_LABELS[stars]}</Text>}
       <View style={styles.stretch}>
         <Input
-          value={feedback}
-          onChangeText={setFeedback}
+          value={comment}
+          onChangeText={setComment}
           placeholder="Optional feedback on response time or care…"
           multiline
           maxLength={500}
@@ -285,10 +290,8 @@ function Rating({
         <Button
           label="Submit Rating"
           variant="outline"
-          onPress={() => {
-            setSent(true)
-            onSent?.()
-          }}
+          loading={busy}
+          onPress={send}
           style={styles.stretch}
         />
       )}
@@ -297,8 +300,6 @@ function Rating({
 }
 
 const useStyles = makeStyles((colors) => ({
-  flex: { flex: 1 },
-  row: { flexDirection: "row", gap: 8 },
   center: { alignItems: "center" },
   textCenter: { textAlign: "center" },
   stretch: { alignSelf: "stretch" },
@@ -308,7 +309,6 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "space-between",
     gap: 12,
   },
-  id: { fontFamily: fonts.mono, fontSize: 12, color: colors.mutedForeground },
   hero: {
     alignItems: "center",
     gap: 6,
@@ -344,20 +344,11 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 16,
     color: colors.foreground,
   },
-  lines: { gap: 10 },
   lineLabel: {
     flex: 1,
     fontFamily: fonts.body,
     fontSize: 14,
     color: colors.mutedForeground,
-  },
-  amount: { fontFamily: fonts.mono, fontSize: 14, color: colors.foreground },
-  errorRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  mono: { fontFamily: fonts.mono, fontSize: 13, color: colors.foreground },
-  totalRow: {
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
   total: { fontFamily: fonts.mono, fontSize: 18, color: colors.primary },
   small: {

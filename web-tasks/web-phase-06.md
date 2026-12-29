@@ -18,6 +18,8 @@
 
 ## Progress Tracker
 
+> **Status 2026-12-27 — Fare Disputes (W6.2), Complaints (W6.3) and Ratings (W6.4) code written, signed-in check pending.** `/admin/fare-disputes`: Flagged / Under review / Resolved queues, every fare amount with the differences, fare change requests, fare events, and Start review / Resolve through `admin_resolve_fare_dispute` (the backend needs notes for both). `/admin/complaints`: status and category filters, detail drawer, and Start review / Resolve / Dismiss through `admin_update_complaint` with an owner. Both show open counts in the sidebar. Web typecheck, lint, 104 tests and build pass. Items stay open until an admin walks through both workflows on staging. Notes: loaders live in `lib/admin/`, next to the other admin loaders, instead of `lib/data/` (that folder does not exist); actions are there too. There is no stored "flagged at" time, so waiting disputes are sorted by trip completion, oldest first. Ratings: a "Ratings" tab on the rider page (average, count, spread, latest 10 comments) and the user's rating on a completed booking.
+
 - [ ] **Task W6.1:** Data loaders + fare difference / allowed-action helpers with unit tests; sidebar entries with counts
 - [ ] **Task W6.2:** `/admin/fare-disputes` queue, detail and resolve dialog (`admin_resolve_fare_dispute`)
 - [ ] **Task W6.3:** `/admin/complaints` inbox, drawer and status dialog (`admin_update_complaint`)

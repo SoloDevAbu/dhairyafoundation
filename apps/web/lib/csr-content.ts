@@ -1,16 +1,15 @@
 /**
- * CSR (Corporate Social Responsibility) partnership content: public page copy
- * and sample data for the admin CSR screens.
+ * CSR (Corporate Social Responsibility) content: public page copy, plus sample
+ * projects, events and annual reports.
  *
- * TODO(data): no CSR backend exists yet. Projects, company requests, funding
- * records and annual reports are mock data until CSR tables, RPCs and a private
- * Storage bucket for agreements / reports are specified in a backend phase.
- * Company names below are illustrative samples, not real partners.
+ * The public page only takes a company's donation request (`csr-requests.ts`).
+ * Projects, events and reports are not needed for now: their admin pages are
+ * hidden from the menu and their sample data must not be shown publicly.
  */
 
 import type { Tone } from "@/lib/admin-dashboard-content"
 
-export const CSR_LAST_REVIEWED = "2026-12-18"
+export const CSR_LAST_REVIEWED = "2026-12-28"
 
 /** Foundation's registered name, used on agreements and reports. */
 export const CSR_LEGAL_NAME = "Dhairya Social Welfare Foundation"
@@ -52,81 +51,44 @@ export const formatCsrDate = (iso: string) => DATE.format(new Date(iso))
 // Public page copy
 // ---------------------------------------------------------------------------
 
-export const CSR_WAYS = [
-  {
-    title: "Fund our ongoing work",
-    description:
-      "Support blood donor outreach, medical emergency aid and scheduled ambulance access across Vidarbha and Pune with an annual CSR grant.",
-  },
-  {
-    title: "Sponsor a project",
-    description:
-      "Pick one project below, such as a blood storage unit or a dialysis aid fund, and fund it in full or in part. We report on it separately.",
-  },
-  {
-    title: "Sponsor a CSR event",
-    description:
-      "Host a blood donation camp or health check-up drive at your plant, office or a village you choose. Your employees can volunteer on the day.",
-  },
-  {
-    title: "Employee volunteering",
-    description:
-      "Combine funding with staff volunteering at camps and awareness drives, with hours logged in the impact report.",
-  },
-] as const
-
 export const CSR_PROCESS_STEPS = [
   {
-    title: "Send a sponsor request",
+    title: "Send the form",
     description:
-      "Choose a project or event and tell us your proposed amount. It takes two minutes and commits you to nothing.",
+      "Tell us your company's name, a contact person and the amount you have in mind.",
   },
   {
-    title: "Our CSR team contacts you",
+    title: "We call you",
     description:
-      "Within 3 working days we call or email the contact person to discuss scope, timelines and reporting needs.",
+      "Our team calls or emails your contact person to answer questions.",
   },
   {
-    title: "Agreement and verification",
-    description: `We sign a CSR agreement (MoU) and share ${CSR_LEGAL_NAME}'s registration documents, CSR-1 details and audited accounts so your team can complete due diligence.`,
+    title: "We share our documents",
+    description: `You receive ${CSR_LEGAL_NAME}'s registration documents so your team can complete its checks.`,
   },
   {
-    title: "Funding by bank transfer",
+    title: "You donate by bank transfer",
     description:
-      "You transfer the agreed amount to the foundation's bank account by NEFT or RTGS only. We never ask for cash or payment to a personal account.",
-  },
-  {
-    title: "Progress and impact reports",
-    description:
-      "You receive progress reports with photos during the project and a utilisation certificate at the end, for your board's CSR report.",
+      "Your company pays by NEFT or RTGS to the foundation's bank account. We never ask for cash or payment to a personal account.",
   },
 ] as const
 
 export const CSR_FAQS = [
   {
-    question: "Does our CSR spend with Dhairya Foundation fall under Schedule VII?",
+    question:
+      "Does our CSR spend with Dhairya Foundation fall under Schedule VII?",
     answer:
-      "Our blood donation, ambulance access and medical aid work falls under 'promoting health care including preventive health care' in Schedule VII of the Companies Act, 2013. Your CSR committee makes the final decision; we share all documents it needs.",
+      "Our blood donation, ambulance access and medical aid work falls under 'promoting health care including preventive health care' in Schedule VII of the Companies Act, 2013. Your CSR committee makes the final decision.",
   },
   {
     question: "How do we pay?",
     answer:
-      "Only by NEFT or RTGS from your company's bank account to the foundation's bank account named in the signed agreement. We share bank details on our letterhead after the agreement, never over a phone call or chat message.",
+      "Only by NEFT or RTGS from your company's bank account to the foundation's bank account. Our team shares the bank details on our letterhead after speaking with you.",
   },
   {
-    question: "What reports do we receive?",
+    question: "Is sending the form a commitment?",
     answer:
-      "Progress reports with photos during the project, a utilisation certificate after the funds are spent, and the foundation's annual CSR impact report for the financial year.",
-  },
-  {
-    question: "Can we sponsor part of a project?",
-    answer:
-      "Yes. Many projects are funded by more than one company. The project card shows how much is still needed, and your share is reported separately.",
-  },
-  {
-    question: "Is submitting the sponsor request a commitment?",
-    answer:
-      "No. The request only starts a conversation. Nothing is binding until both sides sign the CSR agreement.",
+      "No. The form only starts a conversation. The amount is an estimate and you can change it later.",
   },
 ] as const
 
@@ -273,10 +235,6 @@ export const CSR_ITEMS: CsrItem[] = [
   },
 ]
 
-export const PUBLIC_CSR_ITEMS = CSR_ITEMS.filter(
-  (i) => i.published && i.status !== "completed"
-)
-
 // ---------------------------------------------------------------------------
 // Completed CSR events (impact gallery)
 // ---------------------------------------------------------------------------
@@ -397,8 +355,6 @@ export const COMPLETED_CSR_EVENTS: CompletedCsrEvent[] = [
   },
 ]
 
-export const PUBLIC_COMPLETED_EVENTS = COMPLETED_CSR_EVENTS.filter((e) => e.published)
-
 // ---------------------------------------------------------------------------
 // Annual CSR / impact reports (one PDF per financial year)
 // ---------------------------------------------------------------------------
@@ -457,235 +413,3 @@ export function fyRange(fy: string) {
   const [start = "", end = ""] = fy.split("-")
   return `Apr ${start} – Mar ${start.slice(0, 2)}${end}`
 }
-
-export const PUBLIC_ANNUAL_REPORTS = ANNUAL_REPORTS.filter(
-  (r) => r.published && r.fileUrl
-)
-
-// ---------------------------------------------------------------------------
-// Company sponsor requests and partnerships (admin)
-// ---------------------------------------------------------------------------
-
-export type CsrRequestStatus =
-  | "new"
-  | "in_discussion"
-  | "approved"
-  | "funded"
-  | "declined"
-
-export const CSR_REQUEST_TABS: CsrRequestStatus[] = [
-  "new",
-  "in_discussion",
-  "approved",
-  "funded",
-  "declined",
-]
-
-export const CSR_REQUEST_STATUS_META: Record<
-  CsrRequestStatus,
-  { label: string; tone: Tone }
-> = {
-  new: { label: "New", tone: "primary" },
-  in_discussion: { label: "In discussion", tone: "tertiary" },
-  approved: { label: "Approved", tone: "warning" },
-  funded: { label: "Funded", tone: "success" },
-  declined: { label: "Declined", tone: "neutral" },
-}
-
-export type CsrNote = { at: string; author: string; text: string }
-
-export type CsrTransfer = {
-  date: string
-  mode: "NEFT" | "RTGS"
-  /** Bank UTR / transaction reference. */
-  reference: string
-  amountInr: number
-}
-
-export type CsrDocument = {
-  kind: "agreement" | "verification" | "utilisation" | "progress"
-  name: string
-  uploadedAt: string
-}
-
-export type CsrProgressReport = {
-  id: string
-  title: string
-  due: string
-  /** ISO date sent to the company, null while pending. */
-  sentAt: string | null
-}
-
-export type CsrVerificationItem = { label: string; done: boolean }
-
-export type CsrRequest = {
-  id: string
-  createdAt: string
-  company: string
-  contactPerson: string
-  email: string
-  phone: string
-  itemId: string
-  proposedAmountInr: number
-  /** Amount in the signed agreement, once agreed. */
-  agreedAmountInr?: number
-  status: CsrRequestStatus
-  declineReason?: string
-  agreementSignedAt?: string
-  verification: CsrVerificationItem[]
-  transfers: CsrTransfer[]
-  documents: CsrDocument[]
-  progressReports: CsrProgressReport[]
-  notes: CsrNote[]
-}
-
-const VERIFICATION = (done: number): CsrVerificationItem[] =>
-  [
-    "Company CIN and board CSR resolution received",
-    "Foundation's 12A, 80G and CSR-1 documents shared",
-    "Bank account confirmed on foundation letterhead",
-    "Project budget and milestones signed off",
-  ].map((label, i) => ({ label, done: i < done }))
-
-export const CSR_REQUESTS: CsrRequest[] = [
-  {
-    id: "CSR-1048",
-    createdAt: "2026-12-16T11:20:00+05:30",
-    company: "Example Agro Industries Pvt Ltd",
-    contactPerson: "Meera Kulkarni",
-    email: "csr@example-agro.test",
-    phone: "+91 98220 11223",
-    itemId: "blood-storage-yavatmal",
-    proposedAmountInr: 300_000,
-    status: "new",
-    verification: VERIFICATION(0),
-    transfers: [],
-    documents: [],
-    progressReports: [],
-    notes: [],
-  },
-  {
-    id: "CSR-1047",
-    createdAt: "2026-12-14T15:05:00+05:30",
-    company: "Sample Textiles Ltd",
-    contactPerson: "Rohan Deshmukh",
-    email: "rohan.d@sample-textiles.test",
-    phone: "+91 90110 44556",
-    itemId: "mega-camp-nagpur",
-    proposedAmountInr: 180_000,
-    status: "new",
-    verification: VERIFICATION(0),
-    transfers: [],
-    documents: [],
-    progressReports: [],
-    notes: [],
-  },
-  {
-    id: "CSR-1044",
-    createdAt: "2026-12-02T10:40:00+05:30",
-    company: "Demo Software Services Pvt Ltd",
-    contactPerson: "Ananya Iyer",
-    email: "ananya@demo-software.test",
-    phone: "+91 99870 55331",
-    itemId: "thalassemia-support",
-    proposedAmountInr: 500_000,
-    status: "in_discussion",
-    verification: VERIFICATION(1),
-    transfers: [],
-    documents: [],
-    progressReports: [],
-    notes: [
-      {
-        at: "2026-12-04T12:00:00+05:30",
-        author: "CSR desk",
-        text: "Call with Ananya. They want quarterly reports and employee volunteering at 2 camps. Sending draft MoU.",
-      },
-    ],
-  },
-  {
-    id: "CSR-1041",
-    createdAt: "2026-11-18T09:15:00+05:30",
-    company: "Sample Engineering Works Ltd",
-    contactPerson: "Vikram Patil",
-    email: "vikram.patil@sample-eng.test",
-    phone: "+91 98500 77881",
-    itemId: "health-checkup-amravati",
-    proposedAmountInr: 150_000,
-    agreedAmountInr: 150_000,
-    status: "approved",
-    agreementSignedAt: "2026-12-05",
-    verification: VERIFICATION(3),
-    transfers: [],
-    documents: [
-      { kind: "agreement", name: "MoU-CSR-1041-signed.pdf", uploadedAt: "2026-12-05" },
-      { kind: "verification", name: "board-csr-resolution.pdf", uploadedAt: "2026-12-03" },
-    ],
-    progressReports: [
-      { id: "pr-1", title: "Pre-event plan", due: "2027-01-31", sentAt: null },
-      { id: "pr-2", title: "Event impact report", due: "2027-03-15", sentAt: null },
-    ],
-    notes: [
-      {
-        at: "2026-12-05T16:30:00+05:30",
-        author: "CSR desk",
-        text: "MoU signed. Waiting for RTGS from their finance team.",
-      },
-    ],
-  },
-  {
-    id: "CSR-1036",
-    createdAt: "2026-08-22T14:00:00+05:30",
-    company: "Example Logistics Pvt Ltd",
-    contactPerson: "Sanjay Wankhede",
-    email: "sanjay.w@example-logistics.test",
-    phone: "+91 97640 22110",
-    itemId: "ambulance-access-villages",
-    proposedAmountInr: 1_200_000,
-    agreedAmountInr: 1_200_000,
-    status: "funded",
-    agreementSignedAt: "2026-09-10",
-    verification: VERIFICATION(4),
-    transfers: [
-      { date: "2026-09-18", mode: "RTGS", reference: "SBINR52026091800412", amountInr: 600_000 },
-      { date: "2026-12-01", mode: "RTGS", reference: "SBINR52026120100977", amountInr: 600_000 },
-    ],
-    documents: [
-      { kind: "agreement", name: "MoU-CSR-1036-signed.pdf", uploadedAt: "2026-09-10" },
-      { kind: "verification", name: "csr-1-and-12a-80g.pdf", uploadedAt: "2026-09-02" },
-      { kind: "progress", name: "progress-q2-fy2026-27.pdf", uploadedAt: "2026-11-05" },
-    ],
-    progressReports: [
-      { id: "pr-1", title: "Q2 progress (Jul–Sep)", due: "2026-10-31", sentAt: "2026-11-05" },
-      { id: "pr-2", title: "Q3 progress (Oct–Dec)", due: "2027-01-31", sentAt: null },
-      { id: "pr-3", title: "Utilisation certificate", due: "2027-10-31", sentAt: null },
-    ],
-    notes: [
-      {
-        at: "2026-12-01T18:10:00+05:30",
-        author: "Accounts",
-        text: "Second tranche received. Receipt sent to the company.",
-      },
-    ],
-  },
-  {
-    id: "CSR-1030",
-    createdAt: "2026-07-03T13:00:00+05:30",
-    company: "Sample Retail Chain Ltd",
-    contactPerson: "Pooja Shah",
-    email: "pooja.shah@sample-retail.test",
-    phone: "+91 98190 66554",
-    itemId: "dialysis-aid-fund",
-    proposedAmountInr: 50_000,
-    status: "declined",
-    declineReason:
-      "Company wanted branding on patient documents, which our medical aid policy does not allow.",
-    verification: VERIFICATION(0),
-    transfers: [],
-    documents: [],
-    progressReports: [],
-    notes: [],
-  },
-]
-
-export const csrItemTitle = (id: string) =>
-  CSR_ITEMS.find((i) => i.id === id)?.title ?? id

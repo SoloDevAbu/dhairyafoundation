@@ -15,7 +15,7 @@
 
 ## 1. Objective
 
-1. Admin **Dashboard** (`/admin`) KPIs and charts from `admin_get_dashboard_stats(from_date, to_date)` instead of mock numbers.
+1. Admin **Dashboard** (`/admin`) KPIs (no graphs: removed at the owner's request on 2026-12-27) from `admin_get_dashboard_stats(from_date, to_date)` instead of mock numbers.
 2. New **Service Settings** page for pricing and operations: `per_km_rate_paise`, `base_fare_paise`, `minimum_fare_paise`, `road_distance_multiplier`, `commission_rate_bps`, `max_unpaid_cash_rides`, matching radius / offer timeouts, emergency phone, 80G registration details — saved through `admin_update_service_settings(payload)`.
 3. New **Audit Logs** page (read-only, `audit_logs` admin `SELECT`).
 4. Standard pagination, date-range and filter behaviour across admin lists (`docs/api-contracts.md` §4).
@@ -26,7 +26,7 @@
 
 | Area             | Existing / new page                                                                                                                             | Expected backend                                                 | Mock to replace                  |
 | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- | :------------------------------- |
-| Dashboard        | `app/(admin)/admin/page.tsx`, `components/admin/kpi-card.tsx`, `charts.tsx`, `dashboard-card.tsx`, `activity-feed.tsx`, `status-count-list.tsx` | `admin_get_dashboard_stats`                                      | `lib/admin-dashboard-content.ts` |
+| Dashboard        | `app/(admin)/admin/page.tsx`, `components/admin/kpi-card.tsx`, `dashboard-card.tsx`, `activity-feed.tsx`, `status-count-list.tsx` | `admin_get_dashboard_stats`                                      | `lib/admin-dashboard-content.ts` |
 | Service Settings | **(new)** `app/(admin)/admin/settings/page.tsx`                                                                                                 | `service_settings` (admin read), `admin_update_service_settings` | —                                |
 | Audit Logs       | **(new)** `app/(admin)/admin/audit-logs/page.tsx`                                                                                               | `audit_logs` (admin `SELECT`)                                    | —                                |
 | Admin profile    | `app/(admin)/admin/profile/page.tsx`                                                                                                            | done in W02                                                      | —                                |

@@ -1,7 +1,8 @@
 import { Asterisk, Phone } from "lucide-react-native"
-import { Alert, Linking, Text, View } from "react-native"
+import { Linking, Text, View } from "react-native"
 
 import { PressableArea } from "@/components/ui/pressable-area"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -9,7 +10,7 @@ export const SOS_NUMBER = "108"
 
 export function callSos() {
   Linking.openURL(`tel:${SOS_NUMBER}`).catch(() =>
-    Alert.alert(
+    showAlert(
       "Unable to place call",
       `Please dial ${SOS_NUMBER} from your phone.`
     )

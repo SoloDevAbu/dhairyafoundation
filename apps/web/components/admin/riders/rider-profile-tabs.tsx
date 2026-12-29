@@ -9,6 +9,9 @@ import {
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
 
+import { CATEGORY_LABELS, ratePerKm } from "@/lib/admin/driver-review-meta"
+import type { RiderRatings } from "@/lib/admin/feedback"
+import type { RiderDues } from "@/lib/admin/rider-dues-meta"
 import {
   checklistProgress,
   documentChecklist,
@@ -22,6 +25,8 @@ import {
 import type { RiderDetail } from "@/lib/admin/riders"
 
 import { TonePill } from "../tone-pill"
+import { RiderDuesTab } from "./rider-dues-tab"
+import { RiderRatingsTab } from "./rider-ratings-tab"
 
 const TRIGGER =
   "h-8 flex-none rounded-lg bg-secondary/70 px-3 text-xs font-semibold text-foreground hover:bg-secondary data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground! after:hidden"
@@ -30,7 +35,8 @@ const TABS = [
   { value: "personal", label: "Personal Info" },
   { value: "vehicle", label: "Vehicle" },
   { value: "documents", label: "Documents" },
-  { value: "dues", label: "Dues" },
+  { value: "dues", label: "Dues & Ledger" },
+  { value: "ratings", label: "Ratings" },
 ] as const
 
 /** Tinted label/value tile. */
@@ -54,7 +60,15 @@ function TileGrid({ children }: { children: React.ReactNode }) {
 }
 
 /** The tabbed profile sections on a rider's detail page. */
-export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
+export function RiderProfileTabs({
+  rider: r,
+  dues,
+  ratings,
+}: {
+  rider: RiderDetail
+  dues: RiderDues | { error: true }
+  ratings: RiderRatings | { error: true }
+}) {
   const items = documentChecklist(r.documents)
   const progress = checklistProgress(items)
 
@@ -115,10 +129,22 @@ export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
         <TabsContent value="vehicle">
           <TileGrid>
             <Tile label="Vehicle number">
-              <span className="font-mono">{r.vehicleNumber ?? "—"}</span>
+              <span className="font-mono">
+                {r.ambulance?.registrationNumber ?? r.vehicleNumber ?? "—"}
+              </span>
             </Tile>
-            <Tile label="Vehicle type">{vehicleTypeLabel(r.vehicleType)}</Tile>
-            <Tile label="Model">{r.vehicleModel ?? "—"}</Tile>
+            <Tile label="Vehicle type">
+              {r.ambulance
+                ? CATEGORY_LABELS[r.ambulance.category]
+                : vehicleTypeLabel(r.vehicleType)}
+            </Tile>
+            <Tile label="Model">
+              {r.ambulance?.model ?? r.vehicleModel ?? "—"}
+            </Tile>
+            <Tile label="Rate">
+              {r.ratePaisePerKm ? ratePerKm(r.ratePaisePerKm) : "—"}
+            </Tile>
+            <Tile label="Service city">{r.cities.join(", ") || "—"}</Tile>
             <Tile label="Driving license">
               <span className="font-mono">{r.licenseNumber ?? "—"}</span>
             </Tile>
@@ -175,7 +201,7 @@ export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
           ) : null}
         </TabsContent>
 
-        <TabsContent value="dues">
+        <TabsContent value="dues" className="grid gap-5">
           <TileGrid>
             <Tile label="Commission due to NGO">
               {formatPaise(r.commissionDuePaise)}
@@ -188,10 +214,11 @@ export function RiderProfileTabs({ rider: r }: { rider: RiderDetail }) {
               {formatDay(r.lastCommissionSettledAt)}
             </Tile>
           </TileGrid>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Recording settlements and the full ledger come with the payments
-            work (W04).
-          </p>
+          <RiderDuesTab rider={r} dues={dues} />
+        </TabsContent>
+
+        <TabsContent value="ratings">
+          <RiderRatingsTab ratings={ratings} />
         </TabsContent>
       </Tabs>
     </section>

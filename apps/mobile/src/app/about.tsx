@@ -15,7 +15,7 @@ import {
   Tent,
 } from "lucide-react-native"
 import type { ReactNode } from "react"
-import { Alert, Linking, Text, View } from "react-native"
+import { Linking, Text, View } from "react-native"
 import Svg, { Path, Rect } from "react-native-svg"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
@@ -27,6 +27,7 @@ import {
   LOGO_VIEWBOX,
   TILE,
 } from "@/features/splash/timeline"
+import { showAlert } from "@/lib/app-alert"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import {
   FOUNDATION,
@@ -46,7 +47,7 @@ const WORK_ICONS: Record<(typeof FOUNDATION_WORK)[number]["key"], LucideIcon> =
 
 const open = (url: string) =>
   Linking.openURL(url).catch(() =>
-    Alert.alert("Unable to open", "Please try again later.")
+    showAlert("Unable to open", "Please try again later.")
   )
 
 /** About the foundation: who we are, what we do, contact, social, legal. */

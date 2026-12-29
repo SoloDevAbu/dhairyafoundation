@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { CalendarDays, ShieldCheck } from "lucide-react-native"
-import { Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import {
   AmbulancePhoto,
@@ -11,12 +11,13 @@ import {
 } from "@/components/ambulance"
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Button, Card } from "@/components/ui"
-import { useBooking } from "@/features/booking/booking-context"
 import { CATEGORY_HINTS, CATEGORY_LABELS } from "@/features/booking/catalog"
 import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
 import { formatKm } from "@/features/maps/geo"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import { getDriverCard } from "@/services/ambulance"
 
 /** Selected driver's verified profile and frozen quote, before choosing a time. */
 export default function DriverDetailScreen() {
@@ -26,19 +27,34 @@ export default function DriverDetailScreen() {
     responseId: string
     requestId: string
   }>()
-  const { requests } = useBooking()
-  const request = requests.find((r) => r.id === requestId)
-  const response = request?.responses.find((r) => r.responseId === responseId)
-  const available = request?.status === "collecting" && response?.status === "accepted"
+  const card = useLoad(responseId, () => getDriverCard(responseId), 20_000)
+  const d = card.data
+  // A failed refresh for anything but the network means the offer is gone.
+  const available = !!d && (!card.error || card.error.code === "NETWORK")
 
-  if (!request || !response) {
+  if (!d) {
     return (
-      <ScreenContainer header={<ScreenHeader title="Driver" />}>
-        <Text style={styles.body}>This driver is not available.</Text>
+      <ScreenContainer
+        header={
+          <ScreenHeader title="Driver" right={<HelplineButton compact />} />
+        }
+      >
+        {card.loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.body}>{card.error?.message}</Text>
+            <Button label="Try Again" onPress={card.reload} />
+            <Button
+              label="See Other Drivers"
+              variant="secondary"
+              onPress={() => router.back()}
+            />
+          </>
+        )}
       </ScreenContainer>
     )
   }
-  const d = response.driver
 
   return (
     <ScreenContainer
@@ -75,10 +91,20 @@ export default function DriverDetailScreen() {
         </View>
       ) : null}
 
-      <AmbulancePhoto category={d.category} height={170} label={d.vehicleModel} />
+      <AmbulancePhoto
+        category={d.category}
+        photoUrl={d.ambulancePhotoUrl}
+        height={170}
+        label={d.vehicleModel}
+      />
 
       <View style={styles.driver}>
-        <DriverAvatar initials={d.initials} verified={d.verified} size={60} />
+        <DriverAvatar
+          name={d.name}
+          photoUrl={d.photoUrl}
+          verified={d.verified}
+          size={60}
+        />
         <View style={styles.flex}>
           <Text style={styles.name}>{d.name}</Text>
           <Rating average={d.averageRating} count={d.reviewCount} />
@@ -100,13 +126,13 @@ export default function DriverDetailScreen() {
 
       <Card>
         <Text style={styles.section}>Price</Text>
-        <Row label="Rate" value={ratePerKm(response.ratePaisePerKm)} mono />
-        <Row label="Distance (shortest road)" value={formatKm(request.distanceKm)} mono />
+        <Row label="Rate" value={ratePerKm(d.ratePaisePerKm)} mono />
+        <Row label="Distance (shortest road)" value={formatKm(d.distanceKm)} mono />
         <View style={styles.divider} />
-        <Row label="Estimated total" value={inrFromPaise(response.estimatedFarePaise)} strong />
+        <Row label="Estimated total" value={inrFromPaise(d.estimatedFarePaise)} strong />
         <Text style={styles.note}>
           This quote is fixed for this request. No base fare. You pay after the
-          trip, in cash or online.
+          trip.
         </Text>
       </Card>
     </ScreenContainer>

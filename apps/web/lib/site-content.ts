@@ -98,6 +98,7 @@ export const HERO_SLIDES = [
 /** Account pages. TODO(auth): connect both to Supabase Auth. */
 export const LOGIN_HREF = "/login"
 export const SIGNUP_HREF = "/signup"
+export const FORGOT_PASSWORD_HREF = "/forgot-password"
 
 export type NavLink = { label: string; href: string; description?: string }
 export type NavGroup = { label: string; children: NavLink[] }
@@ -138,7 +139,7 @@ export const NAV_ITEMS: NavItem[] = [
       {
         label: "CSR Partnership",
         href: "/csr",
-        description: "Fund or sponsor a project as a company",
+        description: "Donate to our work as a company",
       },
     ],
   },

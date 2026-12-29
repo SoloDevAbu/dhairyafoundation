@@ -1,5 +1,5 @@
-import type { RiderDocumentType } from "@workspace/shared/constants"
 import {
+  Ambulance,
   BadgeCheck,
   CarFront,
   FileText,
@@ -9,21 +9,22 @@ import {
   UserRound,
 } from "lucide-react-native"
 
-/**
- * Documents a driver must upload before an admin can approve them.
- * Types match `rider_document_type` in the database (`RIDER_DOCUMENT_TYPES`).
- * All six are mandatory to run an ambulance (licence, ID, RC, insurance, RTO permit, photo).
- */
-export type RequiredDocument = {
-  type: RiderDocumentType
+import type { KycType } from "@/services/driver-application"
+
+/** One file the driver uploads: a private document or a photo users see. */
+export type UploadItem = {
   title: string
   hint: string
   Icon: LucideIcon
-  /** PDF allowed (the profile photo must be an image). */
+  /** PDF allowed (photos must be an image). */
   allowPdf: boolean
 }
 
-export const REQUIRED_DOCUMENTS: RequiredDocument[] = [
+/**
+ * The five private documents the NGO checks before approving a driver
+ * (`REQUIRED_DRIVER_KYC_DOCUMENT_TYPES`).
+ */
+export const REQUIRED_DOCUMENTS: (UploadItem & { type: KycType })[] = [
   {
     type: "driving_license",
     title: "Driving Licence",
@@ -59,28 +60,25 @@ export const REQUIRED_DOCUMENTS: RequiredDocument[] = [
     Icon: FileText,
     allowPdf: true,
   },
-  {
-    type: "profile_photo",
-    title: "Profile Photo",
-    hint: "Clear photo of your face. Patients see it when you accept their ride.",
-    Icon: BadgeCheck,
-    allowPdf: false,
-  },
 ]
 
-export const documentTitle = (type: RiderDocumentType) =>
-  REQUIRED_DOCUMENTS.find((d) => d.type === type)?.title ?? type
+/** Shown to users on the driver's card, once approved. */
+export const PORTRAIT: UploadItem = {
+  title: "Your Photo",
+  hint: "Clear photo of your face. Users see it when you accept their request.",
+  Icon: BadgeCheck,
+  allowPdf: false,
+}
 
-/** "1.4 MB" / "320 KB" */
-export const formatBytes = (bytes?: number) => {
-  if (!bytes) return ""
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`
+export const AMBULANCE_PHOTO: UploadItem = {
+  title: "Ambulance Photo",
+  hint: "The whole vehicle from the side, with the number plate readable.",
+  Icon: Ambulance,
+  allowPdf: false,
 }
 
 /** "13 Dec, 4:30 PM" */
-export const formatWhen = (ts?: number) => {
+export const formatWhen = (ts?: number | null) => {
   if (!ts) return ""
   const d = new Date(ts)
   const month = d.toLocaleString("en-IN", { month: "short" })

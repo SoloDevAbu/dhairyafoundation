@@ -49,16 +49,17 @@ export function BookingCard({
       </View>
       <RouteSummary pickup={b.pickup.name} drop={b.destination.name} compact />
       <View style={styles.foot}>
-        <DriverAvatar initials={b.driver.initials} verified={b.driver.verified} size={36} />
+        <DriverAvatar name={b.driver.name} size={36} />
         <View style={styles.flex}>
           <Text style={styles.driver} numberOfLines={1}>
             {b.driver.name}
           </Text>
           <Text style={styles.meta}>
-            {CATEGORY_LABELS[b.driver.category]} · <Text style={styles.code}>{b.code}</Text>
+            {b.driver.category ? `${CATEGORY_LABELS[b.driver.category]} · ` : ""}
+            <Text style={styles.code}>{b.code}</Text>
           </Text>
         </View>
-        <Text style={styles.fare}>{inrFromPaise(b.agreedFarePaise)}</Text>
+        <Text style={styles.fare}>{inrFromPaise(b.farePaise)}</Text>
         <ChevronRight size={18} color={colors.mutedForeground} />
       </View>
     </PressableArea>

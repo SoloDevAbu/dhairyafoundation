@@ -42,7 +42,7 @@ const footerSections = [
     links: [
       { title: "Privacy Policy", href: "/privacy-policy" },
       { title: "Terms of Use", href: "/terms-of-use" },
-      { title: "Donor Consent", href: "#" },
+      { title: "Donor Consent", href: "/terms-of-use#blood-donors" },
     ],
   },
 ]

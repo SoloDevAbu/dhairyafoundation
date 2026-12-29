@@ -29,7 +29,7 @@ export function ResponseCard({
 }) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const d = response.driver
+  const d = response
   return (
     <PressableArea
       onPress={onPress}
@@ -39,7 +39,11 @@ export function ResponseCard({
     >
       <View style={styles.top}>
         <View style={styles.photo}>
-          <AmbulancePhoto category={d.category} height={86} />
+          <AmbulancePhoto
+            category={d.category}
+            photoUrl={d.ambulancePhotoUrl}
+            height={86}
+          />
         </View>
         <View style={styles.price}>
           {badge ? (
@@ -54,7 +58,12 @@ export function ResponseCard({
       </View>
 
       <View style={styles.driverRow}>
-        <DriverAvatar initials={d.initials} verified={d.verified} size={44} />
+        <DriverAvatar
+          name={d.name}
+          photoUrl={d.photoUrl}
+          verified={d.verified}
+          size={44}
+        />
         <View style={styles.flex}>
           <Text style={styles.name} numberOfLines={1}>
             {d.name}

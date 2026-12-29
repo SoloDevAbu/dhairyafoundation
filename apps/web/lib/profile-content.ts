@@ -3,15 +3,6 @@ import type {
   DONOR_GENDERS,
 } from "@workspace/shared/constants"
 
-export type DonationRecord = {
-  id: string
-  place: string
-  /** YYYY-MM-DD */
-  date: string
-  units: number
-  status: "verified" | "pending"
-}
-
 export type DonorAccount = {
   fullName: string
   /** 10-digit Indian mobile, without +91. */
@@ -32,8 +23,6 @@ export type DonorAccount = {
     /** YYYY-MM-DD */
     lastDonatedOn: string | null
   } | null
-  /** Newest first. */
-  donations: DonationRecord[]
 }
 
 /** The parts of `profiles` the account pages show. */
@@ -61,8 +50,7 @@ export type DonorRecordSummary = {
 
 /**
  * The signed-in user as a `DonorAccount`. Blood group, area and availability
- * come from their `blood_donors` row (W07) when they registered as a donor;
- * donation history stays empty until W04.
+ * come from their `blood_donors` row (W07) when they registered as a donor.
  */
 export function accountFromProfile(
   profile: ProfileSummary,
@@ -81,7 +69,6 @@ export function accountFromProfile(
     photo,
     availableToDonate: donor?.is_available ?? false,
     smsAlerts: profile.blood_alert_opt_in,
-    donations: [],
     donorRecord: donor
       ? { isVerified: donor.is_verified, lastDonatedOn: donor.last_donated_on }
       : null,

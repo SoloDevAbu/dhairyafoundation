@@ -104,8 +104,9 @@ export const sessionRiderSummarySchema = z.object({
   online_earnings_payable_paise: z.number().int().min(0),
   is_dues_blocked: z.boolean(),
   last_commission_settled_at: z.string().nullable(),
-  vehicle_number: z.string(),
-  vehicle_type: z.string(),
+  // Null while a new driver is still filling the application (Phase 13 drafts).
+  vehicle_number: z.string().nullable(),
+  vehicle_type: z.string().nullable(),
 })
 export type SessionRiderSummary = z.infer<typeof sessionRiderSummarySchema>
 

@@ -28,7 +28,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
-import { Checkbox } from "@workspace/ui/components/checkbox"
 import {
   Field,
   FieldError,
@@ -60,12 +59,13 @@ const Required = () => (
 export function AdminLoginForm({ initialError }: { initialError?: string }) {
   const [errors, setErrors] = React.useState<Errors>({})
   const [showPassword, setShowPassword] = React.useState(false)
-  const [remember, setRemember] = React.useState(true)
-  const [notice, setNotice] = React.useState<"reset" | null>(null)
   const [formError, setFormError] = React.useState<string | null>(
     initialError ?? null
   )
   const [pending, startTransition] = React.useTransition()
+  // The first message explains why the page opened; later ones are failures.
+  const errorTitle =
+    formError === initialError ? "Please sign in" : "Sign-in failed"
 
   function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,11 +78,9 @@ export function AdminLoginForm({ initialError }: { initialError?: string }) {
         next[key] ??= issue.message
       }
       setErrors(next)
-      setNotice(null)
       return
     }
     setErrors({})
-    setNotice(null)
     setFormError(null)
     startTransition(async () => {
       // Redirects to /admin on success; only an error comes back.
@@ -149,21 +147,10 @@ export function AdminLoginForm({ initialError }: { initialError?: string }) {
             </Field>
 
             <Field>
-              <div className="flex items-center justify-between gap-2">
-                <FieldLabel htmlFor="admin-password">
-                  Password
-                  <Required />
-                </FieldLabel>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="h-auto px-0 text-xs font-semibold"
-                  onClick={() => setNotice("reset")}
-                >
-                  Forgot password?
-                </Button>
-              </div>
+              <FieldLabel htmlFor="admin-password">
+                Password
+                <Required />
+              </FieldLabel>
               <InputGroup className={GROUP_CLASS}>
                 <InputGroupAddon>
                   <IconLock aria-hidden />
@@ -191,18 +178,6 @@ export function AdminLoginForm({ initialError }: { initialError?: string }) {
               <FieldError id="password-error">{errors.password}</FieldError>
             </Field>
 
-            <Field orientation="horizontal">
-              <Checkbox
-                id="admin-remember"
-                name="remember"
-                checked={remember}
-                onCheckedChange={(c) => setRemember(c === true)}
-              />
-              <FieldLabel htmlFor="admin-remember" className="font-normal">
-                Keep me signed in on this device
-              </FieldLabel>
-            </Field>
-
             <Button
               type="submit"
               size="lg"
@@ -222,21 +197,9 @@ export function AdminLoginForm({ initialError }: { initialError?: string }) {
             aria-live="assertive"
           >
             <IconAlertTriangle aria-hidden />
-            <AlertTitle className="font-semibold">Sign-in failed</AlertTitle>
+            <AlertTitle className="font-semibold">{errorTitle}</AlertTitle>
             <AlertDescription className="text-foreground">
               {formError}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        {notice === "reset" ? (
-          <Alert className="px-4 py-3">
-            <IconAlertTriangle aria-hidden />
-            <AlertTitle className="font-semibold">
-              Password resets are handled by a Super Admin.
-            </AlertTitle>
-            <AlertDescription className="text-foreground">
-              Ask your Super Admin to send you a reset link.
             </AlertDescription>
           </Alert>
         ) : null}

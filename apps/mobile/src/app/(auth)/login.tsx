@@ -2,14 +2,13 @@ import { emailLoginSchema } from "@workspace/shared/schemas"
 import { Link, router, useLocalSearchParams } from "expo-router"
 import { Eye, EyeOff, Smartphone } from "lucide-react-native"
 import { useState } from "react"
-import { Alert, Text, View } from "react-native"
+import { Text, View } from "react-native"
 
 import { AppHeader, ScreenContainer } from "@/components/common"
 import { Button, Card, Input, PressableArea } from "@/components/ui"
 import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
 import { type Role, RolePicker } from "@/features/auth/role-picker"
-import { useRiderVerification } from "@/features/rider/verification-context"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 import { signInWithEmail } from "@/services/auth"
@@ -84,7 +83,6 @@ function EmailForm({ role }: { role: Role }) {
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string>()
   const { refresh } = useAuth()
-  const { startApplication } = useRiderVerification()
 
   const submit = async () => {
     const parsed = emailLoginSchema.safeParse({ email: email.trim(), password })
@@ -111,8 +109,6 @@ function EmailForm({ role }: { role: Role }) {
     }
     const route = homeRouteFor(await refresh(), role)
     setLoading(false)
-    // A new driver starts the document upload for admin approval.
-    if (route === "/rider-documents") startApplication()
     router.replace(route)
   }
 
@@ -167,12 +163,9 @@ function EmailForm({ role }: { role: Role }) {
       <PressableArea
         style={styles.forgot}
         hitSlop={8}
-        accessibilityRole="button"
+        accessibilityRole="link"
         onPress={() =>
-          Alert.alert(
-            "Reset password",
-            "A reset link will be sent to your email (coming soon)."
-          )
+          router.push({ pathname: "/forgot-password", params: { role } })
         }
       >
         <Text style={styles.link}>Forgot password?</Text>

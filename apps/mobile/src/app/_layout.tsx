@@ -14,9 +14,9 @@ import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
 import { useEffect } from "react"
 
+import { AppAlertHost } from "@/components/common"
 import { AuthProvider } from "@/features/auth/auth-context"
 import { ProfileProvider } from "@/features/profile/profile-context"
-import { RiderVerificationProvider } from "@/features/rider/verification-context"
 import { ThemeProvider, useTheme } from "@/lib/theme-provider"
 
 SplashScreen.preventAutoHideAsync()
@@ -41,9 +41,7 @@ export default function RootLayout() {
     <AuthProvider>
       <ProfileProvider>
         <ThemeProvider>
-          <RiderVerificationProvider>
-            <AppStack />
-          </RiderVerificationProvider>
+          <AppStack />
         </ThemeProvider>
       </ProfileProvider>
     </AuthProvider>
@@ -63,6 +61,7 @@ function AppStack() {
           contentStyle: { backgroundColor: colors.background },
         }}
       />
+      <AppAlertHost />
     </>
   )
 }

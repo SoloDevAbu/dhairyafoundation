@@ -11,21 +11,24 @@ import {
 } from "@workspace/ui/components/table"
 
 import { ADMIN_TH, AdminTableCard } from "@/components/admin/admin-table-card"
+import { AdminLoadError } from "@/components/admin/admin-load-error"
 import { EventTimeline } from "@/components/admin/ambulance/event-timeline"
-import { SampleDataNote } from "@/components/admin/ambulance/sample-data-note"
+import { AutoRefresh } from "@/components/admin/auto-refresh"
 import { SectionHeader } from "@/components/admin/section-header"
 import { TonePill } from "@/components/admin/tone-pill"
+import { getRequestDetail } from "@/lib/admin/ambulance-ops"
 import {
-  AMBULANCE_BOOKINGS,
-  AMBULANCE_REQUESTS,
-  CATEGORY_LABELS,
-  formatIstDateTime,
-  formatIstTime,
-  inrFromPaise,
-  ratePerKm,
+  formatKm,
+  formatTime,
   REQUEST_STATUS_META,
   RESPONSE_STATUS_META,
-} from "@/lib/admin-ambulance-content"
+} from "@/lib/admin/ambulance-ops-meta"
+import { CATEGORY_LABELS, ratePerKm } from "@/lib/admin/driver-review-meta"
+import {
+  formatDateTime,
+  formatPaise,
+  formatPhone,
+} from "@/lib/admin/rider-meta"
 import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
@@ -42,45 +45,77 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-export default async function RequestDetailPage({ params }: PageProps<"/admin/requests/[id]">) {
+export default async function RequestDetailPage({
+  params,
+}: PageProps<"/admin/requests/[id]">) {
   const check = await requireAdmin()
   if (!check.ok) return null
 
   const { id } = await params
-  const r = AMBULANCE_REQUESTS.find((x) => x.id === id)
-  if (!r) notFound()
+  const r = await getRequestDetail(id)
+  if (r === null) notFound()
+  if ("error" in r) {
+    return (
+      <main className="mx-auto grid w-full max-w-7xl content-start p-4 sm:p-6 lg:p-8">
+        <AdminLoadError />
+      </main>
+    )
+  }
 
   const meta = REQUEST_STATUS_META[r.status]
-  const booking = r.bookingId ? AMBULANCE_BOOKINGS.find((b) => b.id === r.bookingId) : undefined
   const accepted = r.responses.filter((x) =>
     ["accepted", "selected", "not_selected"].includes(x.status)
   ).length
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
+      {r.status === "collecting" ? (
+        <AutoRefresh
+          seconds={10}
+          tables={["ambulance_requests", "driver_responses"]}
+        />
+      ) : null}
       <SectionHeader
         as="page"
-        title={`Request ${r.shortId}`}
-        description={`${r.city} · ${r.pickupArea} → ${r.destinationArea} · ${r.distanceKm.toFixed(1)} km`}
+        title={`Request from ${r.requester}`}
+        description={`${r.city} · ${r.pickupArea} → ${r.destinationArea} · ${formatKm(r.distanceMetres)}`}
         action={<TonePill tone={meta.tone}>{meta.label}</TonePill>}
       />
-      <SampleDataNote />
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat label="Invited" value={String(r.recipients)} />
-        <Stat label="Delivered" value={`${r.delivered}/${r.recipients}`} />
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Sent to" value={String(r.responses.length)} />
         <Stat label="Accepted" value={String(accepted)} />
-        <Stat label="Created" value={formatIstTime(r.createdAt)} />
-        <Stat label="Deadline" value={formatIstTime(r.expiresAt)} />
+        <Stat label="Created" value={formatDateTime(r.createdAt)} />
+        <Stat label="Deadline" value={formatTime(r.expiresAt)} />
       </dl>
 
-      {booking ? (
+      {r.booking ? (
         <p className="rounded-xl bg-success/10 p-4 text-sm ring-1 ring-success/20">
           Booked as{" "}
-          <Link href={`/admin/bookings/${booking.code}`} className="font-mono font-semibold text-primary hover:underline">
-            {booking.code}
+          <Link
+            href={`/admin/bookings/${r.booking.id}`}
+            className="font-mono font-semibold text-primary hover:underline"
+          >
+            {r.booking.code}
           </Link>{" "}
-          with {booking.driver} for {formatIstDateTime(booking.scheduledStart)}.
+          for {formatDateTime(r.booking.scheduledStart)}.
+        </p>
+      ) : null}
+      {r.status === "no_drivers_available" ? (
+        <p className="rounded-xl bg-warning/10 p-4 text-sm">
+          No driver took this request. Call the user on{" "}
+          <a
+            href={`tel:${r.requesterPhone}`}
+            className="font-mono font-semibold hover:underline"
+          >
+            {formatPhone(r.requesterPhone)}
+          </a>{" "}
+          and help them another way.
+        </p>
+      ) : null}
+      {r.cancellationReason ? (
+        <p className="text-sm text-muted-foreground">
+          Cancel reason: {r.cancellationReason}
         </p>
       ) : null}
 
@@ -95,7 +130,9 @@ export default async function RequestDetailPage({ params }: PageProps<"/admin/re
                 <TableHead className={ADMIN_TH}>Driver</TableHead>
                 <TableHead className={ADMIN_TH}>Category</TableHead>
                 <TableHead className={`${ADMIN_TH} text-right`}>Rate</TableHead>
-                <TableHead className={`${ADMIN_TH} text-right`}>Estimate</TableHead>
+                <TableHead className={`${ADMIN_TH} text-right`}>
+                  Estimate
+                </TableHead>
                 <TableHead className={ADMIN_TH}>Status</TableHead>
                 <TableHead className={ADMIN_TH}>At</TableHead>
               </TableRow>
@@ -104,16 +141,31 @@ export default async function RequestDetailPage({ params }: PageProps<"/admin/re
               {r.responses.map((x) => {
                 const m = RESPONSE_STATUS_META[x.status]
                 return (
-                  <TableRow key={x.responseId}>
-                    <TableCell className="font-medium">{x.driver}</TableCell>
-                    <TableCell>{CATEGORY_LABELS[x.category]}</TableCell>
-                    <TableCell className="text-right font-mono">{ratePerKm(x.ratePaisePerKm)}</TableCell>
-                    <TableCell className="text-right font-mono">{inrFromPaise(x.estimatePaise)}</TableCell>
+                  <TableRow key={x.id}>
+                    <TableCell className="font-medium">
+                      <Link
+                        href={`/admin/riders/${x.riderId}`}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {x.driver}
+                      </Link>
+                    </TableCell>
                     <TableCell>
-                      <TonePill tone={m.tone} size="sm">{m.label}</TonePill>
+                      {x.category ? CATEGORY_LABELS[x.category] : "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {x.ratePaisePerKm ? ratePerKm(x.ratePaisePerKm) : "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {x.estimatePaise ? formatPaise(x.estimatePaise) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <TonePill tone={m.tone} size="sm">
+                        {m.label}
+                      </TonePill>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {x.at ? formatIstTime(x.at) : "—"}
+                      {formatTime(x.at)}
                     </TableCell>
                   </TableRow>
                 )
@@ -121,8 +173,8 @@ export default async function RequestDetailPage({ params }: PageProps<"/admin/re
             </TableBody>
           </AdminTableCard>
           <p className="text-xs text-muted-foreground">
-            Quotes freeze when a driver accepts. Accepting reserves no time; only the
-            user&apos;s confirmation does.
+            Quotes freeze when a driver accepts. Accepting reserves no time;
+            only the user&apos;s confirmation does.
           </p>
         </section>
 

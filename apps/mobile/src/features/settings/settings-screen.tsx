@@ -5,6 +5,7 @@ import {
   BellRing,
   ChevronRight,
   LogOut,
+  MessageSquareWarning,
   type LucideIcon,
   MapPin,
   Moon,
@@ -16,7 +17,7 @@ import {
   Info,
 } from "lucide-react-native"
 import { type ReactNode, useCallback, useState } from "react"
-import { Alert, Linking, Text, View } from "react-native"
+import { Linking, Text, View } from "react-native"
 
 import { ScreenContainer, TabHeader } from "@/components/common"
 import { Avatar, Badge, PressableArea, Switch } from "@/components/ui"
@@ -26,13 +27,13 @@ import {
   useProfile,
 } from "@/features/profile/profile-context"
 import { CATEGORY_LABELS } from "@/features/booking/catalog"
-import { MOCK_RIDER } from "@/features/rider/rider-context"
+import { useRider } from "@/features/rider/rider-context"
 import { RiderScreen } from "@/features/rider/rider-header"
-import { REQUIRED_DOCUMENTS } from "@/features/rider/documents"
+import { showAlert } from "@/lib/app-alert"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-import { signOut as authSignOut } from "@/services/auth"
+import { signOut as authSignOut, signOutAllDevices } from "@/services/auth"
 
 const THEMES: {
   mode: ThemeMode
@@ -60,19 +61,47 @@ const THEMES: {
   },
 ]
 
+type DriverInfo = {
+  name: string
+  /** 10 digits, or null when the account has no phone number. */
+  phone: string | null
+  vehicleNumber: string | null
+  category: string | null
+}
+
+/** Settings tab of the driver area, with the driver's own card data. */
+export function DriverSettingsScreen() {
+  const { name, phone, card } = useRider()
+  return (
+    <SettingsScreen
+      driver={{
+        name,
+        phone: phone?.replace("+91", "") ?? null,
+        vehicleNumber: card?.vehicleNumber ?? null,
+        category: card?.category ? CATEGORY_LABELS[card.category] : null,
+      }}
+    />
+  )
+}
+
 /**
  * Settings tab for both roles: profile, appearance, alerts, location, helpline, sign out.
  * English only: no language picker.
- * `user`: blood donor profile (Edit Profile) + Blood SMS / ride updates.
- * `rider`: driver + vehicle (changed via the NGO) + new ride alerts, inside the dark driver header.
+ * Without `driver`: blood donor profile (Edit Profile) + Blood SMS / ride updates.
+ * With `driver`: driver + vehicle (changed via the NGO) + new ride alerts, inside the dark driver header.
  */
-export function SettingsScreen({ role }: { role: "user" | "rider" }) {
+export function SettingsScreen({ driver }: { driver?: DriverInfo }) {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { profile, settings, updateSettings, clear } = useProfile()
+  const { profile, settings, updateSettings, setBloodAlerts, clear } =
+    useProfile()
+  const [savingAlerts, setSavingAlerts] = useState(false)
   const [locationOn, setLocationOn] = useState(false)
-  const rider = role === "rider"
-  const name = rider ? MOCK_RIDER.name : profile.fullName
+  const rider = driver !== undefined
+  const name = driver ? driver.name : profile.fullName
+  const vehicle = [driver?.vehicleNumber, driver?.category]
+    .filter(Boolean)
+    .join(" · ")
   const firstName = name.split(" ")[0] ?? ""
   const version = Constants.expoConfig?.version ?? "1.0.0"
 
@@ -93,7 +122,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
         return
       }
       if (!p.canAskAgain) {
-        Alert.alert(
+        showAlert(
           "Location is blocked",
           "Turn on location for this app in your phone's Settings.",
           [
@@ -104,7 +133,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
       }
       return
     }
-    Alert.alert(
+    showAlert(
       "Turn off location?",
       "Android only lets you turn it off from the phone's Settings. Without location we can't find the nearest ambulance.",
       [
@@ -114,8 +143,20 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
     )
   }
 
+  const toggleBloodAlerts = async (on: boolean) => {
+    setSavingAlerts(true)
+    const result = await setBloodAlerts(on)
+    setSavingAlerts(false)
+    if (!result.ok) showAlert("Not saved", result.message)
+  }
+
+  const leave = async () => {
+    await clear()
+    router.replace("/login")
+  }
+
   const signOut = () =>
-    Alert.alert(
+    showAlert(
       "Sign out?",
       "You'll need your email and password to sign in again.",
       [
@@ -125,8 +166,20 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
           style: "destructive",
           onPress: async () => {
             await authSignOut()
-            await clear()
-            router.replace("/login")
+            await leave()
+          },
+        },
+        {
+          text: "Sign Out All Devices",
+          onPress: async () => {
+            const everywhere = await signOutAllDevices()
+            await leave()
+            if (!everywhere) {
+              showAlert(
+                "Other devices are still signed in",
+                "This phone is signed out, but we couldn't reach the server for the others. Sign in and try again."
+              )
+            }
           },
         },
       ]
@@ -137,7 +190,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
       router.push("/edit-profile")
       return
     }
-    Alert.alert(
+    showAlert(
       "Driver profile",
       "Your name, vehicle and documents are verified by Dhairya Foundation. Call the helpline to change them.",
       [
@@ -158,7 +211,7 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
         title="Settings"
         right={
           <Badge
-            label={`${rider ? CATEGORY_LABELS[MOCK_RIDER.category] : (profile.bloodGroup ?? "—")} · ${firstName}`}
+            label={`${driver ? (driver.category ?? "Driver") : (profile.bloodGroup ?? "Account")}${firstName ? ` · ${firstName}` : ""}`}
           />
         }
       />
@@ -178,14 +231,17 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             <Text style={styles.rowTitle}>{name}</Text>
             <Text style={styles.mono}>
               {rider
-                ? `${MOCK_RIDER.vehicleNumber} · ${CATEGORY_LABELS[MOCK_RIDER.category]}`
-                : `${profile.bloodGroup ?? "—"} · +91 ${formatPhone(profile.phone)}`}
+                ? vehicle
+                : [
+                    profile.bloodGroup,
+                    profile.phone && `+91 ${formatPhone(profile.phone)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || profile.email}
             </Text>
-            {rider && (
-              <Text style={styles.mono}>
-                +91 {formatPhone(MOCK_RIDER.phone)}
-              </Text>
-            )}
+            {driver?.phone ? (
+              <Text style={styles.mono}>+91 {formatPhone(driver.phone)}</Text>
+            ) : null}
           </View>
           <ChevronRight size={18} color={colors.mutedForeground} />
         </PressableArea>
@@ -197,8 +253,8 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             <Row
               first
               Icon={ShieldCheck}
-              title="My Documents"
-              body={`All ${REQUIRED_DOCUMENTS.length} documents verified by admin`}
+              title="My Application"
+              body="Documents, ambulance and photos"
               onPress={() => router.push("/rider-verification")}
             />
           </View>
@@ -242,8 +298,9 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
               body={`Nearby urgent ${profile.bloodGroup ?? ""} requests`.trim()}
               right={
                 <Switch
-                  value={settings.bloodAlerts}
-                  onValueChange={(v) => updateSettings({ bloodAlerts: v })}
+                  value={profile.bloodAlerts}
+                  disabled={savingAlerts}
+                  onValueChange={toggleBloodAlerts}
                   accessibilityLabel="Blood SMS alerts"
                 />
               }
@@ -273,7 +330,9 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             title="Location Access"
             body={
               locationOn
-                ? `${profile.city.split(",")[0]} · GPS enabled`
+                ? [profile.city.split(",")[0], "GPS enabled"]
+                    .filter(Boolean)
+                    .join(" · ")
                 : rider
                   ? "Off · needed to get rides near you"
                   : "Off · needed to find the nearest ambulance"
@@ -298,6 +357,12 @@ export function SettingsScreen({ role }: { role: "user" | "rider" }) {
             body={NGO_HELPLINE}
             mono
             onPress={() => Linking.openURL(`tel:${NGO_HELPLINE_E164}`)}
+          />
+          <Row
+            Icon={MessageSquareWarning}
+            title="Complaints"
+            body="Report a problem and see our answer"
+            onPress={() => router.push("/complaint")}
           />
           <Row
             Icon={Info}

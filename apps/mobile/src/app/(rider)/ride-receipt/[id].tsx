@@ -1,24 +1,27 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { CircleCheck, Landmark } from "lucide-react-native"
-import { Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import { ScreenContainer, ScreenHeader } from "@/components/common"
 import { Badge, Button, Card } from "@/components/ui"
-import { inr, todayTrips, useRider } from "@/features/rider/rider-context"
+import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
+import { formatIstTime, relativeIstDate } from "@/features/booking/schedule"
+import { formatKm } from "@/features/maps/geo"
+import { sumFares, todayTrips, useRider } from "@/features/rider/rider-context"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 /**
  * Driver Ride Receipt: opens after "Complete Trip". Shows the fare
  * (km × your ₹/km, no base fare), the NGO commission due, trip details and
- * today's total. Mock data.
+ * today's total.
  */
 export default function RideReceiptScreen() {
   const styles = useStyles()
   const { colors, scheme } = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { trips } = useRider()
+  const { trips, loading } = useRider()
   const trip = trips.find((t) => t.id === id)
   const footer = (
     <View style={styles.row}>
@@ -43,27 +46,30 @@ export default function RideReceiptScreen() {
         footer={footer}
       >
         <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-        <Card>
-          <Text style={styles.title}>Receipt not found</Text>
-          <Text style={styles.muted}>
-            Your completed rides are listed in Earnings.
-          </Text>
-        </Card>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <Card>
+            <Text style={styles.title}>Receipt not found</Text>
+            <Text style={styles.muted}>
+              Your completed rides are listed in Earnings.
+            </Text>
+          </Card>
+        )}
       </ScreenContainer>
     )
   }
 
-  const perKm = trip.km > 0 ? trip.payout / trip.km : 0
   const today = todayTrips(trips)
-  const todayTotal = today.reduce((s, t) => s + t.payout, 0)
-  const time = trip.when.replace(/^Today, /, "")
+  const when = `${relativeIstDate(trip.updatedAt)}, ${formatIstTime(trip.updatedAt)}`
+  const cash = trip.paymentMethod === "cash"
 
   return (
     <ScreenContainer
       header={
         <ScreenHeader
           title="Ride Completed"
-          right={<Text style={styles.id}>#{trip.id}</Text>}
+          right={<Text style={styles.id}>{trip.code}</Text>}
         />
       }
       footer={footer}
@@ -76,10 +82,11 @@ export default function RideReceiptScreen() {
         </View>
         <Text style={styles.heroLabel}>Trip fare</Text>
         <Text style={styles.heroAmount} accessibilityRole="header">
-          {inr(trip.payout)}
+          {inrFromPaise(trip.farePaise)}
         </Text>
         <Text style={styles.heroText}>
-          {trip.from} → {trip.to} · {trip.km} km · {time}
+          {trip.pickup.name} → {trip.destination.name} ·{" "}
+          {formatKm(trip.distanceKm)}
         </Text>
       </View>
 
@@ -90,38 +97,44 @@ export default function RideReceiptScreen() {
         </View>
         <View style={styles.lines}>
           <Line
-            label={`Distance ${trip.km} km × ${inr(perKm)}/km`}
-            value={inr(trip.payout)}
+            label={`${formatKm(trip.distanceKm)} × ${ratePerKm(trip.ratePaisePerKm)}`}
+            value={inrFromPaise(trip.farePaise)}
           />
-          <Line label="NGO commission due (10%)" value={`− ${inr(trip.commission)}`} />
+          <Line
+            label={cash ? "NGO commission due" : "NGO commission"}
+            value={`− ${inrFromPaise(trip.commissionPaise)}`}
+          />
         </View>
         <View style={[styles.between, styles.totalRow]}>
           <Text style={styles.cardTitle}>You keep</Text>
-          <Text style={styles.total}>{inr(trip.payout - trip.commission)}</Text>
+          <Text style={styles.total}>{inrFromPaise(trip.farePaise - trip.commissionPaise)}</Text>
         </View>
       </Card>
 
       <Card>
         <Text style={styles.cardTitle}>Ride Details</Text>
         <View style={styles.lines}>
-          <Line label="Booking ID" value={`#${trip.id}`} />
+          <Line label="Booking ID" value={trip.code} />
           <Line
             label="Pickup"
             value={
-              trip.fromDetail ? `${trip.from}, ${trip.fromDetail}` : trip.from
+              trip.pickup.detail
+                ? `${trip.pickup.name}, ${trip.pickup.detail}`
+                : trip.pickup.name
             }
             plain
           />
-          <Line label="Drop" value={trip.to} plain />
-          <Line label="Distance" value={`${trip.km} km`} />
-          <Line label="Completed" value={trip.when} plain />
+          <Line label="Drop" value={trip.destination.name} plain />
+          <Line label="Distance" value={formatKm(trip.distanceKm)} />
+          <Line label="Payment" value={cash ? "Cash" : "Online"} plain />
+          <Line label="Completed" value={when} plain />
         </View>
       </Card>
 
       <Card style={styles.todayCard}>
         <View style={styles.flex}>
           <Text style={styles.small}>Today&apos;s Earnings</Text>
-          <Text style={styles.today}>{inr(todayTotal)}</Text>
+          <Text style={styles.today}>{inrFromPaise(sumFares(today))}</Text>
         </View>
         <Text style={styles.muted}>
           {today.length} trip{today.length === 1 ? "" : "s"}
@@ -131,8 +144,8 @@ export default function RideReceiptScreen() {
       <View style={styles.note}>
         <Landmark size={16} color={colors.mutedForeground} />
         <Text style={[styles.muted, styles.flex]}>
-          Pay commission dues from Earnings. New requests pause when dues pass
-          the NGO limit.
+          Commission dues are shown in Earnings. New requests pause when unpaid
+          cash trips reach the NGO limit.
         </Text>
       </View>
     </ScreenContainer>

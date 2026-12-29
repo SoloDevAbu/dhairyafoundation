@@ -10,8 +10,7 @@ import {
  *
  * PLACEHOLDERS from the design: the impact figures, the 80G deduction claim and
  * the FAQ answers must be checked against the foundation's real 80G / 12A
- * registration and costs before launch. Online payment (Razorpay) is not
- * connected yet.
+ * registration and costs before launch.
  */
 export const DONATE_INTRO = {
   title: "Donate to Save Lives",
@@ -39,7 +38,8 @@ export const TRUST_POINTS: {
   },
   {
     title: "80G tax receipt",
-    description: "Get a 50% tax deduction receipt emailed to you instantly.",
+    description:
+      "Open, print or save your receipt as soon as the payment is confirmed.",
     icon: IconReceiptTax,
   },
   {

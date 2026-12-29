@@ -5,12 +5,10 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 
-import { formatValue } from "../format"
-
 export function FinanceSummary({
   items,
 }: {
-  items: readonly { label: string; value: number }[]
+  items: readonly { label: string; value: string }[]
 }) {
   return (
     <section
@@ -24,7 +22,7 @@ export function FinanceSummary({
               {s.label}
             </CardDescription>
             <CardTitle className="text-2xl font-semibold tabular-nums">
-              {formatValue(s.value, "inr")}
+              {s.value}
             </CardTitle>
           </CardHeader>
         </Card>

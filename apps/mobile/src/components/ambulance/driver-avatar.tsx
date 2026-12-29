@@ -1,3 +1,4 @@
+import { Image } from "expo-image"
 import { BadgeCheck } from "lucide-react-native"
 import { Text, View } from "react-native"
 
@@ -5,15 +6,18 @@ import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 /**
- * Approved driver portrait (initials until display photos are served).
+ * Approved driver portrait, or initials when there is no photo.
  * A green tick marks an NGO-verified driver.
  */
 export function DriverAvatar({
-  initials,
+  name,
+  photoUrl,
   verified,
   size = 52,
 }: {
-  initials: string
+  name: string
+  /** Short-lived signed URL. */
+  photoUrl?: string | null
   verified?: boolean
   size?: number
 }) {
@@ -27,9 +31,18 @@ export function DriverAvatar({
           { width: size, height: size, borderRadius: size / 2 },
         ]}
       >
-        <Text style={[styles.initials, { fontSize: size * 0.36 }]}>
-          {initials}
-        </Text>
+        {photoUrl ? (
+          <Image
+            source={{ uri: photoUrl }}
+            style={styles.photo}
+            contentFit="cover"
+            accessibilityLabel={`Photo of ${name}`}
+          />
+        ) : (
+          <Text style={[styles.initials, { fontSize: size * 0.36 }]}>
+            {initialsOf(name)}
+          </Text>
+        )}
       </View>
       {verified ? (
         <View style={styles.tick} accessibilityLabel="Verified driver">
@@ -40,6 +53,14 @@ export function DriverAvatar({
   )
 }
 
+const initialsOf = (name: string) =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("")
+
 const useStyles = makeStyles((colors) => ({
   circle: {
     alignItems: "center",
@@ -47,7 +68,9 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.secondary,
     borderWidth: 1,
     borderColor: colors.border,
+    overflow: "hidden",
   },
+  photo: { width: "100%", height: "100%" },
   initials: { fontFamily: fonts.titleSemi, color: colors.foreground },
   tick: {
     position: "absolute",

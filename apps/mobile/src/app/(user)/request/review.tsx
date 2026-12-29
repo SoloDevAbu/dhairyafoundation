@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router"
-import { Banknote, CalendarClock, Smartphone } from "lucide-react-native"
+import { Banknote, CalendarClock } from "lucide-react-native"
 import { useRef, useState } from "react"
-import { Alert, Text, View } from "react-native"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import {
   DriverAvatar,
@@ -10,85 +10,93 @@ import {
   RouteSummary,
 } from "@/components/ambulance"
 import { ScreenContainer, ScreenHeader } from "@/components/common"
-import { Button, Card, PressableArea } from "@/components/ui"
-import {
-  BOOKING_ERROR_TEXT,
-  useBooking,
-} from "@/features/booking/booking-context"
+import { Button, Card } from "@/components/ui"
+import { useBooking } from "@/features/booking/booking-context"
 import { CATEGORY_LABELS } from "@/features/booking/catalog"
 import { inrFromPaise, ratePerKm } from "@/features/booking/fare"
-import {
-  formatIstDate,
-  formatIstTime,
-  plannedDurationMin,
-  SCHEDULE,
-} from "@/features/booking/schedule"
-import type { PaymentMethod } from "@/features/booking/types"
+import { formatIstDate, formatIstTime } from "@/features/booking/schedule"
 import { formatKm } from "@/features/maps/geo"
 import { RouteMap } from "@/features/maps/route-map"
+import { useRoute } from "@/features/maps/use-route"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
-
-const PAYMENT_OPTIONS: { value: PaymentMethod; label: string; hint: string }[] = [
-  { value: "cash", label: "Cash to driver", hint: "Pay after the trip" },
-  { value: "online", label: "Online (UPI / Card)", hint: "Pay in the app after the trip" },
-]
+import { useLoad } from "@/lib/use-load"
+import { confirmBooking, getDriverCard } from "@/services/ambulance"
 
 /** Final check before booking: ambulance, time, route, price, payment. One Confirm. */
 export default function ReviewScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { requestId, responseId, start } = useLocalSearchParams<{
+  const { requestId, responseId, startAt } = useLocalSearchParams<{
     requestId: string
     responseId: string
-    start: string
+    startAt: string
   }>()
-  const { requests, confirmBooking } = useBooking()
-  const [payment, setPayment] = useState<PaymentMethod>("cash")
+  const { requests, refresh } = useBooking()
   const [busy, setBusy] = useState(false)
   const submitted = useRef(false)
 
   const request = requests.find((r) => r.id === requestId)
-  const response = request?.responses.find((r) => r.responseId === responseId)
-  const startMs = Number(start)
+  const card = useLoad(responseId, () => getDriverCard(responseId))
+  const { route } = useRoute(
+    request?.pickup.coords,
+    request?.destination.coords
+  )
+  const startMs = Date.parse(startAt)
+  const d = card.data
 
-  if (!request || !response || !Number.isFinite(startMs)) {
+  if (!request || !d || !Number.isFinite(startMs)) {
     return (
-      <ScreenContainer header={<ScreenHeader title="Review" />}>
-        <Text style={styles.muted}>This choice is no longer available.</Text>
+      <ScreenContainer
+        header={
+          <ScreenHeader title="Review" right={<HelplineButton compact />} />
+        }
+      >
+        {card.loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.muted}>
+              {card.error?.message ?? "This choice is no longer available."}
+            </Text>
+            <Button label="Go Back" onPress={() => router.back()} />
+          </>
+        )}
       </ScreenContainer>
     )
   }
-  const d = response.driver
-  const endMs =
-    startMs + (plannedDurationMin(request.distanceKm) + SCHEDULE.turnaroundMin) * 60_000
 
-  const confirm = () => {
+  const confirm = async () => {
     // One tap = one booking, even on a double tap.
     if (submitted.current) return
     submitted.current = true
     setBusy(true)
-    setTimeout(() => {
-      const res = confirmBooking(
-        request.id,
-        response.responseId,
-        { start: startMs, end: endMs },
-        payment
+    const res = await confirmBooking({
+      requestId,
+      responseId,
+      startAt,
+      payment: "cash",
+    })
+    if (res.ok) await refresh()
+    setBusy(false)
+    if (!res.ok) {
+      submitted.current = false
+      const pickAgain = res.code === "SLOT_UNAVAILABLE"
+      showAlert(
+        "Could not confirm",
+        res.message,
+        pickAgain
+          ? [{ text: "Choose Another Time", onPress: () => router.back() }]
+          : [{ text: "OK" }]
       )
-      setBusy(false)
-      if (!res.ok) {
-        submitted.current = false
-        Alert.alert("Could not confirm", BOOKING_ERROR_TEXT[res.error], [
-          {
-            text: res.error === "SLOT_UNAVAILABLE" ? "Choose Another Time" : "OK",
-            onPress: () => router.back(),
-          },
-        ])
-        return
-      }
-      router.dismissAll()
-      router.push({ pathname: "/booking/[id]", params: { id: res.value, fresh: "1" } })
-    }, 700)
+      return
+    }
+    router.dismissAll()
+    router.push({
+      pathname: "/booking/[id]",
+      params: { id: res.data, fresh: "1" },
+    })
   }
 
   return (
@@ -102,7 +110,7 @@ export default function ReviewScreen() {
       }
       footer={
         <Button
-          label={`Confirm Booking · ${inrFromPaise(response.estimatedFarePaise)}`}
+          label={`Confirm Booking · ${inrFromPaise(d.estimatedFarePaise)}`}
           loading={busy}
           onPress={confirm}
         />
@@ -113,7 +121,7 @@ export default function ReviewScreen() {
           preview
           pickup={request.pickup.coords}
           drop={request.destination.coords}
-          route={request.route}
+          route={route?.path}
           padding={{ top: 36, right: 36, bottom: 36, left: 36 }}
         />
       </View>
@@ -124,8 +132,7 @@ export default function ReviewScreen() {
           <View style={styles.flex}>
             <Text style={styles.whenDate}>{formatIstDate(startMs)}</Text>
             <Text style={styles.muted}>
-              Pickup at {formatIstTime(startMs)} · driver blocks time till{" "}
-              {formatIstTime(endMs)}
+              Pickup at {formatIstTime(startMs)} (IST)
             </Text>
           </View>
         </View>
@@ -139,7 +146,12 @@ export default function ReviewScreen() {
 
       <Card>
         <View style={styles.driver}>
-          <DriverAvatar initials={d.initials} verified={d.verified} size={48} />
+          <DriverAvatar
+            name={d.name}
+            photoUrl={d.photoUrl}
+            verified={d.verified}
+            size={48}
+          />
           <View style={styles.flex}>
             <Text style={styles.name}>{d.name}</Text>
             <Text style={styles.muted}>
@@ -149,36 +161,22 @@ export default function ReviewScreen() {
           <Rating average={d.averageRating} count={d.reviewCount} />
         </View>
         <View style={styles.divider} />
-        <Line label="Rate" value={ratePerKm(response.ratePaisePerKm)} />
+        <Line label="Rate" value={ratePerKm(d.ratePaisePerKm)} />
         <Line label="Distance" value={formatKm(request.distanceKm)} />
-        <Line label="Estimated total" value={inrFromPaise(response.estimatedFarePaise)} strong />
+        <Line label="Estimated total" value={inrFromPaise(d.estimatedFarePaise)} strong />
       </Card>
 
-      <View style={styles.payments} accessibilityRole="radiogroup">
-        <Text style={styles.section}>Payment</Text>
-        {PAYMENT_OPTIONS.map((o) => {
-          const active = o.value === payment
-          const Icon = o.value === "cash" ? Banknote : Smartphone
-          return (
-            <PressableArea
-              key={o.value}
-              onPress={() => setPayment(o.value)}
-              style={[styles.payment, active && styles.paymentActive]}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
-            >
-              <Icon size={20} color={active ? colors.primary : colors.mutedForeground} />
-              <View style={styles.flex}>
-                <Text style={styles.payLabel}>{o.label}</Text>
-                <Text style={styles.muted}>{o.hint}</Text>
-              </View>
-              <View style={[styles.radio, active && styles.radioActive]}>
-                {active ? <View style={styles.radioDot} /> : null}
-              </View>
-            </PressableArea>
-          )
-        })}
-      </View>
+      <Card>
+        <View style={styles.when}>
+          <Banknote size={20} color={colors.primary} />
+          <View style={styles.flex}>
+            <Text style={styles.payLabel}>Cash to driver</Text>
+            <Text style={styles.muted}>
+              Pay after the trip. Nothing to pay now.
+            </Text>
+          </View>
+        </View>
+      </Card>
 
       <Text style={styles.footnote}>
         By confirming, {d.name} is booked for this time. Other drivers are told
@@ -217,30 +215,6 @@ const useStyles = makeStyles((colors) => ({
   lineLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.mutedForeground },
   lineValue: { fontFamily: fonts.mono, fontSize: 14, color: colors.foreground },
   lineStrong: { fontFamily: fonts.title, fontSize: 20 },
-  section: { fontFamily: fonts.titleSemi, fontSize: 16, color: colors.foreground },
-  payments: { gap: 8 },
-  payment: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  paymentActive: { borderColor: colors.primary, backgroundColor: colors.blush },
   payLabel: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.foreground },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  radioActive: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   footnote: { fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.mutedForeground },
 }))

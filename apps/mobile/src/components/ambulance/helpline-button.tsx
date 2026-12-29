@@ -1,14 +1,15 @@
 import { Headset } from "lucide-react-native"
-import { Alert, Linking, Text } from "react-native"
+import { Linking, Text } from "react-native"
 
 import { PressableArea } from "@/components/ui"
+import { showAlert } from "@/lib/app-alert"
 import { NGO_HELPLINE, NGO_HELPLINE_E164 } from "@/lib/contact"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 export function callHelpline() {
   Linking.openURL(`tel:${NGO_HELPLINE_E164}`).catch(() =>
-    Alert.alert("Unable to place call", `Please dial ${NGO_HELPLINE}.`)
+    showAlert("Unable to place call", `Please dial ${NGO_HELPLINE}.`)
   )
 }
 

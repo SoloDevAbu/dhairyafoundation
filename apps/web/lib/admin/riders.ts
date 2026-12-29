@@ -1,9 +1,12 @@
 import "server-only"
 
 import {
+  driverV2EligibilitySchema,
   riderEligibilityStatusSchema,
   type AccountStatus,
+  type AmbulanceCategory,
   type DocumentVerificationStatus,
+  type DriverV2Eligibility,
   type RiderApprovalStatus,
   type RiderDocumentType,
   type RiderEligibilityStatus,
@@ -86,6 +89,8 @@ export type RiderApplicationRow = {
 }
 
 export type RiderApplicationDetail = RiderApplicationRow & {
+  /** Structured V2 application, reviewed item by item. */
+  isV2: boolean
   licenseNumber: string
   experienceYears: number | null
   notes: string | null
@@ -224,7 +229,7 @@ export async function getRiderApplication(
   const { data: app, error } = await supabase
     .from("rider_applications")
     .select(
-      `${APPLICATION_COLUMNS}, driving_license_number, experience_years, notes, rejection_reason, reviewer:profiles!rider_applications_reviewed_by_fkey(full_name)`
+      `${APPLICATION_COLUMNS}, is_v2, driving_license_number, experience_years, notes, rejection_reason, reviewer:profiles!rider_applications_reviewed_by_fkey(full_name)`
     )
     .eq("id", id)
     .maybeSingle()
@@ -252,6 +257,7 @@ export async function getRiderApplication(
 
   return {
     ...toApplicationRow(app),
+    isV2: app.is_v2,
     licenseNumber: app.driving_license_number,
     experienceYears: app.experience_years,
     notes: app.notes,
@@ -328,6 +334,17 @@ export type RiderRow = {
   vehicleType: string | null
   vehicleNumber: string | null
   approvalStatus: RiderApprovalStatus
+  /** Primary V2 ambulance, or null for legacy riders. */
+  ambulance: {
+    registrationNumber: string
+    model: string
+    category: AmbulanceCategory
+  } | null
+  /** Service city names the driver is a member of. */
+  cities: string[]
+  /** Driver has switched V2 requests on. */
+  requestsEnabled: boolean
+  ratePaisePerKm: number | null
   isOnline: boolean
   isDuesBlocked: boolean
   unpaidCashRides: number
@@ -355,10 +372,12 @@ export type RiderDetail = RiderRow & {
   documents: RiderDocument[]
   /** Null when the eligibility check could not be loaded. */
   eligibility: RiderEligibilityStatus | null
+  /** V2 request eligibility; null for legacy riders or when it failed. */
+  v2Eligibility: DriverV2Eligibility | null
 }
 
 const RIDER_COLUMNS =
-  "id, user_id, vehicle_type, vehicle_number, approval_status, is_online, is_dues_blocked, unpaid_cash_rides_count, commission_due_paise, created_at, profile:profiles!riders_user_id_fkey(full_name, phone), location:rider_locations(updated_at)"
+  "id, user_id, vehicle_type, vehicle_number, approval_status, is_online, is_dues_blocked, unpaid_cash_rides_count, commission_due_paise, requests_enabled, rate_paise_per_km, created_at, ambulances(registration_number, model, category, is_primary), cities:driver_service_locations(is_active, city:service_cities(label)), profile:profiles!riders_user_id_fkey(full_name, phone), location:rider_locations(updated_at)"
 
 type RiderRecord = {
   id: string
@@ -370,6 +389,15 @@ type RiderRecord = {
   is_dues_blocked: boolean
   unpaid_cash_rides_count: number
   commission_due_paise: number
+  requests_enabled: boolean
+  rate_paise_per_km: number | null
+  ambulances: {
+    registration_number: string
+    model: string
+    category: AmbulanceCategory
+    is_primary: boolean
+  }[]
+  cities: { is_active: boolean; city: { label: string } | null }[]
   created_at: string
   profile:
     | { full_name: string; phone: string | null }
@@ -380,6 +408,7 @@ type RiderRecord = {
 
 const toRiderRow = (r: RiderRecord): RiderRow => {
   const profile = one(r.profile)
+  const ambulance = r.ambulances.find((a) => a.is_primary)
   return {
     id: r.id,
     userId: r.user_id,
@@ -388,6 +417,18 @@ const toRiderRow = (r: RiderRecord): RiderRow => {
     vehicleType: r.vehicle_type,
     vehicleNumber: r.vehicle_number,
     approvalStatus: r.approval_status,
+    ambulance: ambulance
+      ? {
+          registrationNumber: ambulance.registration_number,
+          model: ambulance.model,
+          category: ambulance.category,
+        }
+      : null,
+    cities: r.cities
+      .filter((c) => c.is_active && c.city)
+      .map((c) => c.city!.label),
+    requestsEnabled: r.requests_enabled,
+    ratePaisePerKm: r.rate_paise_per_km,
     isOnline: r.is_online,
     isDuesBlocked: r.is_dues_blocked,
     unpaidCashRides: r.unpaid_cash_rides_count,
@@ -481,24 +522,32 @@ export async function getRiderDetail(
   if (error) return { error: true }
   if (!data) return null
 
-  const [documents, application, eligibility] = await Promise.all([
-    loadDocuments(supabase, data.id),
-    data.application_id
-      ? supabase
-          .from("rider_applications")
-          .select("city_area, experience_years")
-          .eq("id", data.application_id)
-          .maybeSingle()
-          .then((r) => r.data)
-      : Promise.resolve(null),
-    supabase
-      .rpc("get_rider_eligibility_status", { p_rider_id: data.id })
-      .then(({ data: result, error: rpcError }) => {
-        if (rpcError) return null
-        const parsed = riderEligibilityStatusSchema.safeParse(result)
-        return parsed.success ? parsed.data : null
-      }),
-  ])
+  const [documents, application, eligibility, v2Eligibility] =
+    await Promise.all([
+      loadDocuments(supabase, data.id),
+      data.application_id
+        ? supabase
+            .from("rider_applications")
+            .select("city_area, experience_years")
+            .eq("id", data.application_id)
+            .maybeSingle()
+            .then((r) => r.data)
+        : Promise.resolve(null),
+      supabase
+        .rpc("get_rider_eligibility_status", { p_rider_id: data.id })
+        .then(({ data: result, error: rpcError }) => {
+          if (rpcError) return null
+          const parsed = riderEligibilityStatusSchema.safeParse(result)
+          return parsed.success ? parsed.data : null
+        }),
+      supabase
+        .rpc("get_driver_v2_eligibility", { p_rider_id: data.id })
+        .then(({ data: result, error: rpcError }) => {
+          if (rpcError) return null
+          const parsed = driverV2EligibilitySchema.safeParse(result)
+          return parsed.success ? parsed.data : null
+        }),
+    ])
 
   const account = one(data.account)
   return {
@@ -519,5 +568,6 @@ export async function getRiderDetail(
     applicationId: data.application_id,
     documents,
     eligibility,
+    v2Eligibility,
   }
 }

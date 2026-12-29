@@ -14,6 +14,7 @@ import {
 } from "@workspace/ui/components/table"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { CATEGORY_LABELS, ratePerKm } from "@/lib/admin/driver-review-meta"
 import {
   formatPaise,
   formatPhone,
@@ -32,11 +33,12 @@ export function RidersTable({ items }: { items: RiderRow[] }) {
   const router = useRouter()
 
   return (
-    <AdminTableCard minWidth="54rem">
+    <AdminTableCard minWidth="62rem">
       <TableHeader>
         <TableRow>
           <TableHead className={ADMIN_TH}>Rider</TableHead>
           <TableHead className={ADMIN_TH}>Vehicle</TableHead>
+          <TableHead className={ADMIN_TH}>City</TableHead>
           <TableHead className={ADMIN_TH}>Status</TableHead>
           <TableHead className={ADMIN_TH}>Availability</TableHead>
           <TableHead className={ADMIN_TH}>Dues</TableHead>
@@ -70,12 +72,21 @@ export function RidersTable({ items }: { items: RiderRow[] }) {
               <TableCell className="whitespace-nowrap">
                 <span className="grid">
                   <span className="font-mono text-sm">
-                    {r.vehicleNumber ?? "—"}
+                    {r.ambulance?.registrationNumber ?? r.vehicleNumber ?? "—"}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {vehicleTypeLabel(r.vehicleType)}
+                    {r.ambulance
+                      ? `${CATEGORY_LABELS[r.ambulance.category]}${
+                          r.ratePaisePerKm
+                            ? ` · ${ratePerKm(r.ratePaisePerKm)}`
+                            : ""
+                        }`
+                      : vehicleTypeLabel(r.vehicleType)}
                   </span>
                 </span>
+              </TableCell>
+              <TableCell className="text-sm">
+                {r.cities.join(", ") || "—"}
               </TableCell>
               <TableCell>
                 <TonePill size="sm" tone={status.tone}>
@@ -84,9 +95,21 @@ export function RidersTable({ items }: { items: RiderRow[] }) {
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <span className="grid justify-items-start gap-0.5">
-                  <TonePill size="sm" tone={r.isOnline ? "success" : "neutral"}>
-                    {r.isOnline ? "Online" : "Offline"}
-                  </TonePill>
+                  {r.ambulance ? (
+                    <TonePill
+                      size="sm"
+                      tone={r.requestsEnabled ? "success" : "neutral"}
+                    >
+                      {r.requestsEnabled ? "Requests on" : "Requests off"}
+                    </TonePill>
+                  ) : (
+                    <TonePill
+                      size="sm"
+                      tone={r.isOnline ? "success" : "neutral"}
+                    >
+                      {r.isOnline ? "Online" : "Offline"}
+                    </TonePill>
+                  )}
                   <span className="text-xs text-muted-foreground">
                     Location {timeAgo(r.lastLocationAt)}
                   </span>

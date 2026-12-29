@@ -1,7 +1,7 @@
-import { router } from "expo-router"
+import { router, useFocusEffect } from "expo-router"
 import { ArrowRight, CalendarPlus, Clock, Navigation } from "lucide-react-native"
-import { useState } from "react"
-import { Text, View } from "react-native"
+import { useCallback, useState } from "react"
+import { ActivityIndicator, Text, View } from "react-native"
 
 import { BookingCard, RouteSummary } from "@/components/ambulance"
 import { ScreenContainer, TabHeader } from "@/components/common"
@@ -18,7 +18,13 @@ export default function TripsScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
   const now = useNow()
-  const { bookings, activeRequest, liveBooking } = useBooking()
+  const { bookings, activeRequest, liveBooking, loading, error, refresh } =
+    useBooking()
+  useFocusEffect(
+    useCallback(() => {
+      void refresh()
+    }, [refresh])
+  )
   const [tab, setTab] = useState<Tab>("upcoming")
 
   const upcoming = bookings
@@ -68,8 +74,7 @@ export default function TripsScreen() {
             </View>
           </View>
           <Text style={styles.muted}>
-            {activeRequest.responses.filter((r) => r.status === "accepted").length} drivers
-            accepted. Compare and choose one.
+            {activeRequest.accepted} drivers accepted. Compare and choose one.
           </Text>
           <Button
             label="View Responses"
@@ -91,7 +96,16 @@ export default function TripsScreen() {
         onChange={setTab}
       />
 
-      {list.length === 0 ? (
+      {error ? (
+        <View style={styles.empty}>
+          <Text style={styles.muted}>{error.message}</Text>
+          <Button label="Try Again" variant="secondary" onPress={refresh} />
+        </View>
+      ) : null}
+
+      {loading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : list.length === 0 && error ? null : list.length === 0 ? (
         <View style={styles.empty}>
           <CalendarPlus size={32} color={colors.mutedForeground} />
           <Text style={styles.emptyTitle}>

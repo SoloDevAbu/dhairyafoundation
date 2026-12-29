@@ -1,24 +1,45 @@
 import { router, useLocalSearchParams } from "expo-router"
 import { ArrowLeft, Banknote, CornerUpRight, Phone } from "lucide-react-native"
-import { Alert, Linking, Text, View } from "react-native"
+import { useState } from "react"
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Text,
+  View,
+} from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { RouteSummary } from "@/components/ambulance"
-import { Button, PressableArea } from "@/components/ui"
+import { AppAlertHost } from "@/components/common"
+import { Button, Input, PressableArea } from "@/components/ui"
 import { BOOKING_STATUS_LABELS } from "@/features/booking/catalog"
 import { inrFromPaise } from "@/features/booking/fare"
 import { formatIstTime, relativeIstDate } from "@/features/booking/schedule"
-import { etaMinutes, formatKm, type LatLng, pointAlong } from "@/features/maps/geo"
+import { etaMinutes, formatKm, type LatLng } from "@/features/maps/geo"
 import { RouteMap } from "@/features/maps/route-map"
-import { useRoute } from "@/features/maps/use-route"
-import { MOCK_RIDER, useRider } from "@/features/rider/rider-context"
+import { useLeg } from "@/features/maps/use-leg"
+import { useRider } from "@/features/rider/rider-context"
+import { readGps } from "@/features/rider/use-publish-location"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
+import { useLoad } from "@/lib/use-load"
+import { cancelBooking, getBookingExtras } from "@/services/ambulance"
+import type { ApiResult } from "@/services/api"
+import {
+  type JourneyStep,
+  moveJourney,
+  publishLocation,
+  requestFareChange,
+} from "@/services/driver"
 
 const openNavigation = (to: LatLng) =>
   Linking.openURL(
     `https://www.google.com/maps/dir/?api=1&destination=${to.latitude},${to.longitude}&travelmode=driving`
-  ).catch(() => Alert.alert("Unable to open maps"))
+  ).catch(() => showAlert("Unable to open maps", "Please try again."))
+
+const CANCEL_REASONS = ["Vehicle problem", "I am not available"]
 
 /**
  * Driver journey: shortest road route on the map (to pickup, then to drop),
@@ -30,58 +51,148 @@ export default function JourneyScreen() {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { journeys, activeJourney, startPickup, markArrived, startTrip, complete } = useRider()
+  const {
+    journeys,
+    activeJourney,
+    refresh,
+    loading,
+    position,
+    locationProblem,
+  } = useRider()
+  const [busy, setBusy] = useState(false)
+  const [dialog, setDialog] = useState<"collect" | "fare" | null>(null)
+  const [amount, setAmount] = useState("")
+  const [reason, setReason] = useState("")
   const j = journeys.find((x) => x.id === id)
 
+  const live =
+    j?.status === "driver_en_route" ||
+    j?.status === "arrived_at_pickup" ||
+    j?.status === "in_progress"
   const toPickup = j?.status === "confirmed" || j?.status === "driver_en_route"
-  const from = j ? (toPickup ? MOCK_RIDER.base : j.pickup.coords) : null
-  const to = j ? (toPickup ? j.pickup.coords : j.destination.coords) : null
-  const { route } = useRoute(from, to)
+  const { route } = useLeg(
+    live && j.status !== "arrived_at_pickup" ? position : null,
+    j ? (toPickup ? j.pickup.coords : j.destination.coords) : null
+  )
+  const extras = useLoad(live ? id : null, () => getBookingExtras(id), 15_000)
+  const pendingFare = extras.data?.fareChange ?? null
 
   if (!j) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <Text style={styles.muted}>Journey not found.</Text>
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={styles.muted}>Journey not found.</Text>
+            <Button
+              label="Back to Today"
+              variant="secondary"
+              onPress={() => router.replace("/duty")}
+            />
+          </>
+        )}
       </View>
     )
   }
 
   const moving = j.status === "driver_en_route" || j.status === "in_progress"
-  const along = route && moving ? pointAlong(route.path, j.progress) : null
-  const remainingKm = route ? route.distanceKm * (1 - (moving ? j.progress : 0)) : 0
   const target = toPickup ? j.pickup : j.destination
   const otherLive = activeJourney && activeJourney.id !== j.id
+
+  const run = async (title: string, action: () => Promise<ApiResult<unknown>>) => {
+    setBusy(true)
+    const result = await action()
+    await refresh()
+    setBusy(false)
+    if (!result.ok) showAlert(title, result.message)
+    return result.ok
+  }
+  const move = (next: JourneyStep, collectedPaise?: number) =>
+    run("Not updated", () => moveJourney(j.id, next, collectedPaise))
+
+  /** The server starts a pickup only with a fresh position. */
+  const startPickup = () =>
+    run("Pickup not started", async () => {
+      const gps = await readGps()
+      if (!gps.ok) return gps
+      const sent = await publishLocation(gps.data)
+      if (!sent.ok) return sent
+      return moveJourney(j.id, "driver_en_route")
+    })
+
+  const finish = async (collectedPaise?: number) => {
+    setDialog(null)
+    if (await move("completed", collectedPaise)) {
+      router.replace({ pathname: "/ride-receipt/[id]", params: { id: j.id } })
+    }
+  }
+
+  const openDialog = (kind: "collect" | "fare") => {
+    setAmount(kind === "collect" ? String(j.farePaise / 100) : "")
+    setReason("")
+    setDialog(kind)
+  }
 
   const step = () => {
     if (j.status === "confirmed") {
       if (otherLive) {
-        Alert.alert("Finish your live journey first")
+        showAlert(
+          "Finish your live journey first",
+          "You can start this pickup after your live journey is complete."
+        )
         return
       }
-      startPickup(j.id)
+      void startPickup()
     } else if (j.status === "driver_en_route") {
-      markArrived(j.id)
+      void move("arrived_at_pickup")
     } else if (j.status === "arrived_at_pickup") {
-      startTrip(j.id)
+      void move("in_progress")
     } else if (j.status === "in_progress") {
-      Alert.alert(
-        "Complete this trip?",
-        j.paymentMethod === "cash"
-          ? `Collect ${inrFromPaise(j.farePaise)} in cash from the patient's family.`
-          : "The user pays online in the app.",
-        [
-          { text: "Not yet", style: "cancel" },
-          {
-            text: "Complete",
-            onPress: () => {
-              const trip = complete(j.id)
-              if (trip) router.replace({ pathname: "/ride-receipt/[id]", params: { id: trip.id } })
-            },
-          },
-        ]
-      )
+      if (j.paymentMethod === "cash") {
+        openDialog("collect")
+        return
+      }
+      showAlert("Complete this trip?", "The user pays online.", [
+        { text: "Not yet", style: "cancel" },
+        { text: "Complete", onPress: () => void finish() },
+      ])
     }
   }
+
+  const confirmDialog = async () => {
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(amount.trim())) {
+      showAlert("Check the amount", "Enter the amount in rupees, like 1250.")
+      return
+    }
+    const paise = Math.round(Number(amount) * 100)
+    if (dialog === "collect") {
+      await finish(paise)
+      return
+    }
+    if (reason.trim().length < 3) {
+      showAlert("Add a reason", "Tell the user why the fare changes.")
+      return
+    }
+    setDialog(null)
+    await run("Fare change not sent", () =>
+      requestFareChange(j.id, paise, reason.trim())
+    )
+    await extras.reload()
+  }
+
+  const confirmCancel = () =>
+    showAlert(
+      "Cancel this journey?",
+      "The user is told at once and must find another ambulance. Choose a reason.",
+      [
+        ...CANCEL_REASONS.map((text) => ({
+          text,
+          onPress: () => void run("Not cancelled", () => cancelBooking(j.id, text)),
+        })),
+        { text: "Keep Journey", style: "cancel" as const },
+      ]
+    )
 
   const stepLabel =
     j.status === "confirmed"
@@ -105,8 +216,12 @@ export default function JourneyScreen() {
         dropLabel={toPickup ? undefined : j.destination.name}
         route={route?.path}
         vehicle={
-          along
-            ? { position: along.position, heading: along.heading, done: along.done, ahead: along.ahead }
+          live && position
+            ? {
+                position,
+                heading: Math.max(0, position.heading ?? 0),
+                title: "You",
+              }
             : null
         }
         followVehicle={moving}
@@ -122,7 +237,7 @@ export default function JourneyScreen() {
         >
           <ArrowLeft size={20} color={colors.foreground} />
         </PressableArea>
-        {j.status !== "completed" && j.status !== "cancelled" ? (
+        {live || j.status === "confirmed" ? (
           <PressableArea
             onPress={() => openNavigation(target.coords)}
             style={styles.navigate}
@@ -140,28 +255,30 @@ export default function JourneyScreen() {
         <View style={styles.between}>
           <View style={styles.flex}>
             <Text style={styles.title}>
-              {moving
-                ? `${etaMinutes(remainingKm)} min · ${formatKm(remainingKm)}`
+              {moving && route
+                ? `${etaMinutes(route.distanceKm)} min · ${formatKm(route.distanceKm)}`
                 : BOOKING_STATUS_LABELS[j.status]}
             </Text>
             <Text style={styles.muted}>
               {moving
                 ? `To ${target.name}`
-                : `${relativeIstDate(j.start)} · pickup ${formatIstTime(j.start)} · ${j.code}`}
+                : `${relativeIstDate(j.scheduledStart)} · pickup ${formatIstTime(j.scheduledStart)} · ${j.code}`}
             </Text>
           </View>
-          <PressableArea
-            onPress={() =>
-              Linking.openURL(`tel:${j.patientPhone}`).catch(() =>
-                Alert.alert("Unable to place call")
-              )
-            }
-            style={styles.call}
-            accessibilityRole="button"
-            accessibilityLabel={`Call ${j.patientName}`}
-          >
-            <Phone size={20} color={colors.primaryForeground} />
-          </PressableArea>
+          {j.patient.phone ? (
+            <PressableArea
+              onPress={() =>
+                Linking.openURL(`tel:${j.patient.phone}`).catch(() =>
+                  showAlert("Unable to place call", `Please dial ${j.patient.phone}.`)
+                )
+              }
+              style={styles.call}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${j.patient.name}`}
+            >
+              <Phone size={20} color={colors.primaryForeground} />
+            </PressableArea>
+          ) : null}
         </View>
 
         <RouteSummary
@@ -179,27 +296,119 @@ export default function JourneyScreen() {
           </Text>
         </View>
 
+        {live && locationProblem ? (
+          <Text style={styles.warn}>
+            Your live location is not shared. {locationProblem}
+          </Text>
+        ) : null}
+        {pendingFare ? (
+          <Text style={styles.muted}>
+            Waiting for the user to approve {inrFromPaise(pendingFare.proposedPaise)}.
+          </Text>
+        ) : null}
+
         {stepLabel ? (
           <Button
             label={stepLabel}
             variant={j.status === "in_progress" ? "success" : "primary"}
+            loading={busy}
             onPress={step}
+          />
+        ) : null}
+        {live && !pendingFare && extras.data && j.paymentMethod === "cash" ? (
+          <Button
+            label="Ask to Change Fare"
+            variant="ghost"
+            disabled={busy}
+            onPress={() => openDialog("fare")}
+          />
+        ) : null}
+        {j.status === "confirmed" ? (
+          <Button
+            label="Cancel Journey"
+            variant="ghost"
+            disabled={busy}
+            onPress={confirmCancel}
           />
         ) : null}
         {j.status === "confirmed" ? (
           <Text style={styles.muted}>
-            Start pickup up to 60 minutes before the pickup time. The patient sees
-            your live location from then.
+            Start pickup up to 60 minutes before the pickup time. Keep the app
+            open while driving so the patient sees your live location.
           </Text>
         ) : null}
       </View>
+
+      <Modal
+        visible={dialog !== null}
+        transparent
+        onRequestClose={() => setDialog(null)}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog}>
+            <Text style={styles.title}>
+              {dialog === "collect" ? "Cash collected" : "Change the fare"}
+            </Text>
+            <Text style={styles.muted}>
+              {dialog === "collect"
+                ? `Agreed fare: ${inrFromPaise(j.farePaise)}. Enter what you really collected. The NGO checks any difference.`
+                : `Agreed fare: ${inrFromPaise(j.farePaise)}. The new fare counts only after the user approves it.`}
+            </Text>
+            <Input
+              label="Amount (₹)"
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              mono
+              autoFocus
+            />
+            {dialog === "fare" ? (
+              <Input
+                label="Reason"
+                value={reason}
+                onChangeText={setReason}
+                placeholder="e.g. Extra stop at a clinic"
+                maxLength={500}
+              />
+            ) : null}
+            <View style={styles.row}>
+              <Button
+                label="Back"
+                variant="secondary"
+                onPress={() => setDialog(null)}
+                style={styles.flex}
+              />
+              <Button
+                label={dialog === "collect" ? "Complete Trip" : "Send"}
+                onPress={confirmDialog}
+                style={styles.flex}
+              />
+            </View>
+          </View>
+        </View>
+        <AppAlertHost />
+      </Modal>
     </View>
   )
 }
 
 const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
+  row: { flexDirection: "row", gap: 8 },
+  warn: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.warning },
+  backdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "center",
+    padding: 20,
+  },
+  dialog: {
+    gap: 14,
+    padding: 20,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+  },
+  center: { flex: 1, gap: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
   between: { flexDirection: "row", alignItems: "center", gap: 12 },
   top: {
     position: "absolute",

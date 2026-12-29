@@ -1,11 +1,8 @@
 import type {
   AmbulanceCategory,
   BookingStatus,
-  FacilityCode,
   Place,
-  ServiceCity,
 } from "@/features/booking/types"
-import { distanceKm, type LatLng } from "@/features/maps/geo"
 
 export const CATEGORY_LABELS: Record<AmbulanceCategory, string> = {
   basic: "Basic",
@@ -19,18 +16,6 @@ export const CATEGORY_HINTS: Record<AmbulanceCategory, string> = {
   advanced: "ICU-style monitoring equipment",
 }
 
-/** Facility catalogue (admin-managed in V2, `ambulance_facilities`). */
-export const FACILITY_LABELS: Record<FacilityCode, string> = {
-  stretcher: "Stretcher",
-  oxygen: "Oxygen",
-  monitor: "Cardiac monitor",
-  ventilator: "Ventilator",
-  defibrillator: "Defibrillator",
-  wheelchair: "Wheelchair",
-  paramedic: "Paramedic",
-  ac: "Air conditioned",
-}
-
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   confirmed: "Confirmed",
   driver_en_route: "Driver on the way",
@@ -41,47 +26,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   no_show: "No-show",
 }
 
-/** Active service cities (mock of `service_cities`). */
-export const SERVICE_CITIES: ServiceCity[] = [
-  {
-    id: "city-ytl",
-    code: "YTL",
-    name: "Yavatmal",
-    center: { latitude: 20.3899, longitude: 78.1307 },
-    radiusKm: 25,
-  },
-  {
-    id: "city-pune",
-    code: "PNQ",
-    name: "Pune",
-    center: { latitude: 18.5204, longitude: 73.8567 },
-    radiusKm: 30,
-  },
-  {
-    id: "city-ngp",
-    code: "NGP",
-    name: "Nagpur",
-    center: { latitude: 21.1458, longitude: 79.0882 },
-    radiusKm: 30,
-  },
-  {
-    id: "city-amt",
-    code: "AMT",
-    name: "Amravati",
-    center: { latitude: 20.9374, longitude: 77.7796 },
-    radiusKm: 20,
-  },
-]
-
-/** Mock of `resolve_service_city(pickup)`: exactly one active city, else null. */
-export function resolveServiceCity(point: LatLng): ServiceCity | null {
-  const hits = SERVICE_CITIES.filter(
-    (c) => distanceKm(c.center, point) <= c.radiusKm
-  )
-  return hits.length === 1 ? hits[0]! : null
-}
-
-/** Destinations for the "Where to?" search (mock until a places search is wired). */
+/** Common hospitals and towns, offered before the user types an address. */
 export const PLACES: Place[] = [
   {
     id: "vnmc",

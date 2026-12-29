@@ -1,8 +1,8 @@
 import { router } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import {
-  Alert,
+  RefreshControl,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -12,9 +12,10 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { PressableArea } from "@/components/ui"
 import { CATEGORY_LABELS } from "@/features/booking/catalog"
-import { MOCK_RIDER, useRider } from "@/features/rider/rider-context"
+import { useRider } from "@/features/rider/rider-context"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
-import { makeStyles } from "@/lib/theme-provider"
+import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 /**
  * Dark driver bar on every driver tab: initials (tap → Settings),
@@ -23,10 +24,19 @@ import { makeStyles } from "@/lib/theme-provider"
  */
 export function RiderHeader() {
   const styles = useStyles()
-  const { requestsEnabled: onDuty, setRequestsEnabled: setOnDuty } = useRider()
-  const initials = MOCK_RIDER.name
+  const {
+    name,
+    card,
+    requestsEnabled: onDuty,
+    setRequestsEnabled: setOnDuty,
+    switching,
+    eligibility,
+  } = useRider()
+  const initials = name
     .split(" ")
-    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
     .join("")
 
   const toggleDuty = () => {
@@ -34,7 +44,7 @@ export function RiderHeader() {
       setOnDuty(true)
       return
     }
-    Alert.alert(
+    showAlert(
       "Stop new requests?",
       "You will not get new requests and open interest is withdrawn. Your confirmed journeys stay.",
       [
@@ -57,22 +67,28 @@ export function RiderHeader() {
       </PressableArea>
       <View style={styles.flex}>
         <Text style={styles.name} accessibilityRole="header">
-          {MOCK_RIDER.name}
+          {name}
         </Text>
         <Text style={styles.sub}>
-          {MOCK_RIDER.vehicleNumber} · {CATEGORY_LABELS[MOCK_RIDER.category]}
+          {[
+            card?.vehicleNumber,
+            card?.category ? CATEGORY_LABELS[card.category] : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
       </View>
       <PressableArea
         onPress={toggleDuty}
+        disabled={switching || !eligibility}
         style={[styles.duty, !onDuty && styles.dutyOff]}
         hitSlop={8}
         accessibilityRole="switch"
-        accessibilityState={{ checked: onDuty }}
+        accessibilityState={{ checked: onDuty, busy: switching }}
         accessibilityLabel="Receive new requests"
       >
         <View style={[styles.dot, !onDuty && styles.dotOff]} />
-        <Text style={styles.dutyText}>{onDuty ? "REQUESTS ON" : "REQUESTS OFF"}</Text>
+        <Text style={styles.dutyText}>{switching ? "PLEASE WAIT" : onDuty ? "REQUESTS ON" : "REQUESTS OFF"}</Text>
       </PressableArea>
     </View>
   )
@@ -81,7 +97,15 @@ export function RiderHeader() {
 /** Driver tab screen: dark header (status bar included) + scrolling content. */
 export function RiderScreen({ children }: { children: ReactNode }) {
   const styles = useStyles()
+  const { colors } = useTheme()
   const { width } = useWindowDimensions()
+  const { error, refresh } = useRider()
+  const [refreshing, setRefreshing] = useState(false)
+  const pull = async () => {
+    setRefreshing(true)
+    await refresh()
+    setRefreshing(false)
+  }
   const margin = width >= 600 ? 24 : 16
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -90,7 +114,24 @@ export function RiderScreen({ children }: { children: ReactNode }) {
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingHorizontal: margin }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={pull}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
       >
+        {error ? (
+          <PressableArea
+            onPress={pull}
+            style={styles.error}
+            accessibilityRole="button"
+          >
+            <Text style={styles.errorText}>{error.message} Tap to retry.</Text>
+          </PressableArea>
+        ) : null}
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -107,6 +148,19 @@ const useStyles = makeStyles((colors) => ({
     alignSelf: "center",
     paddingVertical: 16,
     gap: 12,
+  },
+  error: {
+    minHeight: 48,
+    justifyContent: "center",
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.secondary,
+  },
+  errorText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.destructive,
   },
   bar: {
     flexDirection: "row",

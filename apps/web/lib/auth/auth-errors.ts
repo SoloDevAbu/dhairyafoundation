@@ -13,7 +13,7 @@ export interface AuthErrorLike {
  */
 export function authErrorMessage(
   error: AuthErrorLike,
-  kind: "password" | "otp-send" | "otp-verify" | "signup"
+  kind: "password" | "otp-send" | "otp-verify" | "signup" | "password-update"
 ): string {
   const code = error.code ?? ""
 
@@ -33,6 +33,9 @@ export function authErrorMessage(
   if (code === "weak_password") {
     return "Choose a stronger password (at least 8 characters, mixing letters and numbers)."
   }
+  if (code === "same_password") {
+    return "Choose a new password that is different from your old one."
+  }
   if (code === "signup_disabled" || code === "email_provider_disabled") {
     return "New sign-ups are paused right now. Please try again later."
   }
@@ -44,6 +47,8 @@ export function authErrorMessage(
       return "That code is wrong or has expired. Request a new one and try again."
     case "otp-send":
       return "We could not send the code. Check the number and try again."
+    case "password-update":
+      return "We could not save your new password. Please try again."
     case "signup":
       return "We could not create your account. Please check your details and try again."
   }

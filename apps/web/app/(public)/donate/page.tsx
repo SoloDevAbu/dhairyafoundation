@@ -8,6 +8,7 @@ import { DonationForm } from "@/components/donate/donation-form"
 import { Footer } from "@/components/footer"
 import { SiteHeader } from "@/components/home/site-header"
 import { DONATE_FAQS, DONATE_INTRO } from "@/lib/donate-content"
+import { getDonationPresets } from "@/lib/donation-presets"
 import { SITE } from "@/lib/site-content"
 
 const title = "Donate Online — Fund Blood Camps & Emergency Medical Aid"
@@ -72,7 +73,9 @@ const jsonLd = {
   ],
 }
 
-export default function DonatePage() {
+export default async function DonatePage() {
+  const presets = await getDonationPresets()
+
   return (
     <>
       <script
@@ -108,7 +111,7 @@ export default function DonatePage() {
             </p>
 
             <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
-              <DonationForm />
+              <DonationForm presets={presets} />
               <DonateSidebar />
             </div>
           </div>

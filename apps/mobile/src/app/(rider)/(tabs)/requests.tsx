@@ -1,6 +1,6 @@
 import { BellOff, Power } from "lucide-react-native"
 import { useState } from "react"
-import { Text } from "react-native"
+import { ActivityIndicator, Text } from "react-native"
 
 import { Button, Card, SegmentedControl } from "@/components/ui"
 import { InvitationCard } from "@/features/rider/invitation-card"
@@ -15,7 +15,13 @@ type Box = "pending" | "awaiting" | "closed"
 export default function RequestsScreen() {
   const styles = useStyles()
   const { colors } = useTheme()
-  const { invitations, requestsEnabled, setRequestsEnabled } = useRider()
+  const {
+    invitations,
+    requestsEnabled,
+    setRequestsEnabled,
+    switching,
+    loading,
+  } = useRider()
   const [box, setBox] = useState<Box>("pending")
 
   const pending = invitations.filter((i) => i.status === "pending")
@@ -43,7 +49,9 @@ export default function RequestsScreen() {
         onChange={setBox}
       />
 
-      {!requestsEnabled && box === "pending" ? (
+      {loading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : !requestsEnabled && box === "pending" && pending.length === 0 ? (
         <Card style={styles.center}>
           <Power size={28} color={colors.mutedForeground} />
           <Text style={styles.title}>Requests are off</Text>
@@ -53,6 +61,7 @@ export default function RequestsScreen() {
           <Button
             label="Turn Requests On"
             variant="success"
+            loading={switching}
             onPress={() => setRequestsEnabled(true)}
             style={styles.stretch}
           />

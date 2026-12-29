@@ -90,16 +90,22 @@ function validate(v: FormValues): Errors {
   if (v.location.trim().length < 2) e.location = "Required."
   if (v.city.trim().length < 2) e.city = "Required."
   const budget = Number(v.budgetInr)
-  if (!Number.isInteger(budget) || budget <= 0) e.budgetInr = "Whole rupees, above 0."
+  if (!Number.isInteger(budget) || budget <= 0)
+    e.budgetInr = "Whole rupees, above 0."
   const raised = Number(v.raisedInr)
   if (!Number.isInteger(raised) || raised < 0) e.raisedInr = "Whole rupees."
-  else if (budget > 0 && raised > budget) e.raisedInr = "Cannot exceed the budget."
+  else if (budget > 0 && raised > budget)
+    e.raisedInr = "Cannot exceed the budget."
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.startDate)) e.startDate = "Pick a date."
   return e
 }
 
 const slug = (s: string) =>
-  s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48)
 
 type Filter = "all" | CsrItemKind
 
@@ -140,16 +146,22 @@ export function CsrProjectsWorkspace({ initial }: { initial: CsrItem[] }) {
       let id = slug(next.title) || "csr-item"
       while (items.some((i) => i.id === id)) id = `${id}-2`
       setItems((list) => [{ id, ...next }, ...list])
-      toast.success(`${next.title} created${next.published ? " and published" : " as a draft"}`)
+      toast.success(
+        `${next.title} created${next.published ? " and published" : " as a draft"}`
+      )
     } else {
-      setItems((list) => list.map((i) => (i.id === editing ? { ...i, ...next } : i)))
+      setItems((list) =>
+        list.map((i) => (i.id === editing ? { ...i, ...next } : i))
+      )
       toast.success("Changes saved")
     }
     setEditing(null)
   }
 
-  const shown = filter === "all" ? items : items.filter((i) => i.kind === filter)
-  const count = (f: Filter) => (f === "all" ? items.length : items.filter((i) => i.kind === f).length)
+  const shown =
+    filter === "all" ? items : items.filter((i) => i.kind === filter)
+  const count = (f: Filter) =>
+    f === "all" ? items.length : items.filter((i) => i.kind === f).length
 
   return (
     <div className="grid gap-4">
@@ -200,24 +212,43 @@ export function CsrProjectsWorkspace({ initial }: { initial: CsrItem[] }) {
                 </TableCell>
                 <TableCell className="text-sm capitalize">{i.kind}</TableCell>
                 <TableCell className="text-sm">{i.city}</TableCell>
-                <TableCell className="text-right font-mono">{formatInrShort(i.budgetInr)}</TableCell>
-                <TableCell className="text-right font-mono">{formatInrShort(i.raisedInr)}</TableCell>
+                <TableCell className="text-right font-mono">
+                  {formatInrShort(i.budgetInr)}
+                </TableCell>
+                <TableCell className="text-right font-mono">
+                  {formatInrShort(i.raisedInr)}
+                </TableCell>
                 <TableCell>
                   <TonePill tone={meta.tone}>{meta.label}</TonePill>
                 </TableCell>
-                <TableCell className="text-sm whitespace-nowrap">{formatCsrDate(i.startDate)}</TableCell>
+                <TableCell className="text-sm whitespace-nowrap">
+                  {formatCsrDate(i.startDate)}
+                </TableCell>
                 <TableCell>
                   <Switch
                     checked={i.published}
                     onCheckedChange={(published) => {
-                      setItems((list) => list.map((x) => (x.id === i.id ? { ...x, published } : x)))
-                      toast.success(published ? `${i.title} is live on /csr` : `${i.title} hidden from the website`)
+                      setItems((list) =>
+                        list.map((x) =>
+                          x.id === i.id ? { ...x, published } : x
+                        )
+                      )
+                      toast.success(
+                        published
+                          ? `${i.title} is live on /csr`
+                          : `${i.title} hidden from the website`
+                      )
                     }}
                     aria-label={`Show ${i.title} on the website`}
                   />
                 </TableCell>
                 <TableCell>
-                  <Button size="icon-sm" variant="ghost" onClick={() => open(i)} aria-label={`Edit ${i.title}`}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => open(i)}
+                    aria-label={`Edit ${i.title}`}
+                  >
                     <IconPencil aria-hidden />
                   </Button>
                 </TableCell>
@@ -227,89 +258,182 @@ export function CsrProjectsWorkspace({ initial }: { initial: CsrItem[] }) {
         </TableBody>
       </AdminTableCard>
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editing === "new" ? "New CSR project or event" : "Edit CSR project or event"}</DialogTitle>
+            <DialogTitle>
+              {editing === "new"
+                ? "New CSR project or event"
+                : "Edit CSR project or event"}
+            </DialogTitle>
             <DialogDescription>
-              Published items show on the public CSR page with their budget and progress.
+              Published items show on the public CSR page with their budget and
+              progress.
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="csr-kind">Type</FieldLabel>
-                <NativeSelect id="csr-kind" className="w-full" value={values.kind} onChange={(e) => set("kind", e.target.value as CsrItemKind)}>
-                  <NativeSelectOption value="project">Project</NativeSelectOption>
-                  <NativeSelectOption value="event">CSR event</NativeSelectOption>
+                <NativeSelect
+                  id="csr-kind"
+                  className="w-full"
+                  value={values.kind}
+                  onChange={(e) => set("kind", e.target.value as CsrItemKind)}
+                >
+                  <NativeSelectOption value="project">
+                    Project
+                  </NativeSelectOption>
+                  <NativeSelectOption value="event">
+                    CSR event
+                  </NativeSelectOption>
                 </NativeSelect>
               </Field>
               <Field>
                 <FieldLabel htmlFor="csr-category">Category</FieldLabel>
-                <NativeSelect id="csr-category" className="w-full" value={values.category} onChange={(e) => set("category", e.target.value as CsrCategory)}>
+                <NativeSelect
+                  id="csr-category"
+                  className="w-full"
+                  value={values.category}
+                  onChange={(e) =>
+                    set("category", e.target.value as CsrCategory)
+                  }
+                >
                   {CSR_CATEGORIES.map((c) => (
-                    <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
+                    <NativeSelectOption key={c} value={c}>
+                      {c}
+                    </NativeSelectOption>
                   ))}
                 </NativeSelect>
               </Field>
             </div>
             <Field data-invalid={!!errors.title}>
               <FieldLabel htmlFor="csr-title">Title</FieldLabel>
-              <Input id="csr-title" value={values.title} onChange={(e) => set("title", e.target.value)} aria-invalid={!!errors.title} />
+              <Input
+                id="csr-title"
+                value={values.title}
+                onChange={(e) => set("title", e.target.value)}
+                aria-invalid={!!errors.title}
+              />
               <FieldError>{errors.title}</FieldError>
             </Field>
             <Field data-invalid={!!errors.goal}>
               <FieldLabel htmlFor="csr-goal">Goal</FieldLabel>
-              <Textarea id="csr-goal" rows={3} value={values.goal} onChange={(e) => set("goal", e.target.value)} aria-invalid={!!errors.goal} />
+              <Textarea
+                id="csr-goal"
+                rows={3}
+                value={values.goal}
+                onChange={(e) => set("goal", e.target.value)}
+                aria-invalid={!!errors.goal}
+              />
               <FieldError>{errors.goal}</FieldError>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={!!errors.location}>
                 <FieldLabel htmlFor="csr-location">Location</FieldLabel>
-                <Input id="csr-location" value={values.location} onChange={(e) => set("location", e.target.value)} aria-invalid={!!errors.location} />
+                <Input
+                  id="csr-location"
+                  value={values.location}
+                  onChange={(e) => set("location", e.target.value)}
+                  aria-invalid={!!errors.location}
+                />
                 <FieldError>{errors.location}</FieldError>
               </Field>
               <Field data-invalid={!!errors.city}>
                 <FieldLabel htmlFor="csr-city">City</FieldLabel>
-                <Input id="csr-city" value={values.city} onChange={(e) => set("city", e.target.value)} aria-invalid={!!errors.city} />
+                <Input
+                  id="csr-city"
+                  value={values.city}
+                  onChange={(e) => set("city", e.target.value)}
+                  aria-invalid={!!errors.city}
+                />
                 <FieldError>{errors.city}</FieldError>
               </Field>
               <Field data-invalid={!!errors.budgetInr}>
                 <FieldLabel htmlFor="csr-budget">Budget (₹)</FieldLabel>
-                <Input id="csr-budget" inputMode="numeric" className="font-mono" value={values.budgetInr} onChange={(e) => set("budgetInr", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.budgetInr} />
+                <Input
+                  id="csr-budget"
+                  inputMode="numeric"
+                  className="font-mono"
+                  value={values.budgetInr}
+                  onChange={(e) =>
+                    set("budgetInr", e.target.value.replace(/\D/g, ""))
+                  }
+                  aria-invalid={!!errors.budgetInr}
+                />
                 <FieldError>{errors.budgetInr}</FieldError>
               </Field>
               <Field data-invalid={!!errors.raisedInr}>
                 <FieldLabel htmlFor="csr-raised">Raised so far (₹)</FieldLabel>
-                <Input id="csr-raised" inputMode="numeric" className="font-mono" value={values.raisedInr} onChange={(e) => set("raisedInr", e.target.value.replace(/\D/g, ""))} aria-invalid={!!errors.raisedInr} />
+                <Input
+                  id="csr-raised"
+                  inputMode="numeric"
+                  className="font-mono"
+                  value={values.raisedInr}
+                  onChange={(e) =>
+                    set("raisedInr", e.target.value.replace(/\D/g, ""))
+                  }
+                  aria-invalid={!!errors.raisedInr}
+                />
                 <FieldError>{errors.raisedInr}</FieldError>
               </Field>
               <Field>
                 <FieldLabel htmlFor="csr-status">Status</FieldLabel>
-                <NativeSelect id="csr-status" className="w-full" value={values.status} onChange={(e) => set("status", e.target.value as CsrItemStatus)}>
-                  {(Object.keys(CSR_STATUS_META) as CsrItemStatus[]).map((s) => (
-                    <NativeSelectOption key={s} value={s}>{CSR_STATUS_META[s].label}</NativeSelectOption>
-                  ))}
+                <NativeSelect
+                  id="csr-status"
+                  className="w-full"
+                  value={values.status}
+                  onChange={(e) =>
+                    set("status", e.target.value as CsrItemStatus)
+                  }
+                >
+                  {(Object.keys(CSR_STATUS_META) as CsrItemStatus[]).map(
+                    (s) => (
+                      <NativeSelectOption key={s} value={s}>
+                        {CSR_STATUS_META[s].label}
+                      </NativeSelectOption>
+                    )
+                  )}
                 </NativeSelect>
               </Field>
               <Field data-invalid={!!errors.startDate}>
-                <FieldLabel htmlFor="csr-date">{values.kind === "event" ? "Event date" : "Planned start"}</FieldLabel>
-                <Input id="csr-date" type="date" value={values.startDate} onChange={(e) => set("startDate", e.target.value)} aria-invalid={!!errors.startDate} />
+                <FieldLabel htmlFor="csr-date">
+                  {values.kind === "event" ? "Event date" : "Planned start"}
+                </FieldLabel>
+                <Input
+                  id="csr-date"
+                  type="date"
+                  value={values.startDate}
+                  onChange={(e) => set("startDate", e.target.value)}
+                  aria-invalid={!!errors.startDate}
+                />
                 <FieldError>{errors.startDate}</FieldError>
               </Field>
             </div>
             <Field orientation="horizontal">
-              <Switch id="csr-published" checked={values.published} onCheckedChange={(v) => set("published", v)} />
-              <FieldLabel htmlFor="csr-published">Show on the public CSR page</FieldLabel>
+              <Switch
+                id="csr-published"
+                checked={values.published}
+                onCheckedChange={(v) => set("published", v)}
+              />
+              <FieldLabel htmlFor="csr-published">
+                Show on the public CSR page
+              </FieldLabel>
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button onClick={save}>{editing === "new" ? "Create" : "Save changes"}</Button>
+            <Button variant="outline" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button onClick={save}>
+              {editing === "new" ? "Create" : "Save changes"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
   )
 }
-

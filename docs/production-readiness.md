@@ -30,6 +30,8 @@ Before switching `APP_ENV=production` on the hosted production Supabase project,
   - `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` match the Live Razorpay Dashboard.
   - Razorpay Webhook URL points to `https://<prod-project-ref>.supabase.co/functions/v1/razorpay-webhook` with events `payment.captured`, `payment.failed`, and `order.paid` enabled.
 - [ ] **Firebase Cloud Messaging (FCM HTTP v1):** Production `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, and `FCM_PRIVATE_KEY` configured and verified with a test device token.
+- [ ] **Auth Emails:** Custom SMTP configured in Supabase Auth (the built-in sender only reaches project team members). The "Reset password" email template shows the 6-digit code `{{ .Token }}`, and the email OTP length is 6.
+- [ ] **Auth Sessions:** JWT expiry is 3600 seconds or less, and refresh token rotation (reuse detection) is on ([ADR-016](decisions/016-login-sessions.md)).
 - [ ] **SMS Gateway:** Production SMS credentials configured in both Supabase Auth (Phone OTP) and Edge Function secrets (`SMS_PROVIDER`, Twilio or MSG91 keys) for emergency blood request broadcasts.
 - [ ] **Service Settings & 80G Metadata:** Run `admin_update_service_settings` to confirm production active service cities, driver rate coverage, `emergency_phone`, `commission_rate_bps`, `max_unpaid_cash_rides`, `ngo_80g_registration_number`, and `ngo_pan`.
 

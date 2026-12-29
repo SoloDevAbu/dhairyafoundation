@@ -100,10 +100,17 @@ export function SiteHeader() {
   const router = useRouter()
   const session = useHeaderAccount()
 
-  async function handleSignOut() {
+  async function handleSignOut(where: "this-device" | "all-devices") {
     setOpen(false)
-    await createClient().auth.signOut()
-    router.push("/")
+    const { auth } = createClient()
+    let target = "/"
+    if (where === "all-devices") {
+      const { error } = await auth.signOut({ scope: "global" })
+      if (error) target = "/login?error=signout"
+    }
+    // Also the fallback when the server could not be reached.
+    await auth.signOut({ scope: "local" })
+    router.push(target)
     router.refresh()
   }
 
@@ -152,7 +159,7 @@ export function SiteHeader() {
             </span>
           </Link>
 
-          <ul className="hidden items-center gap-0.5 lg:flex">
+          <ul className="hidden items-center gap-0.5 xl:flex">
             {NAV_ITEMS.map((item) =>
               isNavGroup(item) ? (
                 <li key={item.label}>
@@ -205,7 +212,7 @@ export function SiteHeader() {
             <Button
               variant="ghost"
               size="icon-lg"
-              className="lg:hidden"
+              className="xl:hidden"
               aria-expanded={open}
               aria-controls="mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -223,7 +230,7 @@ export function SiteHeader() {
         <div
           id="mobile-nav"
           hidden={!open}
-          className="border-t bg-background lg:hidden"
+          className="border-t bg-background xl:hidden"
         >
           <ul className="mx-auto flex max-w-7xl flex-col px-4 py-3 sm:px-6">
             {NAV_ITEMS.map((item) =>
@@ -286,7 +293,7 @@ export function SiteHeader() {
                     variant="outline"
                     size="lg"
                     className="w-full"
-                    onClick={handleSignOut}
+                    onClick={() => handleSignOut("this-device")}
                   >
                     <IconLogout aria-hidden />
                     Sign Out

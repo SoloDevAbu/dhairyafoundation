@@ -1,11 +1,13 @@
 import * as Location from "expo-location"
 import { Leaf, Lock, MapPinOff, Sparkle } from "lucide-react-native"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Alert, AppState, Linking, Modal, Text, View } from "react-native"
+import { AppState, Linking, Modal, Text, View } from "react-native"
 import Animated, { SlideInDown } from "react-native-reanimated"
 
+import { AppAlertHost } from "@/components/common"
 import { Button, Input, PressableArea } from "@/components/ui"
 import { DEFAULT_CITY } from "@/features/auth/register-form"
+import { showAlert } from "@/lib/app-alert"
 import { fonts, motion, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -61,7 +63,7 @@ export function LocationPrompt({ role, onGranted, onManual }: Props) {
         await Location.requestForegroundPermissionsAsync()
       if (status !== "granted") {
         if (!canAskAgain) {
-          Alert.alert(
+          showAlert(
             "Location is blocked",
             "Turn on location for DHAIRYA HELPLINE in your phone's Settings.",
             [
@@ -78,7 +80,7 @@ export function LocationPrompt({ role, onGranted, onManual }: Props) {
           // Android shows its own "Turn on location" dialog.
           await Location.enableNetworkProviderAsync()
         } catch {
-          Alert.alert(
+          showAlert(
             "Turn on GPS",
             "Location permission is allowed, but your phone's GPS is off. Turn it on from the quick settings."
           )
@@ -87,7 +89,7 @@ export function LocationPrompt({ role, onGranted, onManual }: Props) {
       setVisible(false)
       onGranted?.()
     } catch {
-      Alert.alert("Couldn't turn on location", "Please try again.")
+      showAlert("Couldn't turn on location", "Please try again.")
     } finally {
       setLoading(false)
     }
@@ -193,6 +195,7 @@ export function LocationPrompt({ role, onGranted, onManual }: Props) {
           )}
         </Animated.View>
       </View>
+      <AppAlertHost />
     </Modal>
   )
 }

@@ -29,6 +29,8 @@ const LOGIN_IMAGE = {
 const LOGIN_ERRORS: Record<string, string> = {
   inactive: getErrorMessage("ACCOUNT_SUSPENDED"),
   profile: "We could not load your profile. Please sign in again.",
+  signout:
+    "You are signed out on this device, but we could not sign out your other devices. Sign in and try again.",
 }
 
 /**

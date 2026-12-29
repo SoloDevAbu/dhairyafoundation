@@ -8,7 +8,8 @@ import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
   title: "Annual CSR Reports",
-  description: "Upload and publish one CSR impact report PDF per financial year.",
+  description:
+    "Upload and publish one CSR impact report PDF per financial year.",
 }
 
 export default async function CsrReportsPage() {

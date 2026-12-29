@@ -21,6 +21,8 @@
 
 ## Progress Tracker
 
+> **Status 2026-12-27 — code written, signed-in check pending.** Pages use the V2 backend; web typecheck, lint, 104 tests and build pass. Added the same day: live updates on the request and booking pages (Realtime events only trigger a reload; 20 s polling stays as fallback, with a "paused" notice), date filters in India time, intake mode notice, every fare amount and fare change on the booking page, and "Ambulance Requests to Follow Up" on `/admin`. Not built: filtering the bookings board by driver. Items stay open until an admin walks through them on staging.
+
 - [ ] **Task W5.1:** Confirm V2 admin contracts on staging; update spec §3 and §8 with exact RPCs and payloads
 - [ ] **Task W5.2:** Sidebar "Ambulance" group + data loaders + status/tab helpers (request and booking) with unit tests
 - [ ] **Task W5.3:** `/admin/requests` monitor + request detail timeline, Realtime refetch

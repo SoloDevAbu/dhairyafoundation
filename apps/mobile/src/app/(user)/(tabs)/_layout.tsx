@@ -2,14 +2,12 @@ import { Tabs } from "expo-router"
 import {
   Ambulance,
   Droplet,
-  HandHeart,
   Route,
   Settings,
 } from "lucide-react-native"
 import { type ColorValue, View } from "react-native"
 
 import { useBooking } from "@/features/booking/booking-context"
-import { MOCK_DONOR_ALERTS } from "@/features/blood/mock-donor-alerts"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
@@ -60,14 +58,8 @@ export default function UserTabsLayout() {
       />
       <Tabs.Screen
         name="donate"
-        options={{
-          title: "Donate",
-          tabBarIcon: ({ color, size }) => (
-            <HandHeart size={size} color={color} />
-          ),
-          tabBarBadge: MOCK_DONOR_ALERTS.length || undefined,
-          tabBarBadgeStyle: styles.badge,
-        }}
+        // Sample data only: donating lives on the website (W-ADR-004).
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="trip"
@@ -97,12 +89,6 @@ const useStyles = makeStyles((colors) => ({
     borderTopColor: colors.border,
   },
   label: { fontFamily: fonts.bodySemi, fontSize: 12 },
-  badge: {
-    backgroundColor: colors.primary,
-    color: colors.primaryForeground,
-    fontFamily: fonts.bodySemi,
-    fontSize: 11,
-  },
   dot: {
     position: "absolute",
     top: -2,
