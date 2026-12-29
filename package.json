@@ -14,6 +14,7 @@
     "db:types": "node supabase/scripts/gen-db-types.mjs",
     "backend:typecheck": "node supabase/scripts/verify-backend.mjs --typecheck-only",
     "backend:test:unit": "node supabase/scripts/verify-backend.mjs --unit-only",
+    "backend:test:providers": "deno test --allow-env --deny-net --config supabase/functions/deno.json supabase/tests/unit/razorpay_idempotency.test.ts supabase/tests/unit/fcm_sms_notifications.test.ts supabase/tests/unit/v2_notifications.test.ts",
     "backend:test:integration": "node supabase/scripts/run-integration-tests.mjs",
     "backend:verify": "node supabase/scripts/verify-backend.mjs"
   },

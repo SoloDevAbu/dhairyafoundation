@@ -35,6 +35,8 @@ async function applied() {
 }
 const start = await applied()
 console.log(start, "applied,", files.length - start, "pending")
+if (process.argv.includes("--check") && start !== files.length)
+  throw Error("Pending migrations detected. Deploy before verification.")
 for (const [i, file] of files.entries()) {
   if (i < start) continue
   console.log(file)
