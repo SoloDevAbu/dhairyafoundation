@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { activityText, istMonthStart } from "../dashboard-meta"
+import { activityText } from "../audit-meta"
+import { istMonthStart } from "../dashboard-meta"
 
 describe("dashboard helpers", () => {
   it("starts the month at midnight in India", () => {

@@ -4,7 +4,8 @@ import type { Kpi, StatusCount } from "@/lib/admin-dashboard-content"
 import { createClient } from "@/lib/supabase/server"
 
 import { countAidApplications, listAidApplications } from "./aid"
-import { activityText, istMonthStart, type ActivityRow } from "./dashboard-meta"
+import { activityText } from "./audit-meta"
+import { istMonthStart, type ActivityRow } from "./dashboard-meta"
 import { formatPaise } from "./rider-meta"
 
 /** The parts of `admin_get_dashboard_stats` the dashboard shows. */

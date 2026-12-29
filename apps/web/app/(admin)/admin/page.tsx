@@ -76,7 +76,14 @@ export default async function AdminDashboardPage() {
           >
             <UrgentBloodRequestList items={urgentRequests} />
           </DashboardCard>
-          <DashboardCard title="Recent Activity">
+          <DashboardCard
+            title="Recent Activity"
+            action={
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/audit-logs">View All</Link>
+              </Button>
+            }
+          >
             <ActivityFeed items={activity} />
           </DashboardCard>
         </div>

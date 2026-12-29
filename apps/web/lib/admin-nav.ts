@@ -170,8 +170,8 @@ export const ADMIN_SYSTEM_NAV: AdminNavItem[] = [
   { label: "Reports & Analytics", icon: IconChartBar },
   { label: "Support Tickets", icon: IconHeadset },
   { label: "Roles & Permissions", icon: IconShieldLock },
-  { label: "Activity Logs", icon: IconHistory },
-  { label: "Settings", icon: IconSettings },
+  { label: "Activity Logs", icon: IconHistory, href: "/admin/audit-logs" },
+  { label: "Settings", icon: IconSettings, href: "/admin/settings" },
 ]
 
 const UUID_RE =
