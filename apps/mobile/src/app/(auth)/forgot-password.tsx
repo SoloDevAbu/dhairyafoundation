@@ -18,6 +18,7 @@ import {
 } from "@/components/ui"
 import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
+import { saveRole } from "@/features/auth/saved-role"
 import { fonts } from "@/lib/theme"
 import { makeStyles } from "@/lib/theme-provider"
 import { requestPasswordReset, resetPassword } from "@/services/auth"
@@ -108,10 +109,9 @@ export default function ForgotPasswordScreen() {
       setFormError(result.error)
       return
     }
-    const route = homeRouteFor(
-      await refresh(),
-      role === "rider" ? "rider" : "user"
-    )
+    const chosen = role === "rider" ? "rider" : "user"
+    await saveRole(chosen)
+    const route = homeRouteFor(await refresh(), chosen)
     setLoading(false)
     if (router.canDismiss()) router.dismissAll()
     router.replace(route)

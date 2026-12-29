@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
+import { loadRole } from "@/features/auth/saved-role"
 import { EcgLine } from "@/features/splash/ecg-line"
 import { HealthSatellites } from "@/features/splash/health-satellites"
 import { SplashBackdrop } from "@/features/splash/splash-backdrop"
@@ -35,10 +36,20 @@ export default function SplashScreen() {
 
   const logoSize = Math.round(Math.min(Math.max(width * 0.3, 96), 140))
 
-  // Same navigation as before: a saved session goes straight in, else Login.
+  // A saved session goes straight in, on the side it signed in to; else Login.
   useEffect(() => {
     if (!animationDone || status === "loading") return
-    router.replace(status === "signed-in" ? homeRouteFor(context) : "/login")
+    if (status === "signed-out") {
+      router.replace("/login")
+      return
+    }
+    let active = true
+    void loadRole().then((role) => {
+      if (active) router.replace(homeRouteFor(context, role))
+    })
+    return () => {
+      active = false
+    }
   }, [animationDone, status, context])
 
   useEffect(() => {

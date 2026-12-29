@@ -9,6 +9,7 @@ import { Button, Card, Input, PressableArea } from "@/components/ui"
 import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
 import { type Role, RolePicker } from "@/features/auth/role-picker"
+import { saveRole } from "@/features/auth/saved-role"
 import { fonts } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 import { signInWithEmail } from "@/services/auth"
@@ -107,6 +108,7 @@ function EmailForm({ role }: { role: Role }) {
       setFormError(result.error)
       return
     }
+    await saveRole(role)
     const route = homeRouteFor(await refresh(), role)
     setLoading(false)
     router.replace(route)

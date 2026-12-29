@@ -122,6 +122,7 @@ V2 rules: [product requirements](product-requirements.md). The V1 bullets under 
     - User / Donor: blood group (8 chips, used for nearby SMS alerts).
     - Ambulance Driver: vehicle number and driving licence number (no ambulance type choice); documents are uploaded after sign-up for admin verification.
     - Validation reuses `@workspace/shared` schemas; submit goes to OTP verify. A new Ambulance Driver then goes to **Upload Documents** (not Duty).
+  - **User or Driver at sign-in:** the choice on Login decides the first screen (`features/auth/home-route.ts`). "User" opens booking even for an approved driver's account; "Driver" opens Duty, verification or the application. The choice is saved on the phone (`saved-role.ts`) for the next app start. To change side, sign out and sign in again.
   - **Driver onboarding** (`src/app/(onboarding)/`, its own Stack outside `(rider)`; `features/rider/application-context.tsx`, always read from the server):
     - **Driver Application** (`rider-documents.tsx`): details (mobile, licence number, service city, rate), ambulance (number, model, type, facilities), two public photos (driver, ambulance) and five private documents. Uploads and the ambulance are saved on the server at once; one Submit sends everything. Locked while the NGO checks it.
     - **Verification Status** (`rider-verification.tsx`): Under review · Action needed (with reasons per item) · Approved · Suspended. Approved drivers open it from Settings → My Application.

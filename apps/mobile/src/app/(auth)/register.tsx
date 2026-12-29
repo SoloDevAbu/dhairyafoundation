@@ -13,6 +13,7 @@ import {
 } from "@/components/ui"
 import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
+import { saveRole } from "@/features/auth/saved-role"
 import { JoinAsPicker } from "@/features/auth/join-as-picker"
 import {
   type RegisterErrors,
@@ -89,6 +90,7 @@ export default function RegisterScreen() {
       )
       return
     }
+    await saveRole(values.role)
     const route = homeRouteFor(await refresh(), values.role)
     setLoading(false)
     router.replace(route)

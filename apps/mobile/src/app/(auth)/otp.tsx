@@ -14,6 +14,7 @@ import { useAuth } from "@/features/auth/auth-context"
 import { homeRouteFor } from "@/features/auth/home-route"
 import { OtpCells } from "@/features/auth/otp-cells"
 import type { Role } from "@/features/auth/role-picker"
+import { saveRole } from "@/features/auth/saved-role"
 import { showAlert } from "@/lib/app-alert"
 import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
@@ -52,10 +53,9 @@ export default function OtpScreen() {
       setError(result.error)
       return
     }
-    const route = homeRouteFor(
-      await refresh(),
-      role === "rider" ? "rider" : ("user" satisfies Role)
-    )
+    const chosen: Role = role === "rider" ? "rider" : "user"
+    await saveRole(chosen)
+    const route = homeRouteFor(await refresh(), chosen)
     setLoading(false)
     router.replace(route)
   }
