@@ -1,5 +1,5 @@
 import { getOptionalEnv } from "../_shared/env.ts";
-import { parsePgError } from "../_shared/errors.ts";
+import { AppError, parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
 import {
   type BroadcastBloodAlertSummary,
@@ -29,7 +29,7 @@ async function resolveOptionalActorId(req: Request): Promise<string | null> {
   const userClient = createUserClient(req);
   const { data, error } = await userClient.auth.getUser(token);
   if (error || !data.user) {
-    return null;
+    throw new AppError("AUTH_REQUIRED", "Invalid or expired session.");
   }
 
   return data.user.id;
@@ -39,8 +39,6 @@ Deno.serve(
   createEdgeHandler({
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
-      await verifyTurnstileToken(req);
-
       const serviceClient = createServiceClient();
       const clientIp = extractClientIp(req);
       const parsedIpLimit = Number(
@@ -60,6 +58,24 @@ Deno.serve(
         windowSeconds: 900,
       });
 
+      const actorId = await resolveOptionalActorId(req);
+      if (actorId === null) {
+        await verifyTurnstileToken(req);
+      } else {
+        const { data, error } = await serviceClient.from("profiles")
+          .select("account_status").eq("id", actorId).maybeSingle();
+        if (error) throw parsePgError(error);
+        if (data?.account_status !== "active") {
+          throw new AppError("FORBIDDEN", "An active account is required.");
+        }
+        await enforceRateLimit(serviceClient, {
+          scope: "public-blood-request:account",
+          identifier: actorId,
+          maxRequests: 5,
+          windowSeconds: 3600,
+        });
+      }
+
       const input = await parseJsonBody(req, publicBloodRequestSchema);
 
       await enforceRateLimit(serviceClient, {
@@ -68,8 +84,6 @@ Deno.serve(
         maxRequests: 3,
         windowSeconds: 3600,
       });
-
-      const actorId = await resolveOptionalActorId(req);
 
       const { data: inserted, error: insertErr } = await serviceClient
         .from("blood_requests")
