@@ -406,6 +406,65 @@ export type Database = {
           },
         ]
       }
+      blood_donor_responses: {
+        Row: {
+          blood_request_id: string
+          created_at: string
+          donor_id: string
+          id: string
+          responded_at: string
+          status: string
+          updated_at: string
+          user_id: string
+          withdrawn_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          blood_request_id: string
+          created_at?: string
+          donor_id: string
+          id?: string
+          responded_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          blood_request_id?: string
+          created_at?: string
+          donor_id?: string
+          id?: string
+          responded_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "blood_donor_responses_blood_request_id_fkey"
+            columns: ["blood_request_id"]
+            isOneToOne: false
+            referencedRelation: "blood_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blood_donor_responses_donor_id_fkey"
+            columns: ["donor_id"]
+            isOneToOne: false
+            referencedRelation: "blood_donors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blood_donor_responses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blood_donors: {
         Row: {
           age: number | null
@@ -1025,6 +1084,72 @@ export type Database = {
           },
         ]
       }
+      camps: {
+        Row: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          city: string
+          created_at?: string
+          created_by?: string | null
+          date: string
+          description?: string | null
+          end_time: string
+          featured?: boolean
+          id?: string
+          kind: string
+          name: string
+          partner: string
+          published?: boolean
+          slots_total: number
+          start_time: string
+          updated_at?: string
+          venue: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          created_by?: string | null
+          date?: string
+          description?: string | null
+          end_time?: string
+          featured?: boolean
+          id?: string
+          kind?: string
+          name?: string
+          partner?: string
+          published?: boolean
+          slots_total?: number
+          start_time?: string
+          updated_at?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camps_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       complaints: {
         Row: {
           against_rider_id: string | null
@@ -1151,6 +1276,72 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "contact_enquiries_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      csr_requests: {
+        Row: {
+          admin_notes: string | null
+          amount_paise: number
+          bank_reference: string | null
+          company_name: string
+          contact_person: string
+          created_at: string
+          email: string
+          handled_by: string | null
+          id: string
+          message: string | null
+          phone: string
+          received_amount_paise: number | null
+          received_on: string | null
+          reference: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string | null
+          amount_paise: number
+          bank_reference?: string | null
+          company_name: string
+          contact_person: string
+          created_at?: string
+          email: string
+          handled_by?: string | null
+          id?: string
+          message?: string | null
+          phone: string
+          received_amount_paise?: number | null
+          received_on?: string | null
+          reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string | null
+          amount_paise?: number
+          bank_reference?: string | null
+          company_name?: string
+          contact_person?: string
+          created_at?: string
+          email?: string
+          handled_by?: string | null
+          id?: string
+          message?: string | null
+          phone?: string
+          received_amount_paise?: number | null
+          received_on?: string | null
+          reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "csr_requests_handled_by_fkey"
             columns: ["handled_by"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -1830,6 +2021,215 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      medical_aid_applications: {
+        Row: {
+          address: string
+          admission_status: string
+          alt_phone: string | null
+          amount_requested_paise: number
+          applicant_name: string
+          approved_amount_paise: number | null
+          bank_reference: string | null
+          checklist: NonNullable<Json>
+          city: string
+          consent_at: string
+          created_at: string
+          decision: string | null
+          decision_notes: string | null
+          diagnosis: string
+          email: string | null
+          estimated_cost_paise: number
+          family_members: number
+          hospital_accepts_transfer: boolean
+          hospital_city: string
+          hospital_name: string
+          id: string
+          information_true: boolean
+          monthly_income_paise: number
+          other_support: string | null
+          paid_amount_paise: number | null
+          paid_on: string | null
+          patient_age: number
+          patient_gender: string
+          patient_name: string
+          phone: string
+          reference: string
+          relation: string
+          status: string
+          treating_doctor: string
+          updated_at: string
+          urgency: string
+          user_id: string | null
+          verification_consent: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          admission_status: string
+          alt_phone?: string | null
+          amount_requested_paise: number
+          applicant_name: string
+          approved_amount_paise?: number | null
+          bank_reference?: string | null
+          checklist?: NonNullable<Json>
+          city: string
+          consent_at?: string
+          created_at?: string
+          decision?: string | null
+          decision_notes?: string | null
+          diagnosis: string
+          email?: string | null
+          estimated_cost_paise: number
+          family_members: number
+          hospital_accepts_transfer: boolean
+          hospital_city: string
+          hospital_name: string
+          id?: string
+          information_true: boolean
+          monthly_income_paise: number
+          other_support?: string | null
+          paid_amount_paise?: number | null
+          paid_on?: string | null
+          patient_age: number
+          patient_gender: string
+          patient_name: string
+          phone: string
+          reference: string
+          relation: string
+          status?: string
+          treating_doctor: string
+          updated_at?: string
+          urgency?: string
+          user_id?: string | null
+          verification_consent: boolean
+        }
+        Update: {
+          address?: string
+          admission_status?: string
+          alt_phone?: string | null
+          amount_requested_paise?: number
+          applicant_name?: string
+          approved_amount_paise?: number | null
+          bank_reference?: string | null
+          checklist?: NonNullable<Json>
+          city?: string
+          consent_at?: string
+          created_at?: string
+          decision?: string | null
+          decision_notes?: string | null
+          diagnosis?: string
+          email?: string | null
+          estimated_cost_paise?: number
+          family_members?: number
+          hospital_accepts_transfer?: boolean
+          hospital_city?: string
+          hospital_name?: string
+          id?: string
+          information_true?: boolean
+          monthly_income_paise?: number
+          other_support?: string | null
+          paid_amount_paise?: number | null
+          paid_on?: string | null
+          patient_age?: number
+          patient_gender?: string
+          patient_name?: string
+          phone?: string
+          reference?: string
+          relation?: string
+          status?: string
+          treating_doctor?: string
+          updated_at?: string
+          urgency?: string
+          user_id?: string | null
+          verification_consent?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medical_aid_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      medical_aid_documents: {
+        Row: {
+          application_id: string
+          created_at: string
+          expires_at: string | null
+          file_name: string
+          id: string
+          kind: string
+          mime_type: string
+          replacement_hash: string | null
+          replaces_id: string | null
+          size_bytes: number
+          status: string
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_id: string
+          created_at?: string
+          expires_at?: string | null
+          file_name: string
+          id?: string
+          kind: string
+          mime_type: string
+          replacement_hash?: string | null
+          replaces_id?: string | null
+          size_bytes: number
+          status?: string
+          storage_path: string
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          expires_at?: string | null
+          file_name?: string
+          id?: string
+          kind?: string
+          mime_type?: string
+          replacement_hash?: string | null
+          replaces_id?: string | null
+          size_bytes?: number
+          status?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medical_aid_documents_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "medical_aid_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_aid_documents_replaces_id_fkey"
+            columns: ["replaces_id"]
+            isOneToOne: true
+            referencedRelation: "medical_aid_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      medical_aid_reference_counters: {
+        Row: {
+          last_number: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          last_number: number
+          year: number
+        }
+        Update: {
+          last_number?: number
+          year?: number
+        }
+        Relationships: []
       }
       notifications: {
         Row: {
@@ -2933,6 +3333,97 @@ export type Database = {
           },
         ]
       }
+      volunteer_applications: {
+        Row: {
+          admin_notes: string | null
+          availability: string
+          certificate_no: string | null
+          certificate_sent_at: string | null
+          city: string
+          consent: boolean
+          consent_at: string
+          created_at: string
+          date_of_birth: string
+          email: string
+          full_name: string
+          id: string
+          interests: string[]
+          motivation: string
+          occupation: string | null
+          phone: string
+          reference: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string | null
+          availability: string
+          certificate_no?: string | null
+          certificate_sent_at?: string | null
+          city: string
+          consent: boolean
+          consent_at?: string
+          created_at?: string
+          date_of_birth: string
+          email: string
+          full_name: string
+          id?: string
+          interests: string[]
+          motivation: string
+          occupation?: string | null
+          phone: string
+          reference?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          availability?: string
+          certificate_no?: string | null
+          certificate_sent_at?: string | null
+          city?: string
+          consent?: boolean
+          consent_at?: string
+          created_at?: string
+          date_of_birth?: string
+          email?: string
+          full_name?: string
+          id?: string
+          interests?: string[]
+          motivation?: string
+          occupation?: string | null
+          phone?: string
+          reference?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "volunteer_applications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "volunteer_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       webhook_events: {
         Row: {
           created_at: string
@@ -3029,6 +3520,60 @@ export type Database = {
       admin_assign_or_reassign_rider: {
         Args: { p_booking_id: string; p_reason: string; p_rider_id: string }
         Returns: Json
+      }
+      admin_create_camp: {
+        Args: { p_data: Json }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_delete_camp: {
+        Args: { p_id: string }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_get_dashboard_stats: {
         Args: { p_from_date?: string; p_to_date?: string }
@@ -3139,6 +3684,38 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_record_csr_payment: {
+        Args: {
+          p_bank_reference: string
+          p_id: string
+          p_received_amount_paise: number
+          p_received_on: string
+        }
+        Returns: {
+          admin_notes: string | null
+          amount_paise: number
+          bank_reference: string | null
+          company_name: string
+          contact_person: string
+          created_at: string
+          email: string
+          handled_by: string | null
+          id: string
+          message: string | null
+          phone: string
+          received_amount_paise: number | null
+          received_on: string | null
+          reference: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "csr_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_record_no_show: {
         Args: {
           p_booking_id: string
@@ -3163,6 +3740,10 @@ export type Database = {
         Args: { p_application_id: string; p_decisions: Json; p_reason?: string }
         Returns: Json
       }
+      admin_review_medical_aid: {
+        Args: { p_action: string; p_data?: Json; p_id: string }
+        Returns: Json
+      }
       admin_review_rider_application: {
         Args: {
           p_application_id: string
@@ -3171,6 +3752,39 @@ export type Database = {
           p_reason?: string
         }
         Returns: Json
+      }
+      admin_review_volunteer_application: {
+        Args: { p_id: string; p_notes?: string; p_status: string }
+        Returns: {
+          admin_notes: string | null
+          availability: string
+          certificate_no: string | null
+          certificate_sent_at: string | null
+          city: string
+          consent: boolean
+          consent_at: string
+          created_at: string
+          date_of_birth: string
+          email: string
+          full_name: string
+          id: string
+          interests: string[]
+          motivation: string
+          occupation: string | null
+          phone: string
+          reference: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "volunteer_applications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_search_blood_donors: {
         Args: {
@@ -3183,6 +3797,60 @@ export type Database = {
           p_page_size?: number
         }
         Returns: Json
+      }
+      admin_set_camp_publication: {
+        Args: { p_id: string; p_published: boolean }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_set_featured_camp: {
+        Args: { p_id: string }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_set_rider_status: {
         Args: {
@@ -3218,6 +3886,33 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_update_camp: {
+        Args: { p_data: Json; p_id: string }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_update_complaint: {
         Args: {
           p_assigned_to?: string
@@ -3231,9 +3926,69 @@ export type Database = {
         Args: { p_enquiry_id: string; p_status: string }
         Returns: Json
       }
+      admin_update_csr_request: {
+        Args: { p_id: string; p_notes?: string; p_status: string }
+        Returns: {
+          admin_notes: string | null
+          amount_paise: number
+          bank_reference: string | null
+          company_name: string
+          contact_person: string
+          created_at: string
+          email: string
+          handled_by: string | null
+          id: string
+          message: string | null
+          phone: string
+          received_amount_paise: number | null
+          received_on: string | null
+          reference: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "csr_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_update_service_settings: {
         Args: { p_payload: Json }
         Returns: Json
+      }
+      admin_update_volunteer_notes: {
+        Args: { p_id: string; p_notes: string }
+        Returns: {
+          admin_notes: string | null
+          availability: string
+          certificate_no: string | null
+          certificate_sent_at: string | null
+          city: string
+          consent: boolean
+          consent_at: string
+          created_at: string
+          date_of_birth: string
+          email: string
+          full_name: string
+          id: string
+          interests: string[]
+          motivation: string
+          occupation: string | null
+          phone: string
+          reference: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "volunteer_applications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_verify_rider_document: {
         Args: {
@@ -3364,6 +4119,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_csr_request: { Args: { p_data: Json }; Returns: Json }
+      create_medical_aid_application: {
+        Args: { p_documents: Json; p_form: Json; p_user_id: string }
+        Returns: Json
+      }
+      create_volunteer_application: {
+        Args: { p_data: Json; p_user_id?: string }
+        Returns: Json
+      }
       deactivate_device_token: { Args: { p_fcm_token: string }; Returns: Json }
       dispatch_due_booking_notifications_cron: {
         Args: Record<PropertyKey, never>
@@ -3424,6 +4188,14 @@ export type Database = {
           p_to_date?: string
         }
         Returns: Json
+      }
+      get_blood_request_responses: {
+        Args: { p_request_id: string }
+        Returns: {
+          donor_name: string
+          responded_at: string
+          response_id: string
+        }[]
       }
       get_donation_receipt: {
         Args: { p_donation_id: string; p_razorpay_order_id: string }
@@ -3588,6 +4360,15 @@ export type Database = {
         }
         Returns: Json
       }
+      replace_medical_aid_document: {
+        Args: {
+          p_file: Json
+          p_phone: string
+          p_reference: string
+          p_token: string
+        }
+        Returns: undefined
+      }
       request_fare_change: {
         Args: {
           p_booking_id: string
@@ -3622,6 +4403,10 @@ export type Database = {
           p_decision: Database["public"]["Enums"]["fare_change_status"]
           p_request_id: string
         }
+        Returns: Json
+      }
+      respond_to_blood_request: {
+        Args: { p_request_id: string }
         Returns: Json
       }
       set_driver_schedule: {
@@ -3782,6 +4567,10 @@ export type Database = {
         }
         Returns: Json
       }
+      withdraw_blood_donor_response: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
       withdraw_response: {
         Args: {
           p_idempotency_key?: string
@@ -3803,6 +4592,33 @@ export type Database = {
           p_request_id?: string
         }
         Returns: string
+      }
+      write_camp: {
+        Args: { p_action: string; p_data: Json; p_id: string }
+        Returns: {
+          city: string
+          created_at: string
+          created_by: string | null
+          date: string
+          description: string | null
+          end_time: string
+          featured: boolean
+          id: string
+          kind: string
+          name: string
+          partner: string
+          published: boolean
+          slots_total: number
+          start_time: string
+          updated_at: string
+          venue: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "camps"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {
