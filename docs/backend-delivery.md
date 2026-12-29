@@ -39,3 +39,9 @@ Run `pnpm backend:test:providers` with Deno 2 on PATH. After dependency resoluti
 ### Repeat verification
 
 On a proxy-based Node 24 cloud runner set `NODE_USE_ENV_PROXY=1` for hosted health requests. After a successful deployment, `pnpm backend:verify --already-deployed` checks migration versions, skips deployment and runs health, type generation, lint, type checks, unit and hosted integration tests. It still creates fixtures and updates development settings temporarily. Run suites serially. Confirm function deployment separately before using this mode.
+
+### Development verification record
+
+The B01–B15 deployment matched 63 migration versions and all 31 expected active functions. The seven new tables have RLS and no direct client insert, update or delete grants. Shared lint and type checks passed, along with 107 shared tests and 37 Deno unit tests (including 13 offline provider tests).
+
+The hosted suite passed 23 tests with 98 steps and failed one community test. Repeated manual runs had already used the IP budget. The sixth application returned HTTP 429 before the expected duplicate HTTP 409. The unchanged community test passed after the window reset. Allow a fresh 15-minute window before repeating public intake tests on the same IP. The additional guest aid multipart, private download denial and tracking test passed separately.
