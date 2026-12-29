@@ -273,6 +273,37 @@ Deno.test("Phase 3: Auth provisioning, sync, session context, profile PATCH, ava
       assertEquals(ctxWithRider.rider?.last_commission_settled_at, null);
     });
 
+    await t.step("B02 preferences and revision-safe driver unblock", async () => {
+      const { error } = await userB.client.rpc("update_my_profile", {
+        p_city: "Silchar", p_emergency_contact_phone: "+919000000003",
+        p_ride_updates_enabled: false,
+      });
+      assertEquals(error, null);
+      const { data: blocked, error: blockError } = await userB.client.rpc(
+        "block_driver_availability", {
+          p_start_at: new Date(Date.now() + 86400000).toISOString(),
+          p_end_at: new Date(Date.now() + 172800000).toISOString(),
+          p_revision: 1,
+        },
+      );
+      assertEquals(blockError, null);
+      createdRiderIds.push(blocked.rider_id);
+      const { data: ctx } = await userB.client.rpc("get_my_session_context");
+      assertEquals(ctx.profile.city, "Silchar");
+      assertEquals(ctx.profile.ride_updates_enabled, false);
+      assertEquals(ctx.rider.vehicle_number, null);
+      assertEquals(ctx.rider.vehicle_type, null);
+      const args = { p_exception_id: blocked.exception.id, p_revision: 1 };
+      const rpc = "unblock_driver_availability";
+      assertExists((await userA.client.rpc(rpc, args)).error);
+      const stale = await userB.client.rpc(rpc, args);
+      assertStringIncludes(stale.error?.message ?? "", "STALE_REVISION");
+      const undone = await userB.client.rpc(rpc, { ...args, p_revision: 2 });
+      assertEquals(undone.error, null);
+      assertEquals(undone.data.schedule_revision, 3);
+      assertExists((await userB.client.rpc(rpc, { ...args, p_revision: 3 })).error);
+    });
+
     await t.step("Self-service profiles PATCH updates safe columns and blocks protected columns", async () => {
       const { error: safeErr } = await userA.client
         .from("profiles")
