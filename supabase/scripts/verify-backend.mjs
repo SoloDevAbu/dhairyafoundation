@@ -200,17 +200,22 @@ async function main() {
   }
 
   const hosted = isHostedSupabaseMode(argv);
+  if (args.has("--https") && !hosted) throw Error("--https requires a hosted project");
   if (hosted) {
     loadSupabaseEnvFiles();
-    runStep("Push pending migrations & seed to hosted Supabase", "pnpm", [
-      "exec",
-      "supabase",
-      "db",
-      "push",
-      "--remote",
-      "--include-seed",
-      "--yes",
-    ]);
+    if (argv.includes("--https")) {
+      runStep("Apply migrations over HTTPS without reseeding", "node", ["--use-env-proxy", "supabase/scripts/https-migrations.mjs", "--apply"]);
+    } else {
+      runStep("Push pending migrations & seed to hosted Supabase", "pnpm", [
+        "exec",
+        "supabase",
+        "db",
+        "push",
+        "--remote",
+        "--include-seed",
+        "--yes",
+      ]);
+    }
     deployHostedEdgeFunctions();
     await verifyHostedHealthAndRbac();
   } else {
