@@ -8,18 +8,11 @@ import { DashboardCard } from "../dashboard-card"
 
 type CaseChecklistProps = {
   items: ChecklistItem[]
-  /** Locked once the committee has decided. */
+  /** Open only while the case is under verification. */
   locked: boolean
   pending: boolean
   onToggle: (item: ChecklistItem, done: boolean) => void
 }
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  })
 
 export function CaseChecklist({
   items,
@@ -34,8 +27,8 @@ export function CaseChecklist({
       title="Verification Checklist"
       description={
         locked
-          ? "Locked: the committee has decided this case."
-          : "Ticking the first item moves the case to Under verification."
+          ? "Open only while the case is under verification."
+          : "Check the documents first: reviewing a document clears these ticks."
       }
       action={
         <span className="font-mono text-xs font-semibold text-muted-foreground">
@@ -70,12 +63,6 @@ export function CaseChecklist({
                   >
                     {item.label}
                   </Label>
-                  {item.done && item.at ? (
-                    <span className="text-xs text-muted-foreground">
-                      {item.by ? `${item.by} · ` : ""}
-                      {when(item.at)}
-                    </span>
-                  ) : null}
                 </div>
               </li>
             )

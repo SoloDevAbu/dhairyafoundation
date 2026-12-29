@@ -4,7 +4,7 @@ import * as React from "react"
 
 import {
   CAMP_KINDS,
-  campSchema,
+  campFormSchema,
   type CampData,
   type CampKind,
 } from "@workspace/shared/schemas"
@@ -102,7 +102,7 @@ export function CampFormSheet({
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const result = campSchema.safeParse(values)
+    const result = campFormSchema.safeParse(values)
     if (!result.success) {
       const next: Errors = {}
       for (const issue of result.error.issues) {

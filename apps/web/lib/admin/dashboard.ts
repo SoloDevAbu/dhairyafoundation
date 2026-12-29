@@ -142,18 +142,18 @@ export async function getFinanceTotals() {
   }
 }
 
-/** Aid pipeline counts and the waiting critical cases. Null when unavailable. */
+/** Aid pipeline counts and the waiting urgent cases. Null when unavailable. */
 export async function getAidOverview() {
-  const [counts, critical] = await Promise.all([
+  const [counts, urgent] = await Promise.all([
     countAidApplications(),
     listAidApplications({
       filter: "active",
       query: "",
-      urgency: "critical",
+      urgency: "urgent",
       page: 1,
     }),
   ])
-  if (!counts || "error" in critical) return null
+  if (!counts || "error" in urgent) return null
   const statuses: StatusCount[] = [
     { label: "New", count: counts.new, tone: "primary" },
     {
@@ -168,7 +168,7 @@ export async function getAidOverview() {
     },
     { label: "Approved, to pay", count: counts.to_pay, tone: "success" },
   ]
-  return { statuses, critical: critical.rows.slice(0, 5) }
+  return { statuses, urgent: urgent.rows.slice(0, 5) }
 }
 
 /** Latest entries of the audit log, newest first. Null when unavailable. */

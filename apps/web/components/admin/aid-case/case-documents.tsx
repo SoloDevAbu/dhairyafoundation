@@ -18,30 +18,62 @@ import { DashboardCard } from "../dashboard-card"
 import { TonePill } from "../tone-pill"
 
 export function CaseDocuments({
+  caseId,
   reference,
   documents,
+  open,
 }: {
+  caseId: string
   reference: string
   documents: CaseDocument[]
+  /** Documents can be reviewed only while the case is under verification. */
+  open: boolean
 }) {
+  const [code, setCode] = React.useState<{ name: string; value: string }>()
   const [pending, start] = React.useTransition()
 
-  const review = (doc: CaseDocument, status: CaseDocument["status"]) =>
+  const review = (doc: CaseDocument, status: "verified" | "rejected") =>
     start(async () => {
       const result = await reviewAidDocument({
+        id: caseId,
         documentId: doc.id,
         reference,
         status,
       })
-      if ("error" in result) toast.error(result.error)
-      else toast.success(`${doc.name}: ${DOCUMENT_STATUS_META[status].label}`)
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      setCode(
+        result.replacementCode
+          ? { name: doc.name, value: result.replacementCode }
+          : undefined
+      )
+      toast.success(`${doc.name}: ${DOCUMENT_STATUS_META[status].label}`)
     })
 
   return (
     <DashboardCard
       title="Uploaded Documents"
-      description="Links open a private copy that expires in 10 minutes."
+      description={
+        open
+          ? "Links open a private copy that expires in 10 minutes."
+          : "Documents can be reviewed only while the case is under verification."
+      }
     >
+      {code ? (
+        <div
+          role="status"
+          className="mb-4 grid gap-1 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm"
+        >
+          <p className="font-semibold">Replacement code for {code.name}</p>
+          <p className="font-mono break-all select-all">{code.value}</p>
+          <p className="text-muted-foreground">
+            Shown only once and valid for 1 hour. Share it privately with the
+            applicant on their registered number.
+          </p>
+        </div>
+      ) : null}
       {documents.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents uploaded.</p>
       ) : (
@@ -85,7 +117,7 @@ export function CaseDocuments({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={pending || d.status === "verified"}
+                    disabled={pending || !open || d.status !== "pending"}
                     onClick={() => review(d, "verified")}
                     aria-label={`Mark ${d.name} verified`}
                   >
@@ -96,12 +128,16 @@ export function CaseDocuments({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={pending || d.status === "rejected"}
+                    disabled={
+                      pending ||
+                      !open ||
+                      !["pending", "rejected"].includes(d.status)
+                    }
                     onClick={() => review(d, "rejected")}
                     aria-label={`Ask to re-upload ${d.name}`}
                   >
                     <IconX data-icon="inline-start" aria-hidden />
-                    Reject
+                    {d.status === "rejected" ? "New code" : "Reject"}
                   </Button>
                 </div>
               </li>

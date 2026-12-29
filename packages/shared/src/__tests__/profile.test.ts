@@ -84,6 +84,9 @@ describe("sessionContextSchema", () => {
       account_status: "active" as const,
       status_reason: null,
       blood_alert_opt_in: true,
+      city: null,
+      emergency_contact_phone: null,
+      ride_updates_enabled: true,
       created_at: "2026-12-08T00:00:00Z",
       updated_at: "2026-12-08T00:00:00Z",
     }
@@ -113,6 +116,26 @@ describe("sessionContextSchema", () => {
           last_commission_settled_at: "2026-12-10T00:00:00Z",
           vehicle_number: "AS11AB1234",
           vehicle_type: "basic_life_support",
+        },
+      }).success,
+    ).toBe(true)
+
+    expect(
+      sessionContextSchema.safeParse({
+        profile: baseProfile,
+        account_status: "active",
+        role: "user",
+        rider: {
+          id: VALID_UUID,
+          approval_status: "pending",
+          is_online: false,
+          unpaid_cash_rides_count: 2,
+          commission_due_paise: 600,
+          online_earnings_payable_paise: 14700,
+          is_dues_blocked: false,
+          last_commission_settled_at: "2026-12-10T00:00:00Z",
+          vehicle_number: null,
+          vehicle_type: null,
         },
       }).success,
     ).toBe(true)

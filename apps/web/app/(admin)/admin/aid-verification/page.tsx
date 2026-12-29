@@ -78,7 +78,7 @@ export default async function VerificationQueuePage({
     VERIFICATION_FILTERS.map((f) => [f, matching.filter(TESTS[f]).length])
   ) as Record<VerificationFilter, number>
 
-  const critical = queue.filter((i) => i.urgency === "critical").length
+  const urgent = queue.filter((i) => i.urgency === "urgent").length
   const overdue = queue.filter((i) => daysSince(i.createdAt) >= 2).length
   const ready = queue.filter(TESTS.ready).length
 
@@ -100,11 +100,11 @@ export default async function VerificationQueuePage({
             iconTone: "primary",
           },
           {
-            label: "Critical",
-            value: String(critical),
-            note: critical ? "Verify these first" : "None right now",
-            noteTone: critical ? "primary" : "neutral",
-            valueTone: critical ? "primary" : undefined,
+            label: "Urgent",
+            value: String(urgent),
+            note: urgent ? "Verify these first" : "None right now",
+            noteTone: urgent ? "primary" : "neutral",
+            valueTone: urgent ? "primary" : undefined,
             icon: "asterisk",
             iconTone: "primary",
           },
@@ -119,7 +119,7 @@ export default async function VerificationQueuePage({
           {
             label: "Ready for committee",
             value: String(ready),
-            note: "All six checks done",
+            note: "All checks done",
             noteTone: "success",
             icon: "circle-check",
             iconTone: "success",

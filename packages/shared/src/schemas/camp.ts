@@ -6,7 +6,7 @@ export type CampKind = (typeof CAMP_KINDS)[number]
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** A blood donation camp or event, as created / edited by admins. */
-export const campSchema = z
+export const campFormSchema = z
   .object({
     kind: z.enum(CAMP_KINDS, "Choose camp or event."),
     name: z
@@ -53,5 +53,5 @@ export const campSchema = z
     message: "End time must be after the start time.",
   })
 
-export type CampInput = z.input<typeof campSchema>
-export type CampData = z.output<typeof campSchema>
+export type CampFormInput = z.input<typeof campFormSchema>
+export type CampData = z.output<typeof campFormSchema>

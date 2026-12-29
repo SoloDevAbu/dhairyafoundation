@@ -99,8 +99,8 @@ export default async function AdminDashboardPage() {
             <DashboardCard title="Applications by Status">
               <StatusCountList items={aid.statuses} />
             </DashboardCard>
-            <DashboardCard title="Critical Applications">
-              <CriticalAidList items={aid.critical} />
+            <DashboardCard title="Urgent Applications">
+              <CriticalAidList items={aid.urgent} />
             </DashboardCard>
           </div>
         ) : (

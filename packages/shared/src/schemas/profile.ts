@@ -33,12 +33,18 @@ export const profileUpdateSchema = z
       .nullable()
       .optional(),
     blood_alert_opt_in: z.boolean().optional(),
+    city: z.string().trim().min(2).max(120).nullable().optional(),
+    emergency_contact_phone: e164PhoneSchema.nullable().optional(),
+    ride_updates_enabled: z.boolean().optional(),
   })
   .strict()
   .refine(
     (data) =>
       data.full_name !== undefined ||
       data.avatar_url !== undefined ||
+      data.city !== undefined ||
+      data.emergency_contact_phone !== undefined ||
+      data.ride_updates_enabled !== undefined ||
       data.blood_alert_opt_in !== undefined,
     {
       message: "At least one editable profile field must be provided",
@@ -87,6 +93,9 @@ export const sessionProfileSummarySchema = z.object({
   account_status: z.enum(ACCOUNT_STATUSES),
   status_reason: z.string().nullable(),
   blood_alert_opt_in: z.boolean(),
+  city: z.string().nullable(),
+  emergency_contact_phone: e164PhoneSchema.nullable(),
+  ride_updates_enabled: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
 })
@@ -104,7 +113,6 @@ export const sessionRiderSummarySchema = z.object({
   online_earnings_payable_paise: z.number().int().min(0),
   is_dues_blocked: z.boolean(),
   last_commission_settled_at: z.string().nullable(),
-  // Null while a new driver is still filling the application (Phase 13 drafts).
   vehicle_number: z.string().nullable(),
   vehicle_type: z.string().nullable(),
 })

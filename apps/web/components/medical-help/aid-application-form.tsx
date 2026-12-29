@@ -24,9 +24,9 @@ import {
   aidHospitalSchema,
   aidPatientSchema,
   MEDICAL_AID_FILE_TYPES,
-  medicalAidApplicationSchema,
-  type MedicalAidApplication,
-  type PublicMedicalAidApplicationResponse,
+  medicalAidFormSchema,
+  type MedicalAidFormValues,
+  type MedicalAidApplicationInput,
 } from "@workspace/shared/schemas"
 import {
   Alert,
@@ -133,14 +133,20 @@ function validateDocuments(form: HTMLFormElement): Errors {
   return errors
 }
 
+type AidApplicationResponse = {
+  reference: string
+  status: string
+  created_at: string
+}
+
 /** Form values → `public-aid-application` payload (snake_case, rupees). */
-function toPayload(d: MedicalAidApplication) {
+function toPayload(d: MedicalAidFormValues): MedicalAidApplicationInput {
   return {
     applicant_name: d.applicantName,
     relation: d.relation,
     phone: d.phone,
-    alt_phone: d.altPhone ?? null,
-    email: d.email ?? null,
+    alt_phone: d.altPhone,
+    email: d.email,
     city: d.city,
     address: d.address,
     patient_name: d.patientName,
@@ -151,11 +157,14 @@ function toPayload(d: MedicalAidApplication) {
     hospital_name: d.hospitalName,
     hospital_city: d.hospitalCity,
     treating_doctor: d.treatingDoctor,
+    hospital_accepts_transfer: d.hospitalAcceptsTransfer,
+    information_true: d.declareTrue,
+    verification_consent: d.consentVerification,
     estimated_cost: d.estimatedCost,
     monthly_income: d.monthlyIncome,
     family_members: d.familyMembers,
     amount_requested: d.amountRequested,
-    other_support: d.otherSupport ?? null,
+    other_support: d.otherSupport,
   }
 }
 
@@ -194,8 +203,9 @@ export function AidApplicationForm() {
   const [pending, setPending] = React.useState(false)
   const [token, setToken] = React.useState<string | null>(null)
   const [widgetKey, setWidgetKey] = React.useState(0)
-  const [created, setCreated] =
-    React.useState<PublicMedicalAidApplicationResponse | null>(null)
+  const [created, setCreated] = React.useState<AidApplicationResponse | null>(
+    null
+  )
 
   const total = STEPS.length
   const current = STEPS[step]!
@@ -252,7 +262,7 @@ export function AidApplicationForm() {
         return
       }
     }
-    const result = medicalAidApplicationSchema.safeParse(
+    const result = medicalAidFormSchema.safeParse(
       readValues(event.currentTarget)
     )
     if (!result.success) {
@@ -285,15 +295,14 @@ export function AidApplicationForm() {
 
     setErrors({})
     setPending(true)
-    const response =
-      await callEdgeFunction<PublicMedicalAidApplicationResponse>(
-        "public-aid-application",
-        {
-          body,
-          turnstileToken: token,
-          accessToken: await getBrowserAccessToken(),
-        }
-      )
+    const response = await callEdgeFunction<AidApplicationResponse>(
+      "public-aid-application",
+      {
+        body,
+        turnstileToken: token,
+        accessToken: await getBrowserAccessToken(),
+      }
+    )
     setPending(false)
     // Turnstile tokens are single use: get a fresh one for any retry.
     setToken(null)

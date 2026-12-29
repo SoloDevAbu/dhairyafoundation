@@ -17,7 +17,7 @@ import {
 } from "@workspace/ui/components/native-select"
 import { Textarea } from "@workspace/ui/components/textarea"
 
-import { recordAidDecision, updateAidStatus } from "@/lib/admin/aid-actions"
+import { recordAidDecision, sendAidToCommittee } from "@/lib/admin/aid-actions"
 import { AID_STATUS_META, type AidCase } from "@/lib/admin/aid-meta"
 
 import { DashboardCard } from "../dashboard-card"
@@ -27,10 +27,11 @@ type Decision = "approved" | "partially_approved" | "rejected"
 
 export function CaseCommittee({
   aidCase: c,
-  checklistComplete,
+  readyForCommittee,
 }: {
   aidCase: AidCase
-  checklistComplete: boolean
+  /** Every check ticked and every current document verified. */
+  readyForCommittee: boolean
 }) {
   const [pending, start] = React.useTransition()
   const [decision, setDecision] = React.useState<Decision>("approved")
@@ -84,22 +85,21 @@ export function CaseCommittee({
         description={
           c.status === "closed"
             ? "This case was closed before a decision."
-            : checklistComplete
+            : readyForCommittee
               ? "Verification is complete. Send the case to the committee."
-              : "Complete the verification checklist first."
+              : "Verify every document and complete the checklist first."
         }
       >
         {c.status === "closed" ? null : (
           <Button
             type="button"
             className="w-fit"
-            disabled={pending || !checklistComplete}
+            disabled={pending || !readyForCommittee}
             onClick={() =>
               start(async () => {
-                const result = await updateAidStatus({
+                const result = await sendAidToCommittee({
                   id: c.id,
                   reference: c.reference,
-                  status: "committee_review",
                 })
                 if ("error" in result) toast.error(result.error)
                 else toast.success("Sent to committee review")

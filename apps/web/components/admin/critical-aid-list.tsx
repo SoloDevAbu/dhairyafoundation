@@ -6,12 +6,12 @@ import { Button } from "@workspace/ui/components/button"
 import type { AidApplication } from "@/lib/admin/aid-meta"
 import { formatPaise } from "@/lib/admin/rider-meta"
 
-/** Critical aid cases still waiting, each linking to its review page. */
+/** Urgent aid cases still waiting, each linking to its review page. */
 export function CriticalAidList({ items }: { items: AidApplication[] }) {
   if (items.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
-        No critical applications waiting.
+        No urgent applications waiting.
       </p>
     )
   }

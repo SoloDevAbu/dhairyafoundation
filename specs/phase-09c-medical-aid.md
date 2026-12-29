@@ -1,6 +1,6 @@
 # Phase 09c Specification · Medical Aid Applications
 
-> **Status:** Draft. Built on local Supabase, waiting for Abu's review ([ADR-015](../docs/decisions/015-medical-aid-applications.md))
+> **Status:** Superseded by [phase B03](phase-B03-medical-aid.md). Kept as history ([ADR-015](../docs/decisions/015-medical-aid-applications.md))
 > **Owner:** Raj (draft) · Reviewer: Abu
 > **Tasks:** [tasks/phase-09c.md](../tasks/phase-09c.md)
 > **Web counterpart:** [W09](../web-specs/web-phase-09-medical-aid-and-camps.md)

@@ -94,7 +94,7 @@ export function CommitteeQueue({
             filtered
               ? undefined
               : filter === "awaiting"
-                ? "Cases appear here once all six verification checks are done."
+                ? "Cases appear here once the documents and checklist are done."
                 : undefined
           }
           clearHref={filtered ? tabHref(filter).split("?")[0] : undefined}

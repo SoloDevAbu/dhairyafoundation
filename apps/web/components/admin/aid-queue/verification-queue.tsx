@@ -53,7 +53,7 @@ export function VerificationQueue({
       <SectionHeader
         as="page"
         title="Verification Queue"
-        description="Call the family and hospital, check each document and complete the six checks. Critical cases and the longest-waiting are first."
+        description="Call the family and hospital, check each document and complete the checklist. Urgent cases and the longest-waiting are first."
       />
 
       <KpiGrid

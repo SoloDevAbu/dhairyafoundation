@@ -87,9 +87,8 @@ export function CasePayment({ aidCase: c }: { aidCase: AidCase }) {
                 name="amount"
                 type="number"
                 inputMode="numeric"
-                min={1}
-                max={c.approvedAmount ?? undefined}
                 defaultValue={c.approvedAmount ?? ""}
+                readOnly
                 className="font-mono"
               />
             </Field>

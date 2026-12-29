@@ -1,7 +1,5 @@
 import "server-only"
 
-import type { BloodRequestUrgency } from "@workspace/shared"
-
 import { createClient } from "@/lib/supabase/server"
 
 import type { Paged } from "./blood"
@@ -9,7 +7,6 @@ import { cleanSearch } from "./users"
 import {
   AID_FILTER_STATUSES,
   AID_FILTERS,
-  AID_SOURCE_LABELS,
   AID_URGENCIES,
   type AidFilter,
   type AidQueueItem,
@@ -18,6 +15,7 @@ import {
   type AidApplication,
   type AidCase,
   type AidStatus,
+  type AidUrgency,
   type CaseDocument,
   type ChecklistItem,
   type DocumentStatus,
@@ -35,13 +33,12 @@ const daysSince = (iso: string) =>
   Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000))
 
 const LIST_COLUMNS =
-  "id, reference, patient_name, source, hospital_name, hospital_city, diagnosis, amount_requested_paise, urgency, status, created_at, updated_at, verifier:profiles!medical_aid_applications_verifier_id_fkey(full_name)"
+  "id, reference, patient_name, hospital_name, hospital_city, diagnosis, amount_requested_paise, urgency, status, created_at, updated_at"
 
 type ListRecord = {
   id: string
   reference: string
   patient_name: string
-  source: string
   hospital_name: string
   hospital_city: string
   diagnosis: string
@@ -50,7 +47,6 @@ type ListRecord = {
   status: AidStatus
   created_at: string
   updated_at: string
-  verifier: { full_name: string } | null
 }
 
 const DONE: AidStatus[] = ["paid", "closed", "rejected"]
@@ -60,14 +56,12 @@ function toApplication(r: ListRecord): AidApplication {
     id: r.id,
     reference: r.reference,
     patient: r.patient_name,
-    source: AID_SOURCE_LABELS[r.source] ?? r.source,
     hospital: r.hospital_name,
     city: r.hospital_city,
     treatment: r.diagnosis,
     amountRequested: rupees(r.amount_requested_paise) ?? 0,
     urgency: r.urgency,
     status: r.status,
-    verifier: r.verifier?.full_name ?? null,
     receivedOn: r.created_at.slice(0, 10),
     createdAt: r.created_at,
     // Days waiting since received; finished cases stop counting at their last update.
@@ -81,11 +75,9 @@ function toApplication(r: ListRecord): AidApplication {
 export const AID_PAGE_SIZE = 20
 
 /** Valid urgency from a query-string value, or null. */
-export function parseAidUrgency(
-  value: string | undefined
-): BloodRequestUrgency | null {
-  return AID_URGENCIES.includes(value as BloodRequestUrgency)
-    ? (value as BloodRequestUrgency)
+export function parseAidUrgency(value: string | undefined): AidUrgency | null {
+  return AID_URGENCIES.includes(value as AidUrgency)
+    ? (value as AidUrgency)
     : null
 }
 
@@ -108,7 +100,7 @@ export async function listAidApplications({
 }: {
   filter: AidFilter
   query: string
-  urgency: BloodRequestUrgency | null
+  urgency: AidUrgency | null
   page: number
 }): Promise<Paged<AidApplication> | { error: true }> {
   const supabase = await createClient()
@@ -171,7 +163,7 @@ export async function countAidApplications(): Promise<AidCounts | null> {
 // Verification and committee queues
 // ---------------------------------------------------------------------------
 
-const QUEUE_COLUMNS = `${LIST_COLUMNS}, phone, admission_status, estimated_cost_paise, monthly_income_paise, family_members, checklist, approved_amount_paise, decision_notes, decided_at, documents:medical_aid_documents(status)`
+const QUEUE_COLUMNS = `${LIST_COLUMNS}, phone, admission_status, estimated_cost_paise, monthly_income_paise, family_members, checklist, approved_amount_paise, decision_notes, documents:medical_aid_documents(status)`
 
 type QueueRecord = ListRecord & {
   phone: string
@@ -179,17 +171,16 @@ type QueueRecord = ListRecord & {
   estimated_cost_paise: number
   monthly_income_paise: number
   family_members: number
-  checklist: Record<string, { done?: boolean }> | null
+  checklist: Record<string, boolean> | null
   approved_amount_paise: number | null
   decision_notes: string | null
-  decided_at: string | null
   documents: { status: DocumentStatus }[]
 }
 
-const URGENCY_RANK = { critical: 0, urgent: 1, normal: 2 } as const
+const URGENCY_RANK = { urgent: 0, normal: 1 } as const
 
 function toQueueItem(r: QueueRecord): AidQueueItem {
-  const documents = { verified: 0, pending: 0, rejected: 0 }
+  const documents = { verified: 0, pending: 0, rejected: 0, superseded: 0 }
   for (const doc of r.documents ?? []) documents[doc.status] += 1
   return {
     ...toApplication(r),
@@ -198,12 +189,11 @@ function toQueueItem(r: QueueRecord): AidQueueItem {
     estimate: rupees(r.estimated_cost_paise) ?? 0,
     monthlyIncome: rupees(r.monthly_income_paise) ?? 0,
     familyMembers: r.family_members,
-    checklistDone: CHECKLIST_ITEMS.filter((c) => r.checklist?.[c.key]?.done)
+    checklistDone: CHECKLIST_ITEMS.filter((c) => r.checklist?.[c.key] === true)
       .length,
     documents,
     approvedAmount: rupees(r.approved_amount_paise),
     decisionNotes: r.decision_notes,
-    decidedAt: r.decided_at,
     updatedAt: r.updated_at,
   }
 }
@@ -254,8 +244,8 @@ export async function listCommitteeQueue(): Promise<
     supabase
       .from("medical_aid_applications")
       .select(QUEUE_COLUMNS)
-      .not("decided_at", "is", null)
-      .order("decided_at", { ascending: false })
+      .not("decision", "is", null)
+      .order("updated_at", { ascending: false })
       .limit(50),
   ])
   if (awaiting.error || decided.error) return { error: true }
@@ -292,88 +282,76 @@ export async function countAidQueues(): Promise<{
 }
 
 const ACTION_TITLES: Record<string, string> = {
-  "medical_aid.created": "Application received (website)",
-  "medical_aid.status_updated": "Status changed",
-  "medical_aid.checklist_updated": "Checklist updated",
-  "medical_aid.document_reviewed": "Document reviewed",
-  "medical_aid.decided": "Committee decision recorded",
-  "medical_aid.paid": "Payment to hospital recorded",
+  "aid.verify": "Verification started",
+  "aid.verify_file": "Document verified",
+  "aid.reject_file": "Document rejected, new copy needed",
+  "aid.checklist": "Checklist updated",
+  "aid.committee_review": "Sent to the committee",
+  "aid.approved": "Committee approved the full amount",
+  "aid.partially_approved": "Committee approved part of the amount",
+  "aid.rejected": "Committee rejected the application",
+  "aid.record_hospital_payment": "Payment to hospital recorded",
+  "aid.close": "Case closed",
 }
+
+const DECISION_ACTIONS = new Set([
+  "aid.approved",
+  "aid.partially_approved",
+  "aid.rejected",
+])
 
 type AuditRow = {
   action: string
   created_at: string
-  reason: string | null
-  after_state: Record<string, unknown> | null
+  after_state: {
+    document_id?: string | null
+    amount_paise?: number | null
+  } | null
   actor: { full_name: string } | null
 }
 
-const STATUS_WORDS: Record<string, string> = {
-  under_verification: "Under verification",
-  committee_review: "Committee review",
-  approved: "Approved",
-  partially_approved: "Partially approved",
-  rejected: "Rejected",
-  paid: "Paid",
-  closed: "Closed",
-}
+const timelineDate = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  })
 
-function toTimeline(rows: AuditRow[]): TimelineEvent[] {
-  return rows.map((row) => {
-    const after = row.after_state ?? {}
-    const by = row.actor?.full_name
+function toTimeline(
+  receivedAt: string,
+  rows: AuditRow[],
+  documents: CaseDocument[]
+): TimelineEvent[] {
+  const events = rows.map((row): TimelineEvent => {
+    const { document_id, amount_paise } = row.after_state ?? {}
     const parts: string[] = []
-    if (row.action === "medical_aid.status_updated" && after.status) {
-      parts.push(`→ ${STATUS_WORDS[String(after.status)] ?? after.status}`)
+    if (document_id) {
+      const doc = documents.find((d) => d.id === document_id)
+      if (doc) parts.push(`${doc.kind}: ${doc.name}`)
     }
-    if (row.action === "medical_aid.checklist_updated") {
-      const item = CHECKLIST_ITEMS.find((c) => c.key === after.item)
-      parts.push(
-        `${item?.label ?? after.item}: ${after.done ? "done" : "undone"}`
-      )
-    }
-    if (row.action === "medical_aid.document_reviewed") {
-      parts.push(
-        `${DOCUMENT_KIND_LABELS[String(after.kind)] ?? "Document"}: ${after.status}`
-      )
-    }
-    if (row.action === "medical_aid.decided") {
-      parts.push(STATUS_WORDS[String(after.status)] ?? String(after.status))
-      if (typeof after.approved_amount_paise === "number") {
-        parts.push(
-          `₹${(after.approved_amount_paise / 100).toLocaleString("en-IN")}`
-        )
-      }
-    }
-    if (
-      row.action === "medical_aid.paid" &&
-      typeof after.paid_amount_paise === "number"
-    ) {
-      parts.push(
-        `₹${(after.paid_amount_paise / 100).toLocaleString("en-IN")} · ref ${after.payment_reference}`
-      )
-    }
-    if (row.reason) parts.push(`“${row.reason}”`)
-    if (by) parts.push(`by ${by}`)
-    const tone: TimelineEvent["tone"] =
-      row.action === "medical_aid.paid"
-        ? "success"
-        : row.action === "medical_aid.decided"
-          ? "tertiary"
-          : row.action === "medical_aid.created"
-            ? "primary"
-            : "neutral"
+    if (typeof amount_paise === "number")
+      parts.push(`₹${(amount_paise / 100).toLocaleString("en-IN")}`)
+    if (row.actor) parts.push(`by ${row.actor.full_name}`)
     return {
-      at: new Date(row.created_at).toLocaleString("en-IN", {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: "Asia/Kolkata",
-      }),
+      at: timelineDate(row.created_at),
       title: ACTION_TITLES[row.action] ?? row.action,
       detail: parts.join(" · ") || undefined,
-      tone,
+      tone:
+        row.action === "aid.record_hospital_payment"
+          ? "success"
+          : DECISION_ACTIONS.has(row.action)
+            ? "tertiary"
+            : "neutral",
     }
   })
+  return [
+    {
+      at: timelineDate(receivedAt),
+      title: "Application received (website)",
+      tone: "primary",
+    },
+    ...events,
+  ]
 }
 
 const formatSize = (bytes: number) =>
@@ -395,7 +373,7 @@ export async function getAidCase(reference: string): Promise<AidCase | null> {
   const { data, error } = await supabase
     .from("medical_aid_applications")
     .select(
-      `*, verifier:profiles!medical_aid_applications_verifier_id_fkey(full_name), documents:medical_aid_documents(id, kind, storage_path, file_name, mime_type, size_bytes, status, created_at)`
+      `*, documents:medical_aid_documents(id, kind, storage_path, file_name, mime_type, size_bytes, status, created_at)`
     )
     .eq("reference", reference)
     .maybeSingle()
@@ -411,14 +389,14 @@ export async function getAidCase(reference: string): Promise<AidCase | null> {
         status: DocumentStatus
         created_at: string
       }[]
-      checklist: Record<string, { done?: boolean; by?: string; at?: string }>
+      checklist: Record<string, boolean> | null
     }
 
   const [audit, duplicates, signed] = await Promise.all([
     supabase
       .from("audit_logs")
       .select(
-        "action, created_at, reason, after_state, actor:profiles!audit_logs_actor_id_fkey(full_name)"
+        "action, created_at, after_state, actor:profiles!audit_logs_actor_id_fkey(full_name)"
       )
       .eq("entity_type", "medical_aid_application")
       .eq("entity_id", r.id)
@@ -442,33 +420,17 @@ export async function getAidCase(reference: string): Promise<AidCase | null> {
       : Promise.resolve({ data: [], error: null }),
   ])
 
+  const events = (audit.data ?? []) as unknown as AuditRow[]
   const urls = new Map<string, string>()
   for (const item of signed.data ?? []) {
     if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl)
   }
 
-  const verifierIds = Object.values(r.checklist ?? {})
-    .map((v) => v.by)
-    .filter((v): v is string => Boolean(v))
-  const names = new Map<string, string>()
-  if (verifierIds.length) {
-    const { data: people } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", [...new Set(verifierIds)])
-    for (const p of people ?? []) names.set(p.id, p.full_name)
-  }
-
-  const checklist: ChecklistItem[] = CHECKLIST_ITEMS.map((item) => {
-    const state = r.checklist?.[item.key]
-    return {
-      key: item.key,
-      label: item.label,
-      done: Boolean(state?.done),
-      by: state?.by ? (names.get(state.by) ?? null) : null,
-      at: state?.at ?? null,
-    }
-  })
+  const checklist: ChecklistItem[] = CHECKLIST_ITEMS.map((item) => ({
+    key: item.key,
+    label: item.label,
+    done: r.checklist?.[item.key] === true,
+  }))
 
   const documents: CaseDocument[] = [...r.documents]
     .sort(
@@ -489,7 +451,7 @@ export async function getAidCase(reference: string): Promise<AidCase | null> {
     reference: d.reference,
     matchedOn:
       d.phone === r.phone ? "Same phone number" : "Same patient name and age",
-    status: d.status,
+    status: d.status as AidStatus,
     paid: rupees(d.paid_amount_paise),
     receivedOn: d.created_at.slice(0, 10),
   }))
@@ -517,15 +479,17 @@ export async function getAidCase(reference: string): Promise<AidCase | null> {
     submittedOn: r.created_at,
     approvedAmount: rupees(r.approved_amount_paise as number | null),
     decisionNotes: (r.decision_notes as string | null) ?? null,
-    decidedAt: (r.decided_at as string | null) ?? null,
+    decidedAt:
+      events.find((e) => DECISION_ACTIONS.has(e.action))?.created_at ?? null,
     paidAmount: rupees(r.paid_amount_paise as number | null),
-    paymentReference: (r.payment_reference as string | null) ?? null,
+    paymentReference: (r.bank_reference as string | null) ?? null,
     paidOn: (r.paid_on as string | null) ?? null,
-    adminNotes: (r.admin_notes as string | null) ?? null,
+    verifier:
+      events.find((e) => e.action === "aid.verify")?.actor?.full_name ?? null,
     duplicates: dupes,
     documents,
     checklist,
-    timeline: toTimeline((audit.data ?? []) as unknown as AuditRow[]),
+    timeline: toTimeline(r.created_at, events, documents),
   }
 }
 

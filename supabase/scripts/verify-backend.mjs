@@ -129,7 +129,7 @@ async function verifyHostedHealthAndRbac() {
     body: "{}",
   });
   await rpcRes.body?.cancel();
-  if (rpcRes.status === 200) {
+  if (![401, 403].includes(rpcRes.status)) {
     throw new Error("SECURITY FAILURE: backend_health_check() must be denied for anon.");
   }
 
@@ -200,18 +200,27 @@ async function main() {
   }
 
   const hosted = isHostedSupabaseMode(argv);
+  if ((args.has("--https") || args.has("--already-deployed")) && !hosted) throw Error("Hosted verification requires a linked project");
   if (hosted) {
     loadSupabaseEnvFiles();
-    runStep("Push pending migrations & seed to hosted Supabase", "pnpm", [
-      "exec",
-      "supabase",
-      "db",
-      "push",
-      "--remote",
-      "--include-seed",
-      "--yes",
-    ]);
-    deployHostedEdgeFunctions();
+    if (args.has("--already-deployed")) {
+      runStep("Confirm deployed migration history", "node", [
+        "--use-env-proxy", "supabase/scripts/https-migrations.mjs", "--check",
+      ]);
+    } else if (args.has("--https")) {
+      runStep("Apply migrations over HTTPS without reseeding", "node", ["--use-env-proxy", "supabase/scripts/https-migrations.mjs", "--apply"]);
+    } else {
+      runStep("Push pending migrations & seed to hosted Supabase", "pnpm", [
+        "exec",
+        "supabase",
+        "db",
+        "push",
+        "--remote",
+        "--include-seed",
+        "--yes",
+      ]);
+    }
+    if (!args.has("--already-deployed")) deployHostedEdgeFunctions();
     await verifyHostedHealthAndRbac();
   } else {
     runStep("Reset local Supabase database", "pnpm", ["exec", "supabase", "db", "reset"]);

@@ -451,3 +451,37 @@ Deno.test("withIdempotency replays identical payloads and rejects mismatched pay
   assertEquals(retried.replayed, false);
   assertEquals(retried.data.booking_id, "b-retried");
 });
+
+Deno.test("Staging demo reconciles ride and commission attempts without provider credentials", async () => {
+  await withEnvAsync({
+    APP_ENV: "staging",
+    RAZORPAY_DEMO_MODE: "true",
+    RAZORPAY_KEY_ID: undefined,
+    RAZORPAY_KEY_SECRET: undefined,
+  }, async () => {
+    for (const entity of ["ride_payment", "commission_settlement"]) {
+      const { id } = await createRazorpayOrder({
+        amountPaise: 123400,
+        currency: "INR",
+        receipt: "demo_" + entity,
+        notes: { entity_type: entity },
+      });
+      assertMatch(id, /^order_mock_/);
+      for (const mockStatus of ["created", "failed", "captured"] as const) {
+        const result = await fetchRazorpayOrderWithPayments(id, {
+          mockStatus,
+          expectedAmountPaise: 123400,
+        });
+        assertEquals(result.order.id, id);
+        assertEquals(result.order.amount, 123400);
+        if (mockStatus === "created") {
+          assertEquals(result.payments.length, 0);
+        } else {
+          assertEquals(result.payments[0]?.status, mockStatus);
+          assertEquals(result.payments[0]?.order_id, id);
+        }
+        assertEquals(result.order.status === "paid", mockStatus === "captured");
+      }
+    }
+  });
+});

@@ -41,7 +41,6 @@ export function AidApplicationsTable({ items }: { items: AidApplication[] }) {
           </TableHead>
           <TableHead className={ADMIN_TH}>Urgency</TableHead>
           <TableHead className={ADMIN_TH}>Status</TableHead>
-          <TableHead className={ADMIN_TH}>Verifier</TableHead>
           <TableHead className={cn(ADMIN_TH, "w-12")}>
             <span className="sr-only">Open</span>
           </TableHead>
@@ -62,8 +61,7 @@ export function AidApplicationsTable({ items }: { items: AidApplication[] }) {
                 <span className="grid min-w-0">
                   <span className="truncate font-semibold">{app.patient}</span>
                   <span className="text-xs text-muted-foreground">
-                    <span className="font-mono">{app.reference}</span> ·{" "}
-                    {app.source}
+                    <span className="font-mono">{app.reference}</span>
                   </span>
                 </span>
               </TableCell>
@@ -98,15 +96,6 @@ export function AidApplicationsTable({ items }: { items: AidApplication[] }) {
                 <TonePill size="sm" tone={status.tone}>
                   {status.label}
                 </TonePill>
-              </TableCell>
-              <TableCell className="whitespace-nowrap">
-                {app.verifier ? (
-                  <span className="text-sm">{app.verifier}</span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Not started
-                  </span>
-                )}
               </TableCell>
               <TableCell className="text-right">
                 <Button

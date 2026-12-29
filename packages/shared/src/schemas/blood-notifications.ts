@@ -413,3 +413,13 @@ export const dispatchNotificationSchema = z
 export type DispatchNotificationInput = z.infer<
   typeof dispatchNotificationSchema
 >
+
+export const bloodResponseArgsSchema = z.object({ p_request_id: uuidSchema }).strict()
+export type BloodResponseArgs = z.infer<typeof bloodResponseArgsSchema>
+
+export const bloodResponseSummarySchema = z.object({
+  response_id: uuidSchema,
+  donor_name: z.string(),
+  responded_at: z.iso.datetime({ offset: true }),
+}).strict()
+export type BloodResponseSummary = z.infer<typeof bloodResponseSummarySchema>

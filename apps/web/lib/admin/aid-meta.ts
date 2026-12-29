@@ -1,11 +1,18 @@
-// Labels, tones and view types for medical aid (ADR-015). Safe for client
+// Labels, tones and view types for medical aid (docs/decisions/B03-medical-aid.md). Safe for client
 // components; the data itself is loaded in `lib/admin/aid.ts`.
-
-import type { BloodRequestUrgency, Database } from "@workspace/shared"
 
 import type { Tone } from "@/lib/admin-dashboard-content"
 
-export type AidStatus = Database["public"]["Enums"]["aid_application_status"]
+/** Same values as the check on `medical_aid_applications.status`. */
+export type AidStatus =
+  | "new"
+  | "under_verification"
+  | "committee_review"
+  | "approved"
+  | "partially_approved"
+  | "rejected"
+  | "paid"
+  | "closed"
 
 export const AID_STATUS_META: Record<AidStatus, { label: string; tone: Tone }> =
   {
@@ -61,22 +68,13 @@ export const AID_FILTER_STATUSES: Record<AidFilter, AidStatus[]> = {
   all: [],
 }
 
-export const AID_URGENCIES = ["critical", "urgent", "normal"] as const
+export const AID_URGENCIES = ["urgent", "normal"] as const
 
-export const URGENCY_META: Record<
-  BloodRequestUrgency,
-  { label: string; tone: Tone }
-> = {
-  critical: { label: "Critical", tone: "primary" },
+export type AidUrgency = (typeof AID_URGENCIES)[number]
+
+export const URGENCY_META: Record<AidUrgency, { label: string; tone: Tone }> = {
   urgent: { label: "Urgent", tone: "warning" },
   normal: { label: "Planned", tone: "neutral" },
-}
-
-export const AID_SOURCE_LABELS: Record<string, string> = {
-  website: "Website",
-  phone: "Phone call",
-  referral: "Referral",
-  walk_in: "Walk-in",
 }
 
 /** One row of the applications queue. Amounts are in rupees. */
@@ -84,14 +82,12 @@ export type AidApplication = {
   id: string
   reference: string
   patient: string
-  source: string
   hospital: string
   city: string
   treatment: string
   amountRequested: number
-  urgency: BloodRequestUrgency
+  urgency: AidUrgency
   status: AidStatus
-  verifier: string | null
   /** ISO date (yyyy-mm-dd) the application was received. */
   receivedOn: string
   /** ISO timestamp the application was received. */
@@ -110,7 +106,6 @@ export type AidQueueItem = AidApplication & {
   documents: Record<DocumentStatus, number>
   approvedAmount: number | null
   decisionNotes: string | null
-  decidedAt: string | null
   /** Last change to the case (e.g. when it reached the committee). */
   updatedAt: string
 }
@@ -126,7 +121,7 @@ export type VerificationFilter = (typeof VERIFICATION_FILTERS)[number]
 export const COMMITTEE_FILTERS = ["awaiting", "decided"] as const
 export type CommitteeFilter = (typeof COMMITTEE_FILTERS)[number]
 
-export type DocumentStatus = "verified" | "pending" | "rejected"
+export type DocumentStatus = "verified" | "pending" | "rejected" | "superseded"
 
 export const DOCUMENT_STATUS_META: Record<
   DocumentStatus,
@@ -135,11 +130,12 @@ export const DOCUMENT_STATUS_META: Record<
   verified: { label: "Verified", tone: "success" },
   pending: { label: "Pending review", tone: "warning" },
   rejected: { label: "Re-upload needed", tone: "primary" },
+  superseded: { label: "Replaced", tone: "neutral" },
 }
 
 export const DOCUMENT_KIND_LABELS: Record<string, string> = {
   cost_estimate: "Hospital cost estimate",
-  medical_report: "Medical report",
+  medical_reports: "Medical report",
   id_income_proof: "ID / income proof",
 }
 
@@ -154,14 +150,14 @@ export type CaseDocument = {
   url: string | null
 }
 
-/** Checklist keys accepted by `admin_set_aid_checklist_item`. */
+/** Checks the backend needs before a case can go to the committee. */
 export const CHECKLIST_ITEMS = [
   { key: "identity", label: "Identity verified (Aadhaar / voter ID)" },
-  { key: "admission", label: "Admission / treatment confirmed with hospital" },
-  { key: "cost_estimate", label: "Hospital estimate on letterhead checked" },
+  {
+    key: "hospital",
+    label: "Admission, estimate and bank details confirmed with hospital",
+  },
   { key: "income", label: "Family income proof checked" },
-  { key: "hospital_account", label: "Hospital bank details verified" },
-  { key: "no_duplicate", label: "No other active aid for this patient" },
 ] as const
 
 export type ChecklistKey = (typeof CHECKLIST_ITEMS)[number]["key"]
@@ -170,8 +166,6 @@ export type ChecklistItem = {
   key: ChecklistKey
   label: string
   done: boolean
-  by: string | null
-  at: string | null
 }
 
 export type TimelineEvent = {
@@ -212,18 +206,10 @@ export type AidCase = AidApplication & {
   paidAmount: number | null
   paymentReference: string | null
   paidOn: string | null
-  adminNotes: string | null
+  /** Admin who started verification, from the audit log. */
+  verifier: string | null
   duplicates: DuplicateMatch[]
   documents: CaseDocument[]
   checklist: ChecklistItem[]
   timeline: TimelineEvent[]
 }
-
-/** The case is still being worked on (not decided, paid or finished). */
-export const isOpenForReview = (status: AidStatus) =>
-  status === "new" ||
-  status === "under_verification" ||
-  status === "committee_review"
-
-export const isFinal = (status: AidStatus) =>
-  status === "rejected" || status === "closed"

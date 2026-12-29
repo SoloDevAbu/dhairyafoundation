@@ -11,11 +11,7 @@ import {
 } from "@workspace/ui/components/tabs"
 
 import { setAidChecklistItem } from "@/lib/admin/aid-actions"
-import {
-  isOpenForReview,
-  type AidCase,
-  type ChecklistItem,
-} from "@/lib/admin/aid-meta"
+import type { AidCase, ChecklistItem } from "@/lib/admin/aid-meta"
 
 import { CaseChecklist } from "./case-checklist"
 import { CaseCommittee } from "./case-committee"
@@ -103,14 +99,16 @@ export function CaseTabs({
       </TabsContent>
       <TabsContent value="documents">
         <CaseDocuments
+          caseId={aidCase.id}
           reference={aidCase.reference}
           documents={aidCase.documents}
+          open={aidCase.status === "under_verification"}
         />
       </TabsContent>
       <TabsContent value="checklist">
         <CaseChecklist
           items={checklist}
-          locked={!isOpenForReview(aidCase.status)}
+          locked={aidCase.status !== "under_verification"}
           pending={pending}
           onToggle={toggle}
         />
@@ -118,7 +116,13 @@ export function CaseTabs({
       <TabsContent value="committee">
         <CaseCommittee
           aidCase={aidCase}
-          checklistComplete={done === checklist.length}
+          readyForCommittee={
+            aidCase.status === "under_verification" &&
+            done === checklist.length &&
+            aidCase.documents.every(
+              (d) => d.status === "verified" || d.status === "superseded"
+            )
+          }
         />
       </TabsContent>
       <TabsContent value="payment">

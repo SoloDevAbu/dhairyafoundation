@@ -1,5 +1,5 @@
 import { getOptionalEnv } from "../_shared/env.ts";
-import { parsePgError } from "../_shared/errors.ts";
+import { AppError, parsePgError } from "../_shared/errors.ts";
 import { createEdgeHandler } from "../_shared/handler.ts";
 import {
   type BroadcastBloodAlertSummary,
@@ -29,40 +29,17 @@ async function resolveOptionalActorId(req: Request): Promise<string | null> {
   const userClient = createUserClient(req);
   const { data, error } = await userClient.auth.getUser(token);
   if (error || !data.user) {
-    return null;
+    throw new AppError("AUTH_REQUIRED", "Invalid or expired session.");
   }
 
   return data.user.id;
-}
-
-/** Only an active (not suspended or deactivated) account may skip Turnstile. */
-async function isActiveAccount(
-  serviceClient: ReturnType<typeof createServiceClient>,
-  userId: string,
-): Promise<boolean> {
-  const { data, error } = await serviceClient
-    .from("profiles")
-    .select("account_status")
-    .eq("id", userId)
-    .maybeSingle();
-  return !error && data?.account_status === "active";
 }
 
 Deno.serve(
   createEdgeHandler({
     methods: ["POST"],
     handler: async ({ req, requestId, log }) => {
-      // Signed-in callers (the mobile app, or a signed-in website visitor)
-      // are identified by their JWT and rate-limited per account, so the
-      // Turnstile check is only required for anonymous callers (ADR-014).
       const serviceClient = createServiceClient();
-      const actorId = await resolveOptionalActorId(req);
-      const trustedActor = actorId !== null &&
-        await isActiveAccount(serviceClient, actorId);
-      if (!trustedActor) {
-        await verifyTurnstileToken(req);
-      }
-
       const clientIp = extractClientIp(req);
       const parsedIpLimit = Number(
         getOptionalEnv(
@@ -81,9 +58,18 @@ Deno.serve(
         windowSeconds: 900,
       });
 
-      if (trustedActor && actorId) {
+      const actorId = await resolveOptionalActorId(req);
+      if (actorId === null) {
+        await verifyTurnstileToken(req);
+      } else {
+        const { data, error } = await serviceClient.from("profiles")
+          .select("account_status").eq("id", actorId).maybeSingle();
+        if (error) throw parsePgError(error);
+        if (data?.account_status !== "active") {
+          throw new AppError("FORBIDDEN", "An active account is required.");
+        }
         await enforceRateLimit(serviceClient, {
-          scope: "public-blood-request:user",
+          scope: "public-blood-request:account",
           identifier: actorId,
           maxRequests: 5,
           windowSeconds: 3600,

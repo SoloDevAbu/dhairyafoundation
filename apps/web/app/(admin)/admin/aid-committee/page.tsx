@@ -67,7 +67,7 @@ export default async function CommitteeApprovalsPage({
     0
   )
   const rejected = queue.decided.filter((i) => i.status === "rejected").length
-  const critical = queue.awaiting.filter((i) => i.urgency === "critical").length
+  const urgent = queue.awaiting.filter((i) => i.urgency === "urgent").length
 
   return (
     <main className="mx-auto grid w-full max-w-[90rem] grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
@@ -81,8 +81,8 @@ export default async function CommitteeApprovalsPage({
           {
             label: "Awaiting decision",
             value: String(queue.awaiting.length),
-            note: critical ? `${critical} critical` : "None critical",
-            noteTone: critical ? "primary" : "neutral",
+            note: urgent ? `${urgent} urgent` : "None urgent",
+            noteTone: urgent ? "primary" : "neutral",
             icon: "file-search",
             iconTone: "tertiary",
           },

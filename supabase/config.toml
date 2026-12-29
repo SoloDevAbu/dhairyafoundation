@@ -111,9 +111,6 @@ verify_jwt = false
 [functions.public-blood-request]
 verify_jwt = false
 
-[functions.public-aid-application]
-verify_jwt = false
-
 [functions.admin-broadcast-blood-request]
 verify_jwt = false
 
@@ -139,4 +136,19 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.get-ambulance-profile]
+verify_jwt = false
+
+[functions.public-aid-application]
+verify_jwt = false
+
+[functions.public-resubmit-aid-documents]
+verify_jwt = false
+
+[functions.public-track-aid-application]
+verify_jwt = false
+
+[functions.public-volunteer-application]
+verify_jwt = false
+
+[functions.public-csr-request]
 verify_jwt = false

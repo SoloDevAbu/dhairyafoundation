@@ -117,7 +117,7 @@ type Variant = "verification" | "committee" | "decided"
 function nextStep(item: AidQueueItem, variant: Variant) {
   if (variant === "verification") {
     if (item.status === "new")
-      return { label: "Start verification", tab: "checklist" }
+      return { label: "Start verification", tab: "overview" }
     if (item.checklistDone === TOTAL_CHECKS)
       return { label: "Route to committee", tab: "committee" }
     return { label: "Continue checklist", tab: "checklist" }
@@ -154,7 +154,7 @@ export function AidQueueCard({
     <article
       className={cn(
         "grid gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5",
-        item.urgency === "critical" && "ring-primary/40"
+        item.urgency === "urgent" && "ring-primary/40"
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -183,14 +183,12 @@ export function AidQueueCard({
           </p>
         </div>
         {variant === "decided" ? (
-          item.decidedAt ? (
-            <span
-              className="text-xs text-muted-foreground"
-              title={formatDateTime(item.decidedAt)}
-            >
-              Decided {timeAgo(item.decidedAt)}
-            </span>
-          ) : null
+          <span
+            className="text-xs text-muted-foreground"
+            title={formatDateTime(item.updatedAt)}
+          >
+            Updated {timeAgo(item.updatedAt)}
+          </span>
         ) : (
           <Waiting
             since={variant === "committee" ? item.updatedAt : item.createdAt}
@@ -257,9 +255,6 @@ export function AidQueueCard({
                 <IconUserCheck className="size-4 text-success" aria-hidden />
                 {item.checklistDone}/{TOTAL_CHECKS} checks
               </span>
-              <span className="block text-xs text-muted-foreground">
-                {item.verifier ? `by ${item.verifier}` : "No verifier"}
-              </span>
             </Fact>
           </>
         ) : (
@@ -297,9 +292,7 @@ export function AidQueueCard({
             <span className="font-mono">{formatPhone(item.phone)}</span>
           </a>
           {variant === "verification" ? (
-            <span>
-              {item.verifier ? `Verifier: ${item.verifier}` : "Not started"}
-            </span>
+            <span>{item.status === "new" ? "Not started" : "In progress"}</span>
           ) : (
             <span>Received {timeAgo(item.createdAt)}</span>
           )}

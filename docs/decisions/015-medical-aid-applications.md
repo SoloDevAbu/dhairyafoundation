@@ -1,6 +1,6 @@
 # ADR-015 · Medical aid applications backend
 
-**Status:** Proposed (2026-12-17, Raj). Built and tested on **local Supabase only**. Abu to review before anything is pushed to the hosted database.
+**Status:** Superseded (2026-12-29) by [B03](B03-medical-aid.md). The draft migration was never pushed to hosted and has been removed; the web screens use the B03 API.
 **Spec:** [Phase 09c](../../specs/phase-09c-medical-aid.md) · **Tasks:** [tasks/phase-09c.md](../../tasks/phase-09c.md) · **Web:** [W09](../../web-specs/web-phase-09-medical-aid-and-camps.md)
 
 ## Context

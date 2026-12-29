@@ -25,7 +25,7 @@ export const APPLICANT_RELATIONS = [
   "Child",
   "Sibling",
   "Other relative",
-  "Guardian",
+  "Other",
 ] as const
 
 export const PATIENT_GENDERS = ["Female", "Male", "Other"] as const

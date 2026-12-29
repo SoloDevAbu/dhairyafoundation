@@ -1,7 +1,7 @@
 # Phase 09c Tasks · Medical Aid Applications
 
 > **Spec:** [specs/phase-09c-medical-aid.md](../specs/phase-09c-medical-aid.md) · **ADR:** [015](../docs/decisions/015-medical-aid-applications.md)
-> **Status:** Draft built on local Supabase. Not pushed to hosted.
+> **Status:** Superseded by phase B03 (2026-12-29). Do not continue these tasks.
 
 ## Progress
 
