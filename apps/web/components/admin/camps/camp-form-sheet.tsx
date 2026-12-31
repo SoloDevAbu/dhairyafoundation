@@ -35,7 +35,7 @@ import {
 import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
 
-import { campDateLabel } from "@/lib/admin-camps-content"
+import { campDateLabel } from "@/lib/camps"
 
 type FormValues = {
   kind: CampKind
@@ -85,12 +85,15 @@ export function CampFormSheet({
   onOpenChange,
   initial,
   onSave,
+  pending,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The camp being edited; omit to create a new one. */
   initial?: CampData
   onSave: (data: CampData) => void
+  /** The camp is being saved. */
+  pending: boolean
 }) {
   const [values, setValues] = React.useState<FormValues>(
     initial ? toValues(initial) : EMPTY
@@ -255,9 +258,7 @@ export function CampFormSheet({
                   <FieldLabel htmlFor="camp-slots">Donor Slots</FieldLabel>
                   <Input
                     id="camp-slots"
-                    type="number"
                     inputMode="numeric"
-                    min={1}
                     className="h-10"
                     value={values.slotsTotal}
                     onChange={(e) => set("slotsTotal", e.target.value)}
@@ -301,7 +302,14 @@ export function CampFormSheet({
                 <Switch
                   id="camp-published"
                   checked={values.published}
-                  onCheckedChange={(c) => set("published", c)}
+                  // A hidden camp can't be the featured one.
+                  onCheckedChange={(c) =>
+                    setValues((v) => ({
+                      ...v,
+                      published: c,
+                      featured: v.featured && c,
+                    }))
+                  }
                 />
                 <FieldLabel htmlFor="camp-published" className="font-normal">
                   Show on website
@@ -311,7 +319,13 @@ export function CampFormSheet({
                 <Switch
                   id="camp-featured"
                   checked={values.featured}
-                  onCheckedChange={(c) => set("featured", c)}
+                  onCheckedChange={(c) =>
+                    setValues((v) => ({
+                      ...v,
+                      featured: c,
+                      published: v.published || c,
+                    }))
+                  }
                 />
                 <FieldLabel htmlFor="camp-featured" className="font-normal">
                   Feature at the top of the Camps page (replaces the current
@@ -325,12 +339,13 @@ export function CampFormSheet({
             <Button
               type="button"
               variant="outline"
+              disabled={pending}
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit">
-              {initial ? "Save Changes" : "Add Camp"}
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : initial ? "Save Changes" : "Add Camp"}
             </Button>
           </SheetFooter>
         </form>

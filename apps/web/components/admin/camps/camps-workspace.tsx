@@ -26,7 +26,12 @@ import {
 } from "@workspace/ui/components/card"
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 
-import type { AdminCamp } from "@/lib/admin-camps-content"
+import {
+  deleteCamp,
+  saveCamp,
+  setCampPublished,
+} from "@/lib/admin/camps-actions"
+import { campStart, type Camp } from "@/lib/camps"
 
 import { formatValue } from "../format"
 import { SectionHeader } from "../section-header"
@@ -35,26 +40,20 @@ import { CampsTable } from "./camps-table"
 
 type View = "upcoming" | "drafts" | "past"
 
-const byDate = (a: AdminCamp, b: AdminCamp) =>
-  `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)
+const byDate = (a: Camp, b: Camp) => campStart(a).localeCompare(campStart(b))
 
 export function CampsWorkspace({
-  initialCamps,
+  camps,
   today,
 }: {
-  initialCamps: AdminCamp[]
-  /** ISO date (from the server) that splits upcoming from past camps. */
+  camps: Camp[]
+  /** India date (from the server) that splits upcoming from past camps. */
   today: string
 }) {
-  // TODO(data): replace local state with Supabase inserts / updates and
-  // revalidate the public /camps page after each change.
-  const [camps, setCamps] = React.useState(initialCamps)
   const [view, setView] = React.useState<View>("upcoming")
   const [sheet, setSheet] = React.useState<{ id?: string } | null>(null)
   const [deleteId, setDeleteId] = React.useState<string | null>(null)
-  const nextId = React.useRef(
-    Math.max(...initialCamps.map((c) => Number(c.id.slice(4)) || 0), 100) + 1
-  )
+  const [pending, start] = React.useTransition()
 
   const upcoming = camps.filter((c) => c.date >= today)
   const counts = {
@@ -69,58 +68,66 @@ export function CampsWorkspace({
         ? camps.filter((c) => !c.published)
         : camps.filter((c) => c.date < today)
   ).sort(byDate) // filter() already returned a copy
+  // Finished camps read best with the latest on top.
+  if (view === "past") visible.reverse()
 
   const stats = [
     { label: "Live on Website", value: counts.upcoming },
     { label: "Drafts", value: counts.drafts },
     {
-      label: "Donor Slots Booked (Upcoming)",
-      value: upcoming.reduce((n, c) => n + c.slotsReserved, 0),
+      label: "Donor Slots (Live Camps)",
+      value: upcoming
+        .filter((c) => c.published)
+        .reduce((n, c) => n + c.slotsTotal, 0),
     },
   ]
 
   const editing = sheet?.id ? camps.find((c) => c.id === sheet.id) : undefined
   const deleting = camps.find((c) => c.id === deleteId)
 
-  const save = (data: CampData) => {
-    setCamps((prev) => {
-      // Only one featured drive is shown on the Camps page.
-      const base = data.featured
-        ? prev.map((c) => ({ ...c, featured: false }))
-        : prev
-      if (editing) {
-        return base.map((c) => (c.id === editing.id ? { ...c, ...data } : c))
+  const save = (data: CampData) =>
+    start(async () => {
+      const result = await saveCamp(data, sheet?.id)
+      if ("error" in result) {
+        toast.error(result.error)
+        return
       }
-      return [
-        ...base,
-        { ...data, id: `CMP-${nextId.current++}`, slotsReserved: 0 },
-      ]
+      toast.success(editing ? "Camp updated" : "Camp added", {
+        description: !data.published
+          ? `${data.name} is saved as a draft.`
+          : data.date >= today
+            ? `${data.name} is shown on the website.`
+            : `${data.name} is in the past, so the website does not show it.`,
+      })
+      setSheet(null)
+      if (!editing)
+        setView(
+          !data.published ? "drafts" : data.date >= today ? "upcoming" : "past"
+        )
     })
-    toast.success(editing ? "Camp updated" : "Camp added", {
-      description: data.published
-        ? `${data.name} is shown on the website.`
-        : `${data.name} is saved as a draft.`,
-    })
-    setSheet(null)
-    if (!editing) setView(data.published ? "upcoming" : "drafts")
-  }
 
-  const togglePublished = (id: string, published: boolean) => {
-    const camp = camps.find((c) => c.id === id)
-    setCamps((prev) => prev.map((c) => (c.id === id ? { ...c, published } : c)))
-    if (camp) {
-      toast.success(
-        published ? "Published on website" : "Hidden from website",
-        { description: camp.name }
-      )
-    }
-  }
+  const togglePublished = (id: string, published: boolean) =>
+    start(async () => {
+      const result = await setCampPublished(id, published)
+      if ("error" in result) toast.error(result.error)
+      else
+        toast.success(
+          published ? "Published on website" : "Hidden from website",
+          { description: camps.find((c) => c.id === id)?.name }
+        )
+    })
 
   const confirmDelete = () => {
     if (!deleting) return
-    setCamps((prev) => prev.filter((c) => c.id !== deleting.id))
-    toast.success("Camp deleted", { description: deleting.name })
-    setDeleteId(null)
+    start(async () => {
+      const result = await deleteCamp(deleting.id)
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("Camp deleted", { description: deleting.name })
+      setDeleteId(null)
+    })
   }
 
   return (
@@ -185,6 +192,7 @@ export function CampsWorkspace({
             onEdit={(id) => setSheet({ id })}
             onDelete={setDeleteId}
             onTogglePublished={togglePublished}
+            pending={pending}
           />
         </div>
       </Card>
@@ -196,6 +204,7 @@ export function CampsWorkspace({
           onOpenChange={(open) => !open && setSheet(null)}
           initial={editing}
           onSave={save}
+          pending={pending}
         />
       ) : null}
 
@@ -207,17 +216,22 @@ export function CampsWorkspace({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this camp?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting?.name} will be removed from the website
-              {deleting && deleting.slotsReserved > 0
-                ? `, and its ${deleting.slotsReserved} booked donors will need to be told`
-                : ""}
-              . To keep it but hide it, switch off “On Website” instead.
+              {deleting?.name} will be deleted for good and removed from the
+              website. To keep it but hide it, switch off “On Website” instead.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
-              Delete Camp
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={(event) => {
+                // Stay open until the server has deleted it.
+                event.preventDefault()
+                confirmDelete()
+              }}
+            >
+              {pending ? "Deleting…" : "Delete Camp"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

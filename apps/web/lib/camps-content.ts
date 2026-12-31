@@ -4,15 +4,14 @@ import {
   IconHeartbeat,
 } from "@tabler/icons-react"
 
-import type { Camp, Highlight } from "@/lib/site-content"
+import type { Highlight } from "@/lib/site-content"
 
 /**
- * Camps & Events page content.
+ * Camps & Events page content. The camps themselves come from the database
+ * (`lib/public-camps.ts`).
  *
  * Photos are free Unsplash images (Unsplash License: free for commercial use,
- * no attribution required). Camp names, dates, venues, partners and slot
- * counts are PLACEHOLDERS from the design mockup: replace them with confirmed
- * camp details before launch.
+ * no attribution required); swap them for real camp photos before launch.
  */
 export const CAMPS_IMAGES = {
   banner: {
@@ -23,25 +22,14 @@ export const CAMPS_IMAGES = {
     src: "https://images.unsplash.com/photo-1615461066159-fea0960485d5",
     alt: "Volunteers registering donors at a community blood donation camp",
   },
+  home: {
+    src: "https://images.unsplash.com/photo-1536856136534-bb679c52a9aa",
+    alt: "Volunteer donor giving blood at a community donation camp",
+  },
 }
 
 /** Where "Register" / "Pre-register" buttons go until online slot booking exists. */
 export const CAMP_REGISTER_HREF = "/contact"
-
-export const FEATURED_DRIVE = {
-  eyebrow: "Featured Drive",
-  title: "Yavatmal Mega Voluntary Blood Camp",
-  description:
-    "Join our flagship community drive in partnership with VNMC Hospital and Sankalp Blood Bank. Walk-in haemoglobin screening and refreshments provided for every donor.",
-  startDate: "2026-12-07T09:00:00+05:30",
-  endDate: "2026-12-07T16:00:00+05:30",
-  dateLabel: "Mon, 07 Dec · 9 AM – 4 PM",
-  venue: "Civil Lines Hall",
-  city: "Yavatmal",
-  partner: "VNMC Hospital & Sankalp Blood Bank",
-  slotsReserved: 142,
-  slotsTotal: 200,
-}
 
 export const CAMP_PERKS: Highlight[] = [
   {
@@ -61,36 +49,6 @@ export const CAMP_PERKS: Highlight[] = [
     description:
       "Receive an official NBTC-aligned digital donor card and blood report.",
     icon: IconCertificate,
-  },
-]
-
-export const CAMPS: Camp[] = [
-  {
-    name: "VNMC Campus Youth Drive",
-    startDate: "2026-12-10T10:00:00+05:30",
-    endDate: "2026-12-10T16:00:00+05:30",
-    dateLabel: "Thu, 10 Dec · 10:00 AM – 04:00 PM",
-    address: "Shri Vasantrao Naik Medical College",
-    city: "Yavatmal",
-    partner: "Civil Hospital Blood Bank",
-  },
-  {
-    name: "Dhamangaon Road Civic Camp",
-    startDate: "2026-12-13T09:30:00+05:30",
-    endDate: "2026-12-13T15:30:00+05:30",
-    dateLabel: "Sun, 13 Dec · 09:30 AM – 03:30 PM",
-    address: "Sankalp Bhavan, Dhamangaon Road",
-    city: "Yavatmal",
-    partner: "Sankalp Blood Bank",
-  },
-  {
-    name: "Connaught Place Corporate Drive",
-    startDate: "2026-12-16T10:00:00+05:30",
-    endDate: "2026-12-16T17:00:00+05:30",
-    dateLabel: "Wed, 16 Dec · 10:00 AM – 05:00 PM",
-    address: "Block B, Inner Circle",
-    city: "New Delhi",
-    partner: "AIIMS Transfusion Unit",
   },
 ]
 

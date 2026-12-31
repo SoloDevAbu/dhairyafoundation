@@ -7,17 +7,17 @@ import { Footer } from "@/components/footer"
 import { HighlightsSection } from "@/components/home/highlights-section"
 import { SiteHeader } from "@/components/home/site-header"
 import { PageBanner } from "@/components/page-banner"
-import {
-  CAMP_PERKS,
-  CAMPS,
-  CAMPS_IMAGES,
-  FEATURED_DRIVE,
-} from "@/lib/camps-content"
+import { campEventJsonLd, type Camp } from "@/lib/camps"
+import { CAMP_PERKS, CAMPS_IMAGES } from "@/lib/camps-content"
+import { listUpcomingCamps } from "@/lib/public-camps"
 import { SITE } from "@/lib/site-content"
 
 const title = "Blood Donation Camps & Events Near You"
 const description =
-  "Find upcoming voluntary blood donation camps in Yavatmal, New Delhi and across India. Pre-register a slot, get a free health check and an NBTC-aligned donor certificate."
+  "Find upcoming voluntary blood donation camps in Yavatmal and across India. See the date, venue and partner blood bank, get a free health check and an NBTC-aligned donor certificate."
+
+/** Seconds until the page is rebuilt, so finished camps drop off by themselves. */
+export const revalidate = 300
 
 export const metadata: Metadata = {
   title,
@@ -38,28 +38,7 @@ export const metadata: Metadata = {
   },
 }
 
-const events = [
-  {
-    name: FEATURED_DRIVE.title,
-    description: FEATURED_DRIVE.description,
-    startDate: FEATURED_DRIVE.startDate,
-    endDate: FEATURED_DRIVE.endDate,
-    venue: FEATURED_DRIVE.venue,
-    address: FEATURED_DRIVE.venue,
-    city: FEATURED_DRIVE.city,
-  },
-  ...CAMPS.map((camp) => ({
-    name: camp.name,
-    description: `Voluntary blood donation camp with ${camp.partner}.`,
-    startDate: camp.startDate,
-    endDate: camp.endDate,
-    venue: camp.address,
-    address: camp.address,
-    city: camp.city,
-  })),
-]
-
-const jsonLd = {
+const jsonLd = (camps: Camp[]) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -70,27 +49,7 @@ const jsonLd = {
       description,
       about: { "@id": `${SITE.url}/#organization` },
     },
-    ...events.map((event) => ({
-      "@type": "Event",
-      name: event.name,
-      description: event.description,
-      startDate: event.startDate,
-      endDate: event.endDate,
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      eventStatus: "https://schema.org/EventScheduled",
-      isAccessibleForFree: true,
-      location: {
-        "@type": "Place",
-        name: event.venue,
-        address: {
-          "@type": "PostalAddress",
-          streetAddress: event.address,
-          addressLocality: event.city,
-          addressCountry: "IN",
-        },
-      },
-      organizer: { "@id": `${SITE.url}/#organization` },
-    })),
+    ...camps.map(campEventJsonLd),
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -104,15 +63,18 @@ const jsonLd = {
       ],
     },
   ],
-}
+})
 
-export default function CampsPage() {
+export default async function CampsPage() {
+  const camps = await listUpcomingCamps()
+  const featured = camps.find((c) => c.featured)
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(jsonLd(camps)).replace(/</g, "\\u003c"),
         }}
       />
       <SiteHeader />
@@ -122,14 +84,17 @@ export default function CampsPage() {
           breadcrumbs={[{ label: "Camps & Events" }]}
           image={CAMPS_IMAGES.banner}
         />
-        <FeaturedDriveSection />
+        {featured ? <FeaturedDriveSection camp={featured} /> : null}
         <HighlightsSection
           overlap={false}
           items={CAMP_PERKS}
           label="What every donor gets"
           className="max-w-7xl pt-8 pb-14 lg:pt-10 lg:pb-20"
         />
-        <UpcomingCampsSection />
+        <UpcomingCampsSection
+          camps={camps.filter((c) => c !== featured)}
+          hasFeatured={Boolean(featured)}
+        />
         <CampGallerySection />
       </main>
       <Footer />

@@ -9,9 +9,14 @@ import { MedicalAidSection } from "@/components/home/medical-aid-section"
 import { Footer } from "@/components/footer"
 import { SiteHeader } from "@/components/home/site-header"
 import { StatsSection } from "@/components/home/stats-section"
-import { SITE, SOCIAL_LINKS, UPCOMING_CAMPS } from "@/lib/site-content"
+import { campEventJsonLd, type Camp } from "@/lib/camps"
+import { listUpcomingCamps } from "@/lib/public-camps"
+import { SITE, SOCIAL_LINKS } from "@/lib/site-content"
 
 const title = "Donate Blood, Request Blood & Medical Aid in India"
+
+/** Seconds until the page is rebuilt, so finished camps drop off by themselves. */
+export const revalidate = 300
 
 export const metadata: Metadata = {
   title,
@@ -32,7 +37,7 @@ export const metadata: Metadata = {
   },
 }
 
-const jsonLd = {
+const jsonLd = (camps: Camp[]) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -53,36 +58,19 @@ const jsonLd = {
         hoursAvailable: "Mo-Su 00:00-23:59",
       },
     },
-    ...UPCOMING_CAMPS.map((camp) => ({
-      "@type": "Event",
-      name: camp.name,
-      startDate: camp.startDate,
-      endDate: camp.endDate,
-      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      eventStatus: "https://schema.org/EventScheduled",
-      isAccessibleForFree: true,
-      location: {
-        "@type": "Place",
-        name: camp.name,
-        address: {
-          "@type": "PostalAddress",
-          streetAddress: camp.address,
-          addressLocality: camp.city,
-          addressCountry: "IN",
-        },
-      },
-      organizer: { "@id": `${SITE.url}/#organization` },
-    })),
+    ...camps.map(campEventJsonLd),
   ],
-}
+})
 
-export default function HomePage() {
+export default async function HomePage() {
+  const camps = await listUpcomingCamps()
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\u003c"),
+          __html: JSON.stringify(jsonLd(camps)).replace(/</g, "\\u003c"),
         }}
       />
       <SiteHeader />
@@ -93,7 +81,7 @@ export default function HomePage() {
         <DonorMatchSection />
         <MedicalAidSection />
         <HowItWorksSection />
-        <CampsSection />
+        <CampsSection camps={camps} />
       </main>
       <Footer />
     </>

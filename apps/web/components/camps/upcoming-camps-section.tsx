@@ -1,8 +1,16 @@
+import { NoCampsNotice } from "@/components/camps/no-camps-notice"
 import { CampCard } from "@/components/home/camp-card"
 import { SectionHeading } from "@/components/home/section-heading"
-import { CAMP_REGISTER_HREF, CAMPS } from "@/lib/camps-content"
+import type { Camp } from "@/lib/camps"
 
-export function UpcomingCampsSection() {
+export function UpcomingCampsSection({
+  camps,
+  hasFeatured,
+}: {
+  camps: Camp[]
+  /** A featured camp is already shown above this list. */
+  hasFeatured: boolean
+}) {
   return (
     <section
       id="upcoming-camps"
@@ -18,13 +26,17 @@ export function UpcomingCampsSection() {
           align="center"
         />
 
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          {CAMPS.map((camp) => (
-            <li key={camp.name}>
-              <CampCard camp={camp} registerHref={CAMP_REGISTER_HREF} />
-            </li>
-          ))}
-        </ul>
+        {camps.length > 0 ? (
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+            {camps.map((camp) => (
+              <li key={camp.id}>
+                <CampCard camp={camp} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <NoCampsNotice more={hasFeatured} className="mt-10" />
+        )}
       </div>
     </section>
   )

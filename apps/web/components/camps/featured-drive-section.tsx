@@ -1,24 +1,25 @@
 import Image from "next/image"
 import Link from "next/link"
-import { IconCalendarEvent, IconMapPin } from "@tabler/icons-react"
+import {
+  IconBuildingHospital,
+  IconCalendarEvent,
+  IconMapPin,
+  IconUsers,
+} from "@tabler/icons-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
-import { Progress } from "@workspace/ui/components/progress"
 
 import { SectionEyebrow } from "@/components/home/section-heading"
 import {
-  CAMP_REGISTER_HREF,
-  CAMPS_IMAGES,
-  FEATURED_DRIVE,
-} from "@/lib/camps-content"
+  campDateLabel,
+  campDescription,
+  campStart,
+  type Camp,
+} from "@/lib/camps"
+import { CAMP_REGISTER_HREF, CAMPS_IMAGES } from "@/lib/camps-content"
 
-export function FeaturedDriveSection() {
-  const percent = Math.round(
-    (FEATURED_DRIVE.slotsReserved / FEATURED_DRIVE.slotsTotal) * 100
-  )
-  const slotsLabel = `${FEATURED_DRIVE.slotsReserved} of ${FEATURED_DRIVE.slotsTotal} Donor Slots Reserved`
-
+export function FeaturedDriveSection({ camp }: { camp: Camp }) {
   return (
     <section aria-labelledby="featured-drive-title" className="bg-blush">
       <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:pt-16">
@@ -35,28 +36,16 @@ export function FeaturedDriveSection() {
           </div>
 
           <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
-            <SectionEyebrow>{FEATURED_DRIVE.eyebrow}</SectionEyebrow>
+            <SectionEyebrow>Featured Drive</SectionEyebrow>
             <h2
               id="featured-drive-title"
               className="mt-3 text-2xl font-bold tracking-tight text-balance sm:text-3xl"
             >
-              {FEATURED_DRIVE.title}
+              {camp.name}
             </h2>
             <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-              {FEATURED_DRIVE.description}
+              {campDescription(camp)}
             </p>
-
-            <div className="mt-6">
-              <div className="flex items-center justify-between gap-4 text-xs font-semibold">
-                <span>{slotsLabel}</span>
-                <span className="text-primary">{percent}%</span>
-              </div>
-              <Progress
-                value={percent}
-                aria-label={slotsLabel}
-                className="mt-2 h-1.5"
-              />
-            </div>
 
             <ul className="mt-5 grid gap-2 text-sm">
               <li className="flex items-center gap-2">
@@ -64,9 +53,7 @@ export function FeaturedDriveSection() {
                   className="size-4 shrink-0 text-primary"
                   aria-hidden
                 />
-                <time dateTime={FEATURED_DRIVE.startDate}>
-                  {FEATURED_DRIVE.dateLabel}
-                </time>
+                <time dateTime={campStart(camp)}>{campDateLabel(camp)}</time>
               </li>
               <li className="flex items-center gap-2">
                 <IconMapPin
@@ -74,8 +61,22 @@ export function FeaturedDriveSection() {
                   aria-hidden
                 />
                 <address className="not-italic">
-                  {FEATURED_DRIVE.venue}, {FEATURED_DRIVE.city}
+                  {camp.venue}, {camp.city}
                 </address>
+              </li>
+              <li className="flex items-center gap-2">
+                <IconBuildingHospital
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden
+                />
+                Partner: {camp.partner}
+              </li>
+              <li className="flex items-center gap-2">
+                <IconUsers
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden
+                />
+                {camp.slotsTotal.toLocaleString("en-IN")} donor slots
               </li>
             </ul>
 
