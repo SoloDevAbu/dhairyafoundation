@@ -292,6 +292,26 @@ export const blockTime = (start: number, end: number, revision: number) =>
     p_revision: revision,
   })
 
+/**
+ * Removes blocks one by one. Each removal moves the calendar to a new
+ * revision, which the next one must send. Stops at the first failure.
+ */
+export async function unblockTime(
+  blockIds: string[],
+  revision: number
+): Promise<ApiResult<null>> {
+  let current = revision
+  for (const id of blockIds) {
+    const r = await callRpc<{ schedule_revision: number }>(
+      "unblock_driver_availability",
+      { p_exception_id: id, p_revision: current }
+    )
+    if (!r.ok) return r
+    current = r.data.schedule_revision
+  }
+  return { ok: true, data: null }
+}
+
 // ---- Live journey ------------------------------------------------------------
 
 export type JourneyStep = Extract<

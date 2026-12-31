@@ -22,6 +22,7 @@ import {
   blockTime,
   getCalendar,
   setSchedule,
+  unblockTime,
   type WorkWindow,
 } from "@/services/driver"
 
@@ -119,7 +120,7 @@ export default function CalendarScreen() {
     }
     showAlert(
       `Block ${formatIstDate(istInstant(date, "12:00"))}?`,
-      "Users can't book you that day. You can't undo this in the app: to open the day again, call the helpline.",
+      "Users can't book you that day. You can open the day again from this calendar.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -128,6 +129,31 @@ export default function CalendarScreen() {
           onPress: () =>
             save((revision) =>
               blockTime(dayStart(date), dayStart(date) + DAY_MS, revision)
+            ),
+        },
+      ]
+    )
+  }
+
+  const confirmUnblock = () => {
+    // A block is removed whole, so name every day it covers.
+    const first = formatIstDate(Math.min(...dayBlocks.map((b) => b.start)))
+    const last = formatIstDate(Math.max(...dayBlocks.map((b) => b.end)) - 1)
+    showAlert(
+      first === last ? `Open ${first}?` : `Open ${first} to ${last}?`,
+      first === last
+        ? "Users can book you again in your working hours that day."
+        : "These days were blocked together, so all of them open again. Users can book you in your working hours.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: first === last ? "Open Day" : "Open Days",
+          onPress: () =>
+            save((revision) =>
+              unblockTime(
+                dayBlocks.map((b) => b.id),
+                revision
+              )
             ),
         },
       ]
@@ -196,7 +222,14 @@ export default function CalendarScreen() {
               loading={saving}
               onPress={confirmBlock}
             />
-          ) : null}
+          ) : (
+            <Button
+              label="Open Day"
+              variant="outline"
+              loading={saving}
+              onPress={confirmUnblock}
+            />
+          )}
         </View>
       ) : null}
 
