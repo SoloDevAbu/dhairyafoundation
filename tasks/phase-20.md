@@ -10,6 +10,8 @@ Run `pnpm --filter mobile typecheck` and `pnpm --filter mobile lint` after each 
 
 Work in order. Check off an item only after the scenario and applicable checks pass. Record the environment, command, outcome and redacted evidence against that item. Keep failures open.
 
+> **Status 2026-12-27 — code written, scenarios not exercised.** 20.1–20.3 call the V2 backend. Passed: mobile typecheck and lint, Expo export for Android and iOS. The items stay open because no device run on staging was done (`intake_mode` is `legacy` there). Not built: Razorpay checkout in the app (cash only), reminder links, realtime channels (polling is used instead).
+
 - [ ] **20.1 Submit and resume**
 
   Connect OTP, location review and one-tap request submission through a feature service. Show waiting, empty, cancelled, expired, unsupported and offline states with explicit retry.

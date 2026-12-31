@@ -1,5 +1,7 @@
 # Phase 9 Specification — Blood Donation, Public Enquiries, Emergency SMS + Push Broadcasts & FCM Notifications
 
+> **Follow-up:** donation photo proof before `fulfilled` is proposed in [Phase 09b](phase-09b-blood-donation-proof.md) ([ADR-013](../docs/decisions/013-blood-donation-proof.md)).
+
 > **Historical baseline · Phase 09.** Extend delivery for requests and reminders in 15–18. Preserve blood and SMS behavior. See the [V2 roadmap](../docs/migration-roadmap.md). Preserve this record and its checkboxes. Use the new trackers for implementation.
 
 > **Phase:** 09 of 10  

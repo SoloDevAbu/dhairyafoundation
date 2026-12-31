@@ -10,6 +10,8 @@ Run `pnpm --filter mobile typecheck` and `pnpm --filter mobile lint` after each 
 
 Work in order. Check off an item only after the scenario and applicable checks pass. Record the environment, command, outcome and redacted evidence against that item. Keep failures open.
 
+> **Status 2026-12-27 — code written, scenarios not exercised.** 21.1, 21.2 and the coverage, approval, request, booking and dashboard parts of 21.3 call the V2 backend. Passed: mobile typecheck and lint, Expo export for Android and iOS, web typecheck, lint, tests and build. The items stay open because nothing was run signed in on staging. A blocked day can be reopened from the driver calendar since 2026-12-31 (`unblock_driver_availability`, B02); not yet run on a phone. Paying dues needs Razorpay checkout in the app.
+
 - [ ] **21.1 Onboard drivers**
 
   Build registration, private document upload, moderated image upload, service selection, facilities, rate, working hours and rejection correction screens.
