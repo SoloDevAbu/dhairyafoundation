@@ -18,6 +18,7 @@ This is a **draft tracker**. When the blocker is cleared, expand each task with 
 - [ ] **Task W10.2:** SEO pass on all public pages (metadata, sitemap, robots, structured data)
 - [ ] **Task W10.3:** Accessibility pass (keyboard, labels, contrast in light/dark)
 - [ ] **Task W10.4:** Security pass (bundle secret scan, CSP, admin noindex, `/dev/*` 404, safe redirects)
+- [x] **Task W10.4a:** Security headers on every page (`lib/security-headers.ts`, 2026-12-31): CSP (only our site, Supabase, Razorpay, Turnstile and Unsplash photos), no framing, HTTPS only, nosniff, referrer and permissions policy. Inline scripts stay allowed because the public pages are prerendered (no nonce). Check a real Razorpay payment again when the live keys arrive
 - [ ] **Task W10.5:** Cloudflare deployment + production env vars; Abu adds production origin to `ALLOWED_ORIGINS` and Auth redirect URLs
 - [ ] **Task W10.6:** Production smoke test and launch Completion Report
 
