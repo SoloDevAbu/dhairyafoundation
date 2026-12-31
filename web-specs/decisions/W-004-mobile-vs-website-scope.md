@@ -30,3 +30,7 @@ Plus sign-in (phone OTP) and the minimal profile these two need. **Drivers** (ri
 - The website profile does not show ambulance bookings; they live in the app.
 - **Mobile follow-up (not web track):** the merged mobile UI has a **Donate** tab (`(user)/(tabs)/donate.tsx`) and a **donor alert** screen (`(user)/donor-alert/[id].tsx`, `features/blood/mock-donor-alerts.ts`). Under this rule they leave the app; the app can link out to the website's `/donate` and `/become-donor` instead.
 - **Open question for Abu:** emergency blood alerts to donors currently go by FCM push and SMS (backend Phase 9). If donors do not use the app, push cannot reach them; confirm SMS (and possibly email) is the donor channel.
+
+## Update 2026-12-31 (Raj)
+
+The Donate tab was removed, but answering an emergency blood alert stays in the app: matching donors see it at the top of the Blood tab and can say yes or no (backend B07). Donor registration and money donations stay on the website.

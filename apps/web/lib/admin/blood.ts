@@ -233,6 +233,24 @@ export async function getBloodRequest(
   }
 }
 
+export type DonorResponse = { id: string; name: string; respondedAt: string }
+
+/** Donors who agreed to this request and can still give, first reply first. */
+export async function getDonorResponses(
+  requestId: string
+): Promise<DonorResponse[] | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("get_blood_request_responses", {
+    p_request_id: requestId,
+  })
+  if (error) return null
+  return data.map((r) => ({
+    id: r.response_id,
+    name: r.donor_name,
+    respondedAt: r.responded_at,
+  }))
+}
+
 // ---------------------------------------------------------------------------
 // Donors
 // ---------------------------------------------------------------------------

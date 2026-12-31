@@ -20,6 +20,7 @@ import {
   PressableArea,
 } from "@/components/ui"
 import { useAuth } from "@/features/auth/auth-context"
+import { DonorAlerts } from "@/features/blood/donor-alert-list"
 import {
   BLOOD_STATUS_LABELS,
   BLOOD_STATUS_TONES,
@@ -204,6 +205,7 @@ export default function BloodScreen() {
         subtitle="Submit a request and we alert matching donors near the hospital."
       />
 
+      <DonorAlerts />
       <MyRequests />
 
       <Card>

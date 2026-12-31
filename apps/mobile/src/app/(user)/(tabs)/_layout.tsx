@@ -57,11 +57,6 @@ export default function UserTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="donate"
-        // Sample data only: donating lives on the website (W-ADR-004).
-        options={{ href: null }}
-      />
-      <Tabs.Screen
         name="trip"
         options={{
           title: "My Trips",

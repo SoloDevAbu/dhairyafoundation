@@ -22,6 +22,7 @@ Backend Phase 9 is done. Payloads, responses and decisions are in the W07 spec �
 - [ ] **Task W7.6:** Admin Blood Requests list/detail + `admin_update_blood_request` — code done; admin browser check pending
 - [ ] **Task W7.7:** Admin emergency broadcast / re-broadcast via `admin-broadcast-blood-request` with delivery counts — code done; admin browser check pending
 - [ ] **Task W7.8:** Admin Donors, Donor Applications (verification queue), Donor Matching and Enquiries on real data — code done; admin browser check pending
+- [x] **Task W7.8b:** "Donors who said yes" card on the admin blood request page from `get_blood_request_responses` (B07: name and time only, no phone). Donors reply in the app: Blood tab, `respond_to_blood_request` (2026-12-31)
 - [ ] **Task W7.9:** Full verification, mock cleanup, boundary audit & Completion Report — typecheck/lint/test (60)/build pass, mocks removed; live checks + report pending
 
 ---

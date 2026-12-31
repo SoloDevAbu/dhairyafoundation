@@ -1,9 +1,14 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { DonorResponses } from "@/components/admin/blood/donor-responses"
 import { MatchingDonors } from "@/components/admin/blood/matching-donors"
 import { RequestDetail } from "@/components/admin/blood/request-detail"
-import { getBloodRequest, searchMatchingDonors } from "@/lib/admin/blood"
+import {
+  getBloodRequest,
+  getDonorResponses,
+  searchMatchingDonors,
+} from "@/lib/admin/blood"
 import { requireAdmin } from "@/lib/auth/require-admin"
 import { formatBloodGroup } from "@/lib/blood-meta"
 
@@ -29,14 +34,15 @@ export default async function BloodRequestPage({
   const request = await getBloodRequest(id)
   if (!request) notFound()
 
-  const matches = await searchMatchingDonors({
-    bloodGroup: request.bloodGroup,
-    pageSize: 10,
-  })
+  const [responses, matches] = await Promise.all([
+    getDonorResponses(request.id),
+    searchMatchingDonors({ bloodGroup: request.bloodGroup, pageSize: 10 }),
+  ])
 
   return (
     <main className="mx-auto grid w-full max-w-[90rem] grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
       <RequestDetail request={request}>
+        <DonorResponses bloodGroup={request.bloodGroup} responses={responses} />
         <MatchingDonors
           bloodGroup={request.bloodGroup}
           donors={"error" in matches ? [] : matches.rows}
