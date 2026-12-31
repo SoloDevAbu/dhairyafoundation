@@ -12,7 +12,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import {
   DISBURSEMENT_STATUS_META,
   type Disbursement,
-} from "@/lib/admin-medical-aid-finance-content"
+} from "@/lib/admin/disbursement-meta"
 
 import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
 import { formatDate, formatValue } from "../format"
@@ -23,11 +23,11 @@ export function DisbursementsTable({ items }: { items: Disbursement[] }) {
     <AdminTableCard minWidth="52rem">
       <TableHeader>
         <TableRow>
-          <TableHead className={ADMIN_TH}>Application ID</TableHead>
+          <TableHead className={ADMIN_TH}>Application</TableHead>
           <TableHead className={ADMIN_TH}>Hospital</TableHead>
           <TableHead className={cn(ADMIN_TH, "text-right")}>Amount</TableHead>
-          <TableHead className={ADMIN_TH}>Date</TableHead>
-          <TableHead className={ADMIN_TH}>UTR / Reference</TableHead>
+          <TableHead className={ADMIN_TH}>Approved / paid on</TableHead>
+          <TableHead className={ADMIN_TH}>Bank / UTR reference</TableHead>
           <TableHead className={ADMIN_TH}>Status</TableHead>
         </TableRow>
       </TableHeader>
@@ -35,16 +35,22 @@ export function DisbursementsTable({ items }: { items: Disbursement[] }) {
         {items.map((d) => {
           const status = DISBURSEMENT_STATUS_META[d.status]
           return (
-            <TableRow key={d.applicationId}>
-              <TableCell className="py-3 font-mono text-xs">
+            <TableRow key={d.reference}>
+              <TableCell className="py-3">
                 <Link
-                  href={`/admin/aid-applications/${d.applicationId}`}
-                  className="underline-offset-4 hover:text-primary hover:underline"
+                  href={`/admin/aid-applications/${d.reference}?tab=payment`}
+                  className="font-mono text-xs underline-offset-4 hover:text-primary hover:underline"
                 >
-                  {d.applicationId}
+                  {d.reference}
                 </Link>
+                <p className="text-sm">{d.patient}</p>
               </TableCell>
-              <TableCell>{d.hospital}</TableCell>
+              <TableCell className="max-w-64">
+                <p className="truncate">{d.hospital}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {d.hospitalCity}
+                </p>
+              </TableCell>
               <TableCell className="text-right font-mono tabular-nums">
                 {formatValue(d.amount, "inr")}
               </TableCell>
@@ -52,7 +58,7 @@ export function DisbursementsTable({ items }: { items: Disbursement[] }) {
                 {formatDate(d.date)}
               </TableCell>
               <TableCell className="font-mono text-xs">
-                {d.utr ?? (
+                {d.bankReference ?? (
                   <span className="text-muted-foreground">
                     —<span className="sr-only">Not paid yet</span>
                   </span>

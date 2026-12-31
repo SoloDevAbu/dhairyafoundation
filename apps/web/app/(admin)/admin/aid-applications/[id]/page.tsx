@@ -2,13 +2,10 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { CaseHeader } from "@/components/admin/aid-case/case-header"
-import {
-  CASE_TABS,
-  CaseTabs,
-  type CaseTab,
-} from "@/components/admin/aid-case/case-tabs"
+import { CaseTabs } from "@/components/admin/aid-case/case-tabs"
 import { DuplicateAlert } from "@/components/admin/aid-case/duplicate-alert"
 import { getAidCase } from "@/lib/admin/aid"
+import { CASE_TABS, type CaseTab } from "@/lib/admin/aid-meta"
 import { requireAdmin } from "@/lib/auth/require-admin"
 
 export async function generateMetadata({

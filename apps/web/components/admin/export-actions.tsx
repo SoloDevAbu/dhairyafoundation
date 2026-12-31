@@ -6,7 +6,7 @@ import { toast } from "sonner"
 
 import { Button } from "@workspace/ui/components/button"
 
-import { toCsv } from "@/lib/csv"
+import { downloadCsv } from "@/lib/download-csv"
 
 type Rows = (string | number)[][]
 
@@ -25,21 +25,8 @@ export function ExportActions({ fileName, rows }: ExportActionsProps) {
     startTransition(async () => {
       const loaded = typeof rows === "function" ? await rows() : rows
       if ("error" in loaded) toast.error(loaded.error)
-      else downloadCsv(loaded)
+      else downloadCsv(fileName, loaded)
     })
-
-  const downloadCsv = (loaded: Rows) => {
-    // BOM so Excel reads ₹ and other UTF-8 characters correctly.
-    const blob = new Blob(["﻿", toCsv(loaded)], {
-      type: "text/csv;charset=utf-8",
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `${fileName}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
 
   return (
     <div className="flex gap-2 print:hidden">

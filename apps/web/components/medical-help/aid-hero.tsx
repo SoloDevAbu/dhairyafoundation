@@ -8,8 +8,9 @@ import {
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 
-import { TrackStatusCard } from "@/components/track-status-card"
 import { SITE, SOCIAL_LINKS } from "@/lib/site-content"
+
+import { AidTrackCard } from "./aid-track-card"
 
 const whatsapp = SOCIAL_LINKS.find((link) => link.label === "WhatsApp")
 
@@ -70,7 +71,7 @@ export function AidHero() {
           </div>
         </div>
         <div className="text-foreground">
-          <TrackStatusCard kind="medical-aid" />
+          <AidTrackCard />
         </div>
       </div>
     </section>

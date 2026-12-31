@@ -11,7 +11,7 @@ import {
 } from "@workspace/ui/components/tabs"
 
 import { setAidChecklistItem } from "@/lib/admin/aid-actions"
-import type { AidCase, ChecklistItem } from "@/lib/admin/aid-meta"
+import type { AidCase, CaseTab, ChecklistItem } from "@/lib/admin/aid-meta"
 
 import { CaseChecklist } from "./case-checklist"
 import { CaseCommittee } from "./case-committee"
@@ -23,17 +23,6 @@ import { CaseTimeline } from "./case-timeline"
 
 const TRIGGER =
   "h-9 flex-none rounded-lg border-border bg-card px-3.5 text-[0.8125rem] font-semibold text-foreground ring-1 ring-border hover:bg-secondary data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground! data-[state=active]:ring-primary after:hidden"
-
-export const CASE_TABS = [
-  "overview",
-  "documents",
-  "checklist",
-  "committee",
-  "payment",
-  "timeline",
-] as const
-
-export type CaseTab = (typeof CASE_TABS)[number]
 
 export function CaseTabs({
   aidCase,

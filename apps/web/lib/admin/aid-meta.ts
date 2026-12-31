@@ -183,6 +183,21 @@ export type DuplicateMatch = {
   receivedOn: string
 }
 
+/**
+ * Tabs of the case page, also used in `?tab=`. Kept here, not in the client
+ * component: a server page cannot read plain values from a "use client" file.
+ */
+export const CASE_TABS = [
+  "overview",
+  "documents",
+  "checklist",
+  "committee",
+  "payment",
+  "timeline",
+] as const
+
+export type CaseTab = (typeof CASE_TABS)[number]
+
 export type AidCase = AidApplication & {
   ageGender: string
   applicant: string

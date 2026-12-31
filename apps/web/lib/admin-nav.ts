@@ -84,7 +84,6 @@ export const ADMIN_NAV: AdminNavItem[] = [
         badgeKey: "aidCommittee",
       },
       { label: "Disbursements", href: "/admin/disbursements" },
-      { label: "Hospital Directory", href: "/admin/hospital-directory" },
       { label: "Aid Reports", href: "/admin/aid-reports" },
     ],
   },

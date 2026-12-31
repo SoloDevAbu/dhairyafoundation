@@ -23,7 +23,6 @@ import {
   aidFinancialSchema,
   aidHospitalSchema,
   aidPatientSchema,
-  MEDICAL_AID_FILE_TYPES,
   medicalAidFormSchema,
   type MedicalAidFormValues,
   type MedicalAidApplicationInput,
@@ -66,6 +65,7 @@ import {
   publicFormError,
   serverFieldErrors,
 } from "@/lib/api/public-form"
+import { aidFilesError } from "@/lib/medical-aid"
 import { SITE } from "@/lib/site-content"
 
 type Errors = Record<string, string>
@@ -103,10 +103,6 @@ const DOCUMENT_FIELDS = [
   },
 ] as const
 
-const FILE_TYPES: readonly string[] = MEDICAL_AID_FILE_TYPES
-
-const MAX_FILE_BYTES = 5 * 1024 * 1024
-
 function readValues(form: HTMLFormElement): Values & Record<string, unknown> {
   const data = new FormData(form)
   const values: Record<string, unknown> = Object.fromEntries(data)
@@ -121,14 +117,8 @@ function validateDocuments(form: HTMLFormElement): Errors {
     const files = data
       .getAll(field.name)
       .filter((file): file is File => file instanceof File && file.size > 0)
-    if (files.length === 0) errors[field.name] = "Please attach this document."
-    else if (files.length > field.max)
-      errors[field.name] =
-        `Attach at most ${field.max} file${field.max === 1 ? "" : "s"}.`
-    else if (files.some((file) => file.size > MAX_FILE_BYTES))
-      errors[field.name] = "Each file must be 5 MB or smaller."
-    else if (files.some((file) => !FILE_TYPES.includes(file.type)))
-      errors[field.name] = "Use PDF, JPG, PNG or WebP files."
+    const message = aidFilesError(files, field.max)
+    if (message) errors[field.name] = message
   }
   return errors
 }
@@ -188,6 +178,22 @@ const STEPS = [
   { label: "Documents", title: "Upload Documents", schema: null },
   { label: "Submit", title: "Review & Submit", schema: aidDeclarationSchema },
 ] as const
+
+/**
+ * Number fields are text inputs: `type="number"` shows arrows, and the arrow
+ * keys or mouse wheel can change an amount by accident. The dot is kept so the
+ * schema can ask for a whole number instead of 2500.50 turning into 250050.
+ */
+const numberInput = {
+  type: "text",
+  inputMode: "numeric",
+  autoComplete: "off",
+  onInput: (event: React.FormEvent<HTMLInputElement>) => {
+    const input = event.currentTarget
+    const clean = input.value.replace(/[^\d.]/g, "")
+    if (clean !== input.value) input.value = clean
+  },
+} as const
 
 const inputClass = "h-11 bg-secondary px-3.5 md:text-base"
 const selectClass =
@@ -435,8 +441,9 @@ export function AidApplicationForm() {
         <AlertDescription className="text-foreground">
           <p>
             Our verifier will call you within 2 working days to confirm the
-            details with the hospital. Keep this reference number; quote it when
-            you call us. Any sanctioned aid is paid directly to the hospital.
+            details with the hospital. Keep this reference number. You can check
+            the status at the top of this page with it and your phone number.
+            Any sanctioned aid is paid directly to the hospital.
           </p>
           <Button asChild variant="outline" size="lg" className="mt-1 h-11">
             <a href={SITE.helplineHref} className="no-underline!">
@@ -563,10 +570,7 @@ export function AidApplicationForm() {
             })}
             <div className="grid grid-cols-2 gap-4">
               {text("patientAge", "Age (years)", {
-                type: "number",
-                inputMode: "numeric",
-                min: 0,
-                max: 120,
+                ...numberInput,
               })}
               {select("patientGender", "Gender", PATIENT_GENDERS)}
             </div>
@@ -601,9 +605,7 @@ export function AidApplicationForm() {
               })}
             </div>
             {text("estimatedCost", "Estimated Treatment Cost (₹)", {
-              type: "number",
-              inputMode: "numeric",
-              min: 0,
+              ...numberInput,
               placeholder: "e.g. 250000",
             })}
             {check(
@@ -615,22 +617,16 @@ export function AidApplicationForm() {
           <FieldGroup hidden={step !== 3} className="gap-5">
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
               {text("monthlyIncome", "Family Monthly Income (₹)", {
-                type: "number",
-                inputMode: "numeric",
-                min: 0,
+                ...numberInput,
                 placeholder: "e.g. 18000",
               })}
               {text("familyMembers", "Family Members", {
-                type: "number",
-                inputMode: "numeric",
-                min: 1,
+                ...numberInput,
                 placeholder: "e.g. 4",
               })}
             </div>
             {text("amountRequested", "Amount Requested (₹)", {
-              type: "number",
-              inputMode: "numeric",
-              min: 0,
+              ...numberInput,
               placeholder: "e.g. 100000",
             })}
             <Field>

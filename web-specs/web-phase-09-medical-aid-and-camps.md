@@ -31,7 +31,7 @@ The website and admin portal already contain complete UIs for **medical financia
 | Aid case detail      | `app/(admin)/admin/aid-applications/[id]/page.tsx`, `components/admin/aid-case/*` (checklist, committee, documents, payment, timeline, duplicate alert) | `lib/admin-aid-case-content.ts`            |
 | Disbursements        | `app/(admin)/admin/disbursements/page.tsx`, `components/admin/disbursements/*`                                                                          | `lib/admin-medical-aid-finance-content.ts` |
 | Aid reports          | `app/(admin)/admin/aid-reports/page.tsx`, `components/admin/aid-reports/*`                                                                              | `lib/admin-medical-aid-finance-content.ts` |
-| Hospital directory   | `app/(admin)/admin/hospital-directory/page.tsx`, `components/admin/hospitals/*`                                                                         | (inline mock)                              |
+| Hospital directory   | `app/(admin)/admin/hospital-directory/page.tsx`, `components/admin/hospitals/*`                                                                         | Page removed 2026-12-30 until a backend exists |
 | Public camps         | `app/(public)/camps/page.tsx`, `components/camps/*`                                                                                                     | `lib/camps-content.ts`                     |
 | Admin camps & events | `app/(admin)/admin/camps/page.tsx`, `components/admin/camps/*`                                                                                          | `lib/admin-camps-content.ts`               |
 

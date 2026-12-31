@@ -1,7 +1,6 @@
 "use client"
 
-import Script from "next/script"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import { getPublicEnv } from "@/lib/env"
 
@@ -27,6 +26,33 @@ declare global {
   }
 }
 
+let turnstileLoad: Promise<TurnstileApi> | null = null
+
+/**
+ * Loads Cloudflare's script once and tells every widget when it is ready.
+ * `next/script` calls `onReady` only for the first of several components that
+ * share a script, so a second widget on the same page would never start.
+ */
+function loadTurnstile(): Promise<TurnstileApi> {
+  if (window.turnstile) return Promise.resolve(window.turnstile)
+  turnstileLoad ??= new Promise<TurnstileApi>((resolve, reject) => {
+    const script = document.createElement("script")
+    const fail = () => {
+      // Let the next widget try again.
+      turnstileLoad = null
+      script.remove()
+      reject(new Error("Turnstile failed to load."))
+    }
+    script.src = TURNSTILE_SCRIPT_SRC
+    script.async = true
+    script.onload = () =>
+      window.turnstile ? resolve(window.turnstile) : fail()
+    script.onerror = fail
+    document.head.appendChild(script)
+  })
+  return turnstileLoad
+}
+
 export interface TurnstileWidgetProps {
   /** Called with a fresh token; send it as `X-Turnstile-Token`. */
   onToken: (token: string) => void
@@ -48,9 +74,6 @@ export function TurnstileWidget({
   className,
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [scriptReady, setScriptReady] = useState(
-    () => typeof window !== "undefined" && Boolean(window.turnstile)
-  )
 
   // Keep the latest callbacks without re-rendering the widget.
   const callbacks = useRef({ onToken, onExpire, onError })
@@ -58,35 +81,33 @@ export function TurnstileWidget({
     callbacks.current = { onToken, onExpire, onError }
   }, [onToken, onExpire, onError])
 
-  const handleReady = useCallback(() => setScriptReady(true), [])
-
   useEffect(() => {
-    const container = containerRef.current
-    const turnstile = window.turnstile
-    if (!scriptReady || !container || !turnstile) return
+    let cancelled = false
+    let remove: (() => void) | undefined
 
-    const widgetId = turnstile.render(container, {
-      sitekey: getPublicEnv().turnstileSiteKey,
-      theme: "auto",
-      callback: (token) => callbacks.current.onToken(token),
-      "expired-callback": () => callbacks.current.onExpire?.(),
-      "error-callback": () => callbacks.current.onError?.(),
-    })
+    loadTurnstile().then(
+      (turnstile) => {
+        const container = containerRef.current
+        if (cancelled || !container) return
+        const widgetId = turnstile.render(container, {
+          sitekey: getPublicEnv().turnstileSiteKey,
+          theme: "auto",
+          callback: (token) => callbacks.current.onToken(token),
+          "expired-callback": () => callbacks.current.onExpire?.(),
+          "error-callback": () => callbacks.current.onError?.(),
+        })
+        remove = () => turnstile.remove(widgetId)
+      },
+      () => {
+        if (!cancelled) callbacks.current.onError?.()
+      }
+    )
 
     return () => {
-      turnstile.remove(widgetId)
+      cancelled = true
+      remove?.()
     }
-  }, [scriptReady])
+  }, [])
 
-  return (
-    <>
-      <Script
-        src={TURNSTILE_SCRIPT_SRC}
-        strategy="afterInteractive"
-        onReady={handleReady}
-        onError={() => callbacks.current.onError?.()}
-      />
-      <div ref={containerRef} className={className} />
-    </>
-  )
+  return <div ref={containerRef} className={className} />
 }

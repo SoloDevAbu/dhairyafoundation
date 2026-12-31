@@ -116,8 +116,20 @@ export const trackAidApplicationSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^AID-\d{3,}$/, "Enter your Application ID, e.g. AID-2048."),
+    .regex(
+      /^AID-\d{4}-\d{4,19}$/,
+      "Enter your Application ID, e.g. AID-2026-0001."
+    ),
   phone: indianMobileSchema,
+})
+
+/** Sending a new copy of a document the team could not accept. */
+export const aidReuploadSchema = trackAidApplicationSchema.extend({
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.uuid("Enter the full code our team gave you.")),
 })
 
 /** Types accepted for the application's documents (up to 5 MB each). */

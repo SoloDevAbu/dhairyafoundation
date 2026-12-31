@@ -13,6 +13,7 @@ import { Button } from "@workspace/ui/components/button"
 
 import { reviewAidDocument } from "@/lib/admin/aid-actions"
 import { DOCUMENT_STATUS_META, type CaseDocument } from "@/lib/admin/aid-meta"
+import { SITE } from "@/lib/site-content"
 
 import { DashboardCard } from "../dashboard-card"
 import { TonePill } from "../tone-pill"
@@ -70,7 +71,10 @@ export function CaseDocuments({
           <p className="font-mono break-all select-all">{code.value}</p>
           <p className="text-muted-foreground">
             Shown only once and valid for 1 hour. Share it privately with the
-            applicant on their registered number.
+            applicant on their registered number, with this page:{" "}
+            <span className="font-medium text-foreground select-all">
+              {SITE.url}/medical-help/upload-document
+            </span>
           </p>
         </div>
       ) : null}
