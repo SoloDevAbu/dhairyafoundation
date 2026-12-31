@@ -22,11 +22,25 @@ const optionalText = (max = 500) =>
     .optional()
     .transform((value) => (value ? value : undefined))
 
-const rupees = (label: string, min = 0) =>
-  z.coerce
-    .number(`Enter the ${label} in rupees.`)
-    .int("Use a whole number of rupees.")
-    .min(min, `Enter the ${label} in rupees.`)
+/** An empty box is a missing answer: on its own, coercion turns "" into 0. */
+const filledIn = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    schema
+  )
+
+const rupees = (
+  label: string,
+  min = 0,
+  message = `Enter the ${label} in rupees.`
+) =>
+  filledIn(
+    z.coerce
+      .number(message)
+      .int("Use a whole number of rupees.")
+      .min(min, message)
+  )
 
 /** Step 1 — person filling in the form. */
 export const aidApplicantSchema = z.object({
@@ -53,11 +67,13 @@ export const aidApplicantSchema = z.object({
 /** Step 2 — patient. */
 export const aidPatientSchema = z.object({
   patientName: text("patient's full name", 80),
-  patientAge: z.coerce
-    .number("Enter the patient's age.")
-    .int("Enter the age in whole years.")
-    .min(0, "Enter a valid age.")
-    .max(120, "Enter a valid age."),
+  patientAge: filledIn(
+    z.coerce
+      .number("Enter the patient's age. For a baby under 1 year, enter 0.")
+      .int("Enter the age in whole years.")
+      .min(0, "Enter a valid age.")
+      .max(120, "Enter a valid age.")
+  ),
   patientGender: z.enum(PATIENT_GENDERS, "Please choose the patient's gender."),
   diagnosis: text("diagnosis or treatment needed", 300),
   admissionStatus: z.enum(
@@ -80,12 +96,18 @@ export const aidHospitalSchema = z.object({
 
 /** Step 4 — family finances. */
 export const aidFinancialSchema = z.object({
-  monthlyIncome: rupees("family monthly income"),
-  familyMembers: z.coerce
-    .number("Enter the number of family members.")
-    .int()
-    .min(1, "Enter the number of family members.")
-    .max(30, "Enter a valid number of family members."),
+  monthlyIncome: rupees(
+    "family monthly income",
+    0,
+    "Enter the family monthly income in rupees. If there is no income, enter 0."
+  ),
+  familyMembers: filledIn(
+    z.coerce
+      .number("Enter the number of family members.")
+      .int()
+      .min(1, "Enter the number of family members.")
+      .max(30, "Enter a valid number of family members.")
+  ),
   amountRequested: rupees("amount requested", 1000),
   otherSupport: optionalText(),
 })
