@@ -122,13 +122,6 @@ describe("settings form", () => {
     ])
   })
 
-  it("checks a field against the saved value of another", () => {
-    const { errors } = readChanges(section("legacy"), saved, {
-      max_matching_radius_meters: "30",
-    })
-    expect(errors.max_matching_radius_meters).toBeDefined()
-  })
-
   it("shows values with their unit", () => {
     expect(showSetting(field("commission_rate_bps"), 250)).toBe("2.5%")
     expect(showSetting(field("per_km_rate_paise"), 1050)).toBe("₹10.5")

@@ -74,6 +74,22 @@ export function Footer() {
                 {SITE.helpline}
               </a>
             </p>
+            <address className="mt-4 grid max-w-sm gap-2 text-sm text-muted-foreground not-italic">
+              <a
+                href={`mailto:${SITE.email}`}
+                className="[overflow-wrap:anywhere] hover:text-foreground"
+              >
+                {SITE.email}
+              </a>
+              <a
+                href={SITE.addressHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground"
+              >
+                {SITE.address}
+              </a>
+            </address>
           </div>
 
           {footerSections.map(({ title, links }) => (

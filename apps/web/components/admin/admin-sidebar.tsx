@@ -82,7 +82,7 @@ export function AdminSidebar({
                     {SITE.name}
                   </span>
                   <span className="truncate text-xs text-sidebar-foreground/70">
-                    Admin &amp; Dispatch
+                    Admin
                   </span>
                 </span>
               </Link>
@@ -142,12 +142,8 @@ export function AdminSidebar({
             <span className="truncate text-sm font-semibold text-white">
               {admin.name}
             </span>
-            <span className="flex items-center gap-1.5 truncate text-xs text-sidebar-foreground/70">
-              <span
-                className="size-1.5 shrink-0 rounded-full bg-success"
-                aria-hidden
-              />
-              {admin.roleLabel} · Desk live
+            <span className="truncate text-xs text-sidebar-foreground/70">
+              {admin.roleLabel}
             </span>
           </div>
         </div>
@@ -237,27 +233,21 @@ function NavGroup({
           <SidebarMenuSub className="mt-0.5 mr-0 ml-4 gap-0.5 border-sidebar-border pr-0 pl-2">
             {item.children?.map((sub) => {
               const active = isActivePath(sub.href, pathname)
-              const count = sub.badgeKey ? badges[sub.badgeKey] : sub.badge
+              const count = sub.badgeKey ? badges[sub.badgeKey] : null
               return (
                 <SidebarMenuSubItem key={sub.label}>
-                  {sub.href ? (
-                    <SidebarMenuSubButton
-                      asChild
-                      isActive={active}
-                      className={ACTIVE_ITEM}
+                  <SidebarMenuSubButton
+                    asChild
+                    isActive={active}
+                    className={ACTIVE_ITEM}
+                  >
+                    <Link
+                      href={sub.href}
+                      aria-current={active ? "page" : undefined}
                     >
-                      <Link
-                        href={sub.href}
-                        aria-current={active ? "page" : undefined}
-                      >
-                        <span>{sub.label}</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  ) : (
-                    <SidebarMenuSubButton className="text-sidebar-foreground/75">
                       <span>{sub.label}</span>
-                    </SidebarMenuSubButton>
-                  )}
+                    </Link>
+                  </SidebarMenuSubButton>
                   {count ? (
                     <SidebarMenuBadge
                       className={cn(

@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { AdminLoadError } from "@/components/admin/admin-load-error"
 import { CsrRequestWorkspace } from "@/components/admin/csr/csr-request-workspace"
-import { CsrSampleNote } from "@/components/admin/csr/csr-sample-note"
 import { SectionHeader } from "@/components/admin/section-header"
+import { getCsrRequest } from "@/lib/admin/csr"
 import { formatCsrDate } from "@/lib/csr-content"
-import { CSR_REQUESTS } from "@/lib/csr-requests"
 import { requireAdmin } from "@/lib/auth/require-admin"
 
 export const metadata: Metadata = {
@@ -20,11 +20,14 @@ export default async function CsrRequestDetailPage({
   if (!check.ok) return null
 
   const { id } = await params
-  // TODO(data): fetch the CSR request by its reference.
-  const request = CSR_REQUESTS.find(
-    (r) => r.reference === decodeURIComponent(id)
-  )
+  const request = await getCsrRequest(decodeURIComponent(id))
   if (!request) notFound()
+  if ("error" in request)
+    return (
+      <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+        <AdminLoadError />
+      </main>
+    )
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 content-start gap-5 p-4 sm:p-6 lg:p-8">
@@ -33,8 +36,7 @@ export default async function CsrRequestDetailPage({
         title={`${request.reference} · ${request.companyName}`}
         description={`Sent on ${formatCsrDate(request.createdAt)} by ${request.contactPerson}`}
       />
-      <CsrSampleNote />
-      <CsrRequestWorkspace key={request.reference} initial={request} />
+      <CsrRequestWorkspace key={request.reference} request={request} />
     </main>
   )
 }

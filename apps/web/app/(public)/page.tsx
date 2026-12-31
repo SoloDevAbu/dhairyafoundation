@@ -46,6 +46,8 @@ const jsonLd = (camps: Camp[]) => ({
       name: SITE.legalName,
       url: SITE.url,
       description: SITE.description,
+      email: SITE.email,
+      address: SITE.postalAddress,
       areaServed: "IN",
       sameAs: SOCIAL_LINKS.filter(({ label }) => label !== "WhatsApp").map(
         ({ href }) => href

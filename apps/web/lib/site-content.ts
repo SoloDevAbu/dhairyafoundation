@@ -20,9 +20,32 @@ import {
   IconUserPlus,
 } from "@tabler/icons-react"
 
+/** Registered office, as given by the foundation (2026-12-31). */
+const ADDRESS = {
+  street: "Cotton Market Chowk, Near Ganpati Temple",
+  city: "Yavatmal",
+  postalCode: "445001",
+  state: "Maharashtra",
+}
+
+const ADDRESS_LINE = `${ADDRESS.street}, ${ADDRESS.city} ${ADDRESS.postalCode}, ${ADDRESS.state}`
+
 export const SITE = {
   name: "dhairyafoundation",
-  legalName: "Dhairya Foundation",
+  /** Registered name, used on receipts, legal pages and page titles. */
+  legalName: "Dhairya Social Welfare Foundation",
+  email: "dhairyasocialwelfarefoundation@gmail.com",
+  address: ADDRESS_LINE,
+  addressHref: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Dhairya Social Welfare Foundation, ${ADDRESS_LINE}`)}`,
+  /** Same address as schema.org structured data. */
+  postalAddress: {
+    "@type": "PostalAddress",
+    streetAddress: ADDRESS.street,
+    addressLocality: ADDRESS.city,
+    postalCode: ADDRESS.postalCode,
+    addressRegion: ADDRESS.state,
+    addressCountry: "IN",
+  },
   url: "https://dhairyafoundation.org",
   /** 24/7 contact and emergency number, as shown on the site. */
   helpline: "+91 88504 48915",
@@ -31,7 +54,7 @@ export const SITE = {
   /** Same number in E.164, for structured data. */
   helplineE164: "+918850448915",
   description:
-    "Dhairya Foundation is an NBTC-aligned voluntary blood donor network in India. Become a donor, request verified blood units, find blood donation camps, or apply for medical emergency aid.",
+    "Dhairya Social Welfare Foundation is an NBTC-aligned voluntary blood donor network in India. Become a donor, request verified blood units, find blood donation camps, or apply for medical emergency aid.",
 }
 
 /**

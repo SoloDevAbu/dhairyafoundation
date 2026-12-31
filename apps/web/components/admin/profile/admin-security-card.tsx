@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { IconDeviceDesktop, IconKey, IconLogout } from "@tabler/icons-react"
+import { IconDeviceDesktop, IconLogout } from "@tabler/icons-react"
 import { toast } from "sonner"
 
 import { Button } from "@workspace/ui/components/button"
@@ -51,7 +51,7 @@ export function AdminSecurityCard({
         </CardTitle>
         <CardDescription>Keep your admin account protected.</CardDescription>
       </CardHeader>
-      <CardContent className="@container/security grid gap-3">
+      <CardContent className="grid gap-3">
         <Item variant="muted" className="rounded-xl p-3.5">
           <ItemMedia variant="icon" className="size-10 rounded-lg">
             <IconDeviceDesktop className="size-5" aria-hidden />
@@ -61,31 +61,16 @@ export function AdminSecurityCard({
             <ItemDescription>{lastSignIn ?? "Not available"}</ItemDescription>
           </ItemContent>
         </Item>
-        <div className="grid grid-cols-1 gap-2 @xs/security:grid-cols-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            onClick={() =>
-              toast.info("Password changes are handled by a Super Admin.", {
-                description: "Ask them to send you a reset link.",
-              })
-            }
-          >
-            <IconKey aria-hidden />
-            Change Password
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            disabled={pending}
-            onClick={signOutOthers}
-          >
-            <IconLogout aria-hidden />
-            Sign Out Others
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          disabled={pending}
+          onClick={signOutOthers}
+        >
+          <IconLogout aria-hidden />
+          Sign Out Other Devices
+        </Button>
       </CardContent>
     </Card>
   )

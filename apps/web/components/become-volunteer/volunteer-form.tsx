@@ -2,8 +2,13 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { IconCircleCheckFilled, IconMail, IconSend } from "@tabler/icons-react"
+import {
+  IconCircleCheckFilled,
+  IconLoader2,
+  IconSend,
+} from "@tabler/icons-react"
 
+import { Alert, AlertTitle } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { Checkbox } from "@workspace/ui/components/checkbox"
@@ -23,11 +28,18 @@ import {
 } from "@workspace/ui/components/radio-group"
 import { Textarea } from "@workspace/ui/components/textarea"
 
+import { TurnstileWidget } from "@/components/turnstile-widget"
+import { callEdgeFunction } from "@/lib/api/edge-function"
+import {
+  getBrowserAccessToken,
+  publicFormError,
+  serverFieldErrors,
+} from "@/lib/api/public-form"
 import {
   MOTIVATION_MAX,
   VOLUNTEER_AVAILABILITY,
   VOLUNTEER_INTERESTS,
-  validateVolunteerForm,
+  parseVolunteerForm,
   type VolunteerErrors,
   type VolunteerField,
   type VolunteerFormValues,
@@ -37,10 +49,10 @@ import {
 const fieldClass = "h-11 bg-secondary px-3.5 md:text-base"
 
 const EMPTY: VolunteerFormValues = {
-  fullName: "",
+  full_name: "",
   email: "",
   phone: "",
-  dateOfBirth: "",
+  date_of_birth: "",
   city: "",
   occupation: "",
   interests: [],
@@ -50,11 +62,12 @@ const EMPTY: VolunteerFormValues = {
 }
 
 const FIELD_ORDER: VolunteerField[] = [
-  "fullName",
+  "full_name",
   "email",
   "phone",
-  "dateOfBirth",
+  "date_of_birth",
   "city",
+  "occupation",
   "interests",
   "availability",
   "motivation",
@@ -64,9 +77,12 @@ const FIELD_ORDER: VolunteerField[] = [
 export function VolunteerForm() {
   const [values, setValues] = React.useState<VolunteerFormValues>(EMPTY)
   const [errors, setErrors] = React.useState<VolunteerErrors>({})
-  const [submittedEmail, setSubmittedEmail] = React.useState<string | null>(
-    null
-  )
+  const [formError, setFormError] = React.useState<string | null>(null)
+  const [pending, setPending] = React.useState(false)
+  const [token, setToken] = React.useState<string | null>(null)
+  const [widgetKey, setWidgetKey] = React.useState(0)
+  /** Application number, once the backend has saved the form. */
+  const [reference, setReference] = React.useState<string | null>(null)
   const formRef = React.useRef<HTMLFormElement>(null)
 
   const set = <K extends VolunteerField>(
@@ -85,22 +101,52 @@ export function VolunteerForm() {
         : values.interests.filter((i) => i !== interest)
     )
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const next = validateVolunteerForm(values)
+  function showErrors(next: VolunteerErrors) {
     setErrors(next)
-
     const first = FIELD_ORDER.find((f) => next[f])
-    if (first) {
+    if (first)
       formRef.current
         ?.querySelector<HTMLElement>(`[data-field="${first}"]`)
         ?.focus()
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    setFormError(null)
+    const form = parseVolunteerForm(values)
+    if (!form.ok) return showErrors(form.errors)
+    setErrors({})
+    if (!token) {
+      setFormError("Please wait a moment for the security check to finish.")
       return
     }
 
-    // TODO(data): submit to the volunteer application Edge Function
-    // (Turnstile + rate limit) once the backend exists.
-    setSubmittedEmail(values.email.trim())
+    setPending(true)
+    const response = await callEdgeFunction<{ reference: string }>(
+      "public-volunteer-application",
+      {
+        body: form.data,
+        turnstileToken: token,
+        accessToken: await getBrowserAccessToken(),
+      }
+    )
+    setPending(false)
+    // Each security token works once.
+    setToken(null)
+    setWidgetKey((key) => key + 1)
+
+    if (!response.ok) {
+      showErrors(serverFieldErrors<VolunteerField>(response))
+      setFormError(
+        response.error.code === "CONFLICT"
+          ? "We already have an application with this mobile number or email. Our team will contact you."
+          : publicFormError(response)
+      )
+      return
+    }
+
+    setReference(response.data.reference)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
@@ -109,7 +155,7 @@ export function VolunteerForm() {
       ? { "aria-invalid": true, "aria-describedby": `${name}-error` }
       : {}
 
-  if (submittedEmail) {
+  if (reference) {
     return (
       <Card className="border-0 ring-1 ring-foreground/10">
         <CardContent className="grid justify-items-center gap-4 py-10 text-center">
@@ -117,28 +163,17 @@ export function VolunteerForm() {
           <h2 className="text-2xl font-semibold">Application received</h2>
           <p className="max-w-md text-muted-foreground">
             Thank you for offering your time. Our team will review your
-            application and may call you. Once it is approved, your volunteer
-            certificate will be sent to{" "}
-            <span className="font-medium text-foreground">
-              {submittedEmail}
-            </span>
-            .
+            application and may call you.
           </p>
-          <div className="flex flex-wrap justify-center gap-2.5">
-            <Button asChild size="lg">
-              <Link href="/">Back to Home</Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => {
-                setValues(EMPTY)
-                setSubmittedEmail(null)
-              }}
-            >
-              Submit another application
-            </Button>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Your application number is{" "}
+            <span className="font-mono font-semibold text-foreground">
+              {reference}
+            </span>
+          </p>
+          <Button asChild size="lg">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </CardContent>
       </Card>
     )
@@ -152,26 +187,30 @@ export function VolunteerForm() {
           noValidate
           onSubmit={handleSubmit}
           aria-label="Volunteer application form"
+          aria-busy={pending}
         >
           <FieldGroup className="gap-6">
             <FieldSet>
               <FieldLegend>Your details</FieldLegend>
               <FieldGroup className="gap-5">
                 <Field>
-                  <FieldLabel htmlFor="fullName">
+                  <FieldLabel htmlFor="full_name">
                     Full Name<span className="text-primary">*</span>
                   </FieldLabel>
                   <Input
-                    id="fullName"
-                    data-field="fullName"
+                    id="full_name"
+                    data-field="full_name"
                     autoComplete="name"
-                    placeholder="As it should appear on your certificate"
+                    placeholder="Your full name"
+                    maxLength={120}
                     className={fieldClass}
-                    value={values.fullName}
-                    onChange={(e) => set("fullName", e.target.value)}
-                    {...errorProps("fullName")}
+                    value={values.full_name}
+                    onChange={(e) => set("full_name", e.target.value)}
+                    {...errorProps("full_name")}
                   />
-                  <FieldError id="fullName-error">{errors.fullName}</FieldError>
+                  <FieldError id="full_name-error">
+                    {errors.full_name}
+                  </FieldError>
                 </Field>
 
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -213,21 +252,21 @@ export function VolunteerForm() {
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="dateOfBirth">
+                    <FieldLabel htmlFor="date_of_birth">
                       Date of Birth<span className="text-primary">*</span>
                     </FieldLabel>
                     <Input
-                      id="dateOfBirth"
-                      data-field="dateOfBirth"
+                      id="date_of_birth"
+                      data-field="date_of_birth"
                       type="date"
                       autoComplete="bday"
                       className={fieldClass}
-                      value={values.dateOfBirth}
-                      onChange={(e) => set("dateOfBirth", e.target.value)}
-                      {...errorProps("dateOfBirth")}
+                      value={values.date_of_birth}
+                      onChange={(e) => set("date_of_birth", e.target.value)}
+                      {...errorProps("date_of_birth")}
                     />
-                    <FieldError id="dateOfBirth-error">
-                      {errors.dateOfBirth}
+                    <FieldError id="date_of_birth-error">
+                      {errors.date_of_birth}
                     </FieldError>
                   </Field>
 
@@ -239,7 +278,8 @@ export function VolunteerForm() {
                       id="city"
                       data-field="city"
                       autoComplete="address-level2"
-                      placeholder="e.g. Andheri, Mumbai"
+                      maxLength={120}
+                      placeholder="e.g. Civil Lines, Yavatmal"
                       className={fieldClass}
                       value={values.city}
                       onChange={(e) => set("city", e.target.value)}
@@ -258,12 +298,18 @@ export function VolunteerForm() {
                   </FieldLabel>
                   <Input
                     id="occupation"
+                    data-field="occupation"
+                    maxLength={120}
                     autoComplete="organization-title"
                     placeholder="Student, nurse, engineer…"
                     className={fieldClass}
                     value={values.occupation}
                     onChange={(e) => set("occupation", e.target.value)}
+                    {...errorProps("occupation")}
                   />
+                  <FieldError id="occupation-error">
+                    {errors.occupation}
+                  </FieldError>
                 </Field>
               </FieldGroup>
             </FieldSet>
@@ -380,8 +426,8 @@ export function VolunteerForm() {
                   {...errorProps("consent")}
                 />
                 <span id="consent-label">
-                  I agree that Dhairya Foundation may contact me about
-                  volunteering and keep these details as described in the{" "}
+                  I agree that Dhairya Social Welfare Foundation may contact me
+                  about volunteering and keep these details as described in the{" "}
                   <Link
                     href="/privacy-policy"
                     className="font-medium text-primary underline-offset-4 hover:underline"
@@ -394,14 +440,33 @@ export function VolunteerForm() {
               <FieldError id="consent-error">{errors.consent}</FieldError>
             </Field>
 
-            <div className="grid gap-3 border-t pt-6 sm:flex sm:items-center sm:justify-between">
-              <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                <IconMail className="size-4 shrink-0" aria-hidden />
-                Your certificate is emailed after approval.
-              </p>
-              <Button type="submit" size="lg" className="h-11 px-6">
-                <IconSend aria-hidden />
-                Submit Application
+            <TurnstileWidget
+              key={widgetKey}
+              onToken={setToken}
+              onExpire={() => setToken(null)}
+              onError={() => setToken(null)}
+              className="min-h-[65px]"
+            />
+
+            {formError ? (
+              <Alert variant="destructive" role="alert" className="px-4 py-3">
+                <AlertTitle>{formError}</AlertTitle>
+              </Alert>
+            ) : null}
+
+            <div className="border-t pt-6 sm:flex sm:justify-end">
+              <Button
+                type="submit"
+                size="lg"
+                className="h-11 w-full px-6 sm:w-fit"
+                disabled={pending}
+              >
+                {pending ? (
+                  <IconLoader2 className="animate-spin" aria-hidden />
+                ) : (
+                  <IconSend aria-hidden />
+                )}
+                {pending ? "Sending…" : "Submit Application"}
               </Button>
             </div>
           </FieldGroup>

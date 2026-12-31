@@ -27,10 +27,6 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@workspace/ui/components/input-group"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@workspace/ui/components/native-select"
 import { Switch } from "@workspace/ui/components/switch"
 
 import { saveServiceSettings } from "@/lib/admin/settings-actions"
@@ -47,17 +43,24 @@ import {
 
 import { DashboardCard } from "../dashboard-card"
 
+/** Label and box side by side; stacked on a phone. */
+const SETTING_ROW =
+  "grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center sm:gap-6"
+
 type Edits = Partial<Record<SettingKey, string>>
 
 const drivers = (n: number) => `${n} driver${n === 1 ? "" : "s"}`
 
-/** One card of settings. Saves only the changed fields, after a confirm. */
+/** One card of settings. Saves only the changed fields. */
 export function SettingsSectionForm({
   sectionId,
   saved,
+  children,
 }: {
   sectionId: string
   saved: SettingsValues
+  /** Extra row above the fields. */
+  children?: React.ReactNode
 }) {
   const section = SETTINGS_SECTIONS.find((s) => s.id === sectionId)!
   const [edits, setEdits] = React.useState<Edits>({})
@@ -81,6 +84,7 @@ export function SettingsSectionForm({
   function reset() {
     setEdits({})
     setErrors({})
+    setFailure(null)
   }
 
   function review(event: React.FormEvent<HTMLFormElement>) {
@@ -96,16 +100,17 @@ export function SettingsSectionForm({
     // Only spaces or formatting changed: nothing to save.
     if (result.changes.length === 0) return reset()
     setFailure(null)
+    if (!section.confirm) return save(result.changes)
     setConfirming(result.changes)
     setOpen(true)
   }
 
-  function save() {
+  function save(changes: SettingChange[]) {
     setFailure(null)
     start(async () => {
       const result = await saveServiceSettings(
         Object.fromEntries(
-          confirming.map((c) => [c.field.key, c.after])
+          changes.map((c) => [c.field.key, c.after])
         ) as AdminUpdateServiceSettingsInput
       )
       if ("error" in result) {
@@ -125,9 +130,10 @@ export function SettingsSectionForm({
   }
 
   return (
-    <DashboardCard title={section.title} description={section.description}>
-      <form onSubmit={review} noValidate className="grid gap-5">
-        <div className="grid items-start gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <DashboardCard title={section.title} contentClassName="-my-3 pt-0">
+      {children}
+      <form onSubmit={review} noValidate>
+        <div className="divide-y">
           {section.fields.map((field) => (
             <SettingInput
               key={field.key}
@@ -139,21 +145,24 @@ export function SettingsSectionForm({
             />
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          {dirty ? (
+        {dirty ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            {failure && !open ? (
+              <FieldError className="mr-auto">{failure}</FieldError>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
               disabled={pending}
               onClick={reset}
             >
-              Undo changes
+              Cancel
             </Button>
-          ) : null}
-          <Button type="submit" disabled={!dirty || pending}>
-            Save changes
-          </Button>
-        </div>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        ) : null}
       </form>
 
       <AlertDialog
@@ -164,8 +173,8 @@ export function SettingsSectionForm({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Save {section.title} settings?</AlertDialogTitle>
-            <AlertDialogDescription>{section.effect}</AlertDialogDescription>
+            <AlertDialogTitle>Save {section.title}?</AlertDialogTitle>
+            <AlertDialogDescription>{section.confirm}</AlertDialogDescription>
           </AlertDialogHeader>
           <dl className="grid max-h-72 gap-3 overflow-y-auto text-sm">
             {confirming.map(({ field, before, after }) => (
@@ -189,8 +198,12 @@ export function SettingsSectionForm({
           {failure ? <FieldError>{failure}</FieldError> : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <Button type="button" disabled={pending} onClick={save}>
-              {pending ? "Saving…" : "Save changes"}
+            <Button
+              type="button"
+              disabled={pending}
+              onClick={() => save(confirming)}
+            >
+              {pending ? "Saving…" : "Save"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -199,6 +212,7 @@ export function SettingsSectionForm({
   )
 }
 
+/** One row: the name on the left, the box on the right. */
 function SettingInput({
   field,
   text,
@@ -217,17 +231,23 @@ function SettingInput({
     [field.hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
       .filter(Boolean)
       .join(" ") || undefined
-  const hint = field.hint ? (
-    <FieldDescription id={`${id}-hint`}>{field.hint}</FieldDescription>
-  ) : null
+  const isSwitch = field.kind === "switch"
+  const prefix = field.kind === "number" ? field.prefix : undefined
+  const unit = field.kind === "number" ? field.unit : undefined
 
-  if (field.kind === "switch") {
-    return (
-      <Field orientation="horizontal">
-        <FieldContent>
-          <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
-          {hint}
-        </FieldContent>
+  return (
+    <Field
+      data-invalid={error ? true : undefined}
+      orientation={isSwitch ? "horizontal" : "vertical"}
+      className={isSwitch ? "py-4" : SETTING_ROW}
+    >
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
+        {field.hint ? (
+          <FieldDescription id={`${id}-hint`}>{field.hint}</FieldDescription>
+        ) : null}
+      </FieldContent>
+      {isSwitch ? (
         <Switch
           id={id}
           checked={text === "on"}
@@ -235,71 +255,34 @@ function SettingInput({
           aria-describedby={describedBy}
           onCheckedChange={(on) => onChange(on ? "on" : "off")}
         />
-      </Field>
-    )
-  }
-
-  if (field.kind === "choice") {
-    const options = [...new Set([...field.options, Number(text)])].sort(
-      (a, b) => a - b
-    )
-    return (
-      <Field>
-        <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
-        <NativeSelect
-          id={id}
-          className="w-full"
-          value={text}
-          disabled={disabled}
-          aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {options.map((option) => (
-            <NativeSelectOption key={option} value={String(option)}>
-              {option} {field.unit}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {hint}
-      </Field>
-    )
-  }
-
-  const prefix = field.kind === "number" ? field.prefix : undefined
-  const unit = field.kind === "number" ? field.unit : undefined
-  return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
-      <InputGroup>
-        {prefix ? (
-          <InputGroupAddon>
-            <InputGroupText>{prefix}</InputGroupText>
-          </InputGroupAddon>
-        ) : null}
-        <InputGroupInput
-          id={id}
-          value={text}
-          disabled={disabled}
-          autoComplete="off"
-          inputMode={
-            field.kind === "number"
-              ? "decimal"
-              : field.kind === "phone"
-                ? "tel"
-                : undefined
-          }
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        {unit ? (
-          <InputGroupAddon align="inline-end">
-            <InputGroupText>{unit}</InputGroupText>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
-      {hint}
-      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      ) : (
+        <div className="grid gap-1.5">
+          <InputGroup>
+            {prefix ? (
+              <InputGroupAddon>
+                <InputGroupText>{prefix}</InputGroupText>
+              </InputGroupAddon>
+            ) : null}
+            <InputGroupInput
+              id={id}
+              value={text}
+              placeholder={field.kind === "number" ? undefined : "Not set"}
+              disabled={disabled}
+              autoComplete="off"
+              inputMode={field.kind === "number" ? "decimal" : undefined}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy}
+              onChange={(event) => onChange(event.target.value)}
+            />
+            {unit ? (
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>{unit}</InputGroupText>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+          {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+        </div>
+      )}
     </Field>
   )
 }

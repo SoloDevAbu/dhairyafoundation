@@ -1,12 +1,15 @@
 /**
- * Company CSR requests: public form rules, admin labels and sample rows.
+ * Company CSR requests: public form rules, admin labels and row mapping.
  *
  * Simple flow: a company sends the form, the NGO calls and shares documents,
  * the company pays by NEFT/RTGS outside the system, and an admin records it.
- *
- * TODO(data): no backend yet. Replace the sample rows with `csr_requests` and
- * move the form rules to the shared Zod schema once both exist.
  */
+
+import type { Database } from "@workspace/shared"
+import {
+  csrRequestSchema,
+  type CsrRequestInput,
+} from "@workspace/shared/schemas"
 
 import type { Tone } from "@/lib/admin-dashboard-content"
 
@@ -14,7 +17,7 @@ import type { Tone } from "@/lib/admin-dashboard-content"
 // Public form
 // ---------------------------------------------------------------------------
 
-export const CSR_MESSAGE_MAX = 1000
+export const CSR_MESSAGE_MAX = 2000
 
 export const CSR_FORM_FIELDS = [
   "company_name",
@@ -27,8 +30,6 @@ export const CSR_FORM_FIELDS = [
 export type CsrFormField = (typeof CSR_FORM_FIELDS)[number]
 export type CsrFormErrors = Partial<Record<CsrFormField, string>>
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PHONE_RE = /^(?:\+?91|0)?[6-9]\d{9}$/
 /** Whole rupees, with or without Indian-style commas. */
 const AMOUNT_RE = /^\d{1,12}$/
 
@@ -38,24 +39,32 @@ export function parseRupees(value: string): number | null {
   return AMOUNT_RE.test(digits) ? Number(digits) : null
 }
 
-/** Validates the CSR form. Returns an empty object when valid. */
-export function validateCsrForm(
+const FIELD_MESSAGES: Record<CsrFormField, string> = {
+  company_name: "Enter the company name.",
+  contact_person: "Enter the contact person's name.",
+  email: "Enter a valid work email.",
+  phone: "Enter a 10-digit Indian mobile number.",
+  amount: "Enter the amount in whole rupees.",
+  message: `Keep the message under ${CSR_MESSAGE_MAX} characters.`,
+}
+
+/** Checks the form with the backend's own schema and returns what to send. */
+export function parseCsrForm(
   data: Partial<Record<CsrFormField, string>>
-): CsrFormErrors {
+): { ok: true; data: CsrRequestInput } | { ok: false; errors: CsrFormErrors } {
+  const result = csrRequestSchema.safeParse({
+    ...data,
+    amount: parseRupees(data.amount ?? ""),
+    message: data.message?.trim() || null,
+  })
+  if (result.success) return { ok: true, data: result.data }
+
   const errors: CsrFormErrors = {}
-  if ((data.company_name ?? "").trim().length < 2)
-    errors.company_name = "Enter the company name."
-  if ((data.contact_person ?? "").trim().length < 2)
-    errors.contact_person = "Enter the contact person's name."
-  if (!EMAIL_RE.test((data.email ?? "").trim()))
-    errors.email = "Enter a valid work email."
-  if (!PHONE_RE.test((data.phone ?? "").replace(/[\s-]/g, "")))
-    errors.phone = "Enter a 10-digit Indian mobile number."
-  if (!parseRupees(data.amount ?? ""))
-    errors.amount = "Enter the amount in whole rupees."
-  if ((data.message ?? "").trim().length > CSR_MESSAGE_MAX)
-    errors.message = `Keep the message under ${CSR_MESSAGE_MAX} characters.`
-  return errors
+  for (const issue of result.error.issues) {
+    const field = issue.path[0] as CsrFormField
+    errors[field] = FIELD_MESSAGES[field]
+  }
+  return { ok: false, errors }
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +91,7 @@ export const CSR_REQUEST_STATUS_META: Record<
 
 /** The bank transfer, recorded once it shows in the bank statement. */
 export type CsrPayment = {
-  amountInr: number
+  amountPaise: number
   /** ISO date (yyyy-mm-dd) the money was credited. */
   receivedOn: string
   /** Bank UTR. */
@@ -92,7 +101,10 @@ export type CsrPayment = {
 /** UTR numbers are 12 to 22 letters or digits (NEFT 16, RTGS 22). */
 export const isUtr = (value: string) => /^[A-Z0-9]{12,22}$/.test(value)
 
+export const CSR_NOTES_MAX = 2000
+
 export type CsrRequest = {
+  id: string
   reference: string
   createdAt: string
   companyName: string
@@ -100,69 +112,42 @@ export type CsrRequest = {
   email: string
   phone: string
   /** Amount the company proposed in the form. */
-  amountInr: number
+  amountPaise: number
   message: string | null
   status: CsrRequestStatus
   adminNotes: string
   payment: CsrPayment | null
 }
 
-/** Made-up companies, shown only in the admin until the backend exists. */
-export const CSR_REQUESTS: CsrRequest[] = [
-  {
-    reference: "CSR-1004",
-    createdAt: "2026-12-16T11:20:00+05:30",
-    companyName: "Example Agro Industries Pvt Ltd",
-    contactPerson: "Meera Kulkarni",
-    email: "csr@example-agro.test",
-    phone: "+91 98220 11223",
-    amountInr: 300_000,
-    message: "We would like to support blood donation work in Yavatmal.",
-    status: "new",
-    adminNotes: "",
-    payment: null,
-  },
-  {
-    reference: "CSR-1003",
-    createdAt: "2026-12-02T10:40:00+05:30",
-    companyName: "Demo Software Services Pvt Ltd",
-    contactPerson: "Ananya Iyer",
-    email: "ananya@demo-software.test",
-    phone: "+91 99870 55331",
-    amountInr: 500_000,
-    message: null,
-    status: "in_discussion",
-    adminNotes: "Called on 4 Dec. Registration documents shared by email.",
-    payment: null,
-  },
-  {
-    reference: "CSR-1002",
-    createdAt: "2026-08-22T14:00:00+05:30",
-    companyName: "Example Logistics Pvt Ltd",
-    contactPerson: "Sanjay Wankhede",
-    email: "sanjay.w@example-logistics.test",
-    phone: "+91 97640 22110",
-    amountInr: 1_200_000,
-    message: "For ambulance support in villages.",
-    status: "received",
-    adminNotes: "Receipt sent to the company.",
-    payment: {
-      amountInr: 1_200_000,
-      receivedOn: "2026-09-18",
-      bankReference: "SBINR52026091800412",
-    },
-  },
-  {
-    reference: "CSR-1001",
-    createdAt: "2026-07-03T13:00:00+05:30",
-    companyName: "Sample Retail Chain Ltd",
-    contactPerson: "Pooja Shah",
-    email: "pooja.shah@sample-retail.test",
-    phone: "+91 98190 66554",
-    amountInr: 50_000,
-    message: null,
-    status: "declined",
-    adminNotes: "Company wanted its branding on patient documents.",
-    payment: null,
-  },
-]
+export const CSR_COLUMNS =
+  "id, reference, created_at, company_name, contact_person, email, phone, amount_paise, message, status, admin_notes, received_amount_paise, received_on, bank_reference"
+
+export type CsrRecord = Omit<
+  Database["public"]["Tables"]["csr_requests"]["Row"],
+  "handled_by" | "updated_at"
+>
+
+export function toCsrRequest(r: CsrRecord): CsrRequest {
+  return {
+    id: r.id,
+    reference: r.reference,
+    createdAt: r.created_at,
+    companyName: r.company_name,
+    contactPerson: r.contact_person,
+    email: r.email,
+    phone: r.phone,
+    amountPaise: r.amount_paise,
+    message: r.message,
+    // A check constraint limits the column to these values.
+    status: r.status as CsrRequestStatus,
+    adminNotes: r.admin_notes ?? "",
+    payment:
+      r.received_amount_paise !== null && r.received_on && r.bank_reference
+        ? {
+            amountPaise: r.received_amount_paise,
+            receivedOn: r.received_on,
+            bankReference: r.bank_reference,
+          }
+        : null,
+  }
+}

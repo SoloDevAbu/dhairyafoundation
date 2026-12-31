@@ -1,4 +1,3 @@
-import { CONTACT_EMAIL } from "@/lib/contact-content"
 import { SITE } from "@/lib/site-content"
 
 /**
@@ -36,17 +35,17 @@ export type LegalDocument = {
   sections: LegalSection[]
 }
 
-export const LEGAL_LAST_UPDATED = "2026-12-10"
+export const LEGAL_LAST_UPDATED = "2026-12-31"
 
 const ORG = SITE.legalName
 
-/** TODO(legal): replace with the registered office and Grievance Officer's name. */
+/** TODO(legal): add the Grievance Officer's name. */
 export const GRIEVANCE_OFFICER = {
   title: "Grievance Officer",
   name: `Grievance Officer, ${ORG}`,
-  email: CONTACT_EMAIL,
+  email: SITE.email,
   phone: SITE.helpline,
-  address: "Civil Lines, Near VNMC Hospital, Yavatmal 445001, Maharashtra",
+  address: SITE.address,
   hours: "Mon – Sat, 9 AM – 7 PM",
 }
 
@@ -298,7 +297,7 @@ export const TERMS_OF_USE: LegalDocument = {
         "To receive an 80G receipt you must give your correct name, PAN and address. We are not responsible for a lost tax benefit if these details are wrong.",
         "Donations are used for our charitable objectives. A donation to a specific cause may be used for our general work if that need has already been met.",
         "We can accept foreign contributions only through an FCRA-registered account. Please contact us before donating from outside India.",
-        `If an amount was charged in error, email ${CONTACT_EMAIL} within 7 days with the transaction details. We will reply within 7 working days. Refunds cannot be made once an 80G receipt has been issued and reported to the Income Tax Department.`,
+        `If an amount was charged in error, email ${SITE.email} within 7 days with the transaction details. We will reply within 7 working days. Refunds cannot be made once an 80G receipt has been issued and reported to the Income Tax Department.`,
       ],
     },
     {

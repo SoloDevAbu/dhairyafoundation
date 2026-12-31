@@ -467,8 +467,8 @@ export function BloodRequestForm() {
               <FieldContent>
                 <FieldLabel htmlFor="consent" className="font-normal">
                   I confirm this is a genuine medical blood requirement and
-                  agree that Dhairya Foundation may coordinate with hospitals
-                  and donors on my behalf.
+                  agree that {SITE.legalName} may coordinate with hospitals and
+                  donors on my behalf.
                 </FieldLabel>
                 {error("consent")}
               </FieldContent>

@@ -5,11 +5,11 @@ import { ContactDeskSection } from "@/components/contact/contact-desk-section"
 import { Footer } from "@/components/footer"
 import { SiteHeader } from "@/components/home/site-header"
 import { PageBanner } from "@/components/page-banner"
-import { CONTACT_DESK, CONTACT_EMAIL } from "@/lib/contact-content"
+import { CONTACT_DESK } from "@/lib/contact-content"
 import { HERO_SLIDES, SITE } from "@/lib/site-content"
 
 const title = "Contact Us — Blood Desk & 24/7 Helpline"
-const description = `Call our 24/7 helpline ${SITE.helpline}, email ${CONTACT_EMAIL} or visit the Yavatmal Coordination Desk. ${CONTACT_DESK.description}`
+const description = `Call our 24/7 helpline ${SITE.helpline}, email ${SITE.email} or visit our Yavatmal office. ${CONTACT_DESK.description}`
 
 export const metadata: Metadata = {
   title,
@@ -46,16 +46,9 @@ const jsonLd = {
       "@id": `${SITE.url}/#organization`,
       name: SITE.legalName,
       url: SITE.url,
-      email: CONTACT_EMAIL,
+      email: SITE.email,
       telephone: SITE.helplineE164,
-      address: {
-        "@type": "PostalAddress",
-        streetAddress: "Civil Lines, Near VNMC Hospital",
-        addressLocality: "Yavatmal",
-        postalCode: "445001",
-        addressRegion: "Maharashtra",
-        addressCountry: "IN",
-      },
+      address: SITE.postalAddress,
     },
     {
       "@type": "BreadcrumbList",

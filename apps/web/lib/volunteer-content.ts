@@ -1,14 +1,16 @@
 // Volunteer programme content and form validation for /become-volunteer.
-// TODO(data): no backend yet. Move the validation into a shared Zod schema
-// (`@workspace/shared/schemas`) and submit through an Edge Function once the
-// volunteer_applications table exists.
 
 import {
-  IconCertificate,
+  IconCalendarHeart,
   IconHeartHandshake,
   IconUsersGroup,
   type Icon,
 } from "@tabler/icons-react"
+
+import {
+  volunteerApplicationSchema,
+  type VolunteerApplicationInput,
+} from "@workspace/shared/schemas"
 
 export const VOLUNTEER_INTERESTS = [
   { value: "blood_camps", label: "Blood donation camps" },
@@ -56,17 +58,18 @@ export const VOLUNTEER_STEPS: { icon: Icon; title: string; body: string }[] = [
     body: "A coordinator checks your application and may call you before approving it.",
   },
   {
-    icon: IconCertificate,
-    title: "Get your certificate",
-    body: "Once approved, your volunteer certificate is sent to your email address.",
+    icon: IconCalendarHeart,
+    title: "Start volunteering",
+    body: "Once you are approved, our coordinator tells you about upcoming camps and drives.",
   },
 ]
 
+/** Form state. Field names match the `volunteer_applications` columns. */
 export type VolunteerFormValues = {
-  fullName: string
+  full_name: string
   email: string
   phone: string
-  dateOfBirth: string
+  date_of_birth: string
   city: string
   occupation: string
   interests: VolunteerInterest[]
@@ -78,62 +81,60 @@ export type VolunteerFormValues = {
 export type VolunteerField = keyof VolunteerFormValues
 export type VolunteerErrors = Partial<Record<VolunteerField, string>>
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** Keeps the last 10 digits of an Indian mobile number (drops +91 / 0). */
-export function normalizeIndianMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, "")
-  return digits.length > 10 ? digits.slice(-10) : digits
+/** What to tell the visitor when the backend schema refuses a field. */
+function fieldMessage(field: VolunteerField, values: VolunteerFormValues) {
+  switch (field) {
+    case "full_name":
+      return values.full_name.trim().length > 120
+        ? "Name is too long."
+        : "Enter your full name."
+    case "email":
+      return "Enter a valid email address."
+    case "phone":
+      return "Enter a valid 10-digit Indian mobile number."
+    case "date_of_birth":
+      return values.date_of_birth
+        ? `Volunteers must be at least ${VOLUNTEER_MIN_AGE} years old.`
+        : "Enter your date of birth."
+    case "city":
+      return values.city.trim().length > 120
+        ? "City or area is too long."
+        : "Enter your city or area."
+    case "occupation":
+      return "Keep it under 120 characters."
+    case "interests":
+      return "Choose at least one area you would like to help with."
+    case "availability":
+      return "Choose when you are available."
+    case "motivation":
+      return values.motivation.trim().length > MOTIVATION_MAX
+        ? `Keep it under ${MOTIVATION_MAX} characters.`
+        : `Tell us a little more (at least ${MOTIVATION_MIN} characters).`
+    case "consent":
+      return "Please agree so our team can contact you."
+  }
 }
 
-function ageOn(dateOfBirth: string, today: Date): number {
-  const dob = new Date(`${dateOfBirth}T00:00:00`)
-  let age = today.getFullYear() - dob.getFullYear()
-  const beforeBirthday =
-    today.getMonth() < dob.getMonth() ||
-    (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate())
-  if (beforeBirthday) age -= 1
-  return age
-}
-
-/** Validates the volunteer form. Returns an empty object when valid. */
-export function validateVolunteerForm(
-  values: VolunteerFormValues,
-  today = new Date()
-): VolunteerErrors {
+/** Checks the form with the backend's own schema and returns what to send. */
+export function parseVolunteerForm(
+  values: VolunteerFormValues
+):
+  | { ok: true; data: VolunteerApplicationInput }
+  | { ok: false; errors: VolunteerErrors } {
   const errors: VolunteerErrors = {}
-  const name = values.fullName.trim()
-  if (name.length < 2) errors.fullName = "Enter your full name."
-  else if (name.length > 120) errors.fullName = "Name is too long."
+  const result = volunteerApplicationSchema.safeParse({
+    ...values,
+    occupation: values.occupation.trim() || null,
+  })
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as VolunteerField
+    errors[field] ??= fieldMessage(field, values)
+  }
+  // A mistyped year such as 0201 passes the backend's age check.
+  if (values.date_of_birth && values.date_of_birth < "1900-01-01")
+    errors.date_of_birth = "Enter a valid date."
 
-  if (!EMAIL_RE.test(values.email.trim()))
-    errors.email = "Enter a valid email address. Your certificate is sent here."
-
-  if (!/^[6-9]\d{9}$/.test(normalizeIndianMobile(values.phone)))
-    errors.phone = "Enter a valid 10-digit Indian mobile number."
-
-  if (!values.dateOfBirth) errors.dateOfBirth = "Enter your date of birth."
-  else if (Number.isNaN(Date.parse(values.dateOfBirth)))
-    errors.dateOfBirth = "Enter a valid date."
-  else if (ageOn(values.dateOfBirth, today) < VOLUNTEER_MIN_AGE)
-    errors.dateOfBirth = `Volunteers must be at least ${VOLUNTEER_MIN_AGE} years old.`
-
-  if (values.city.trim().length < 2) errors.city = "Enter your city or area."
-
-  if (values.interests.length === 0)
-    errors.interests = "Choose at least one area you would like to help with."
-
-  if (!VOLUNTEER_AVAILABILITY.some((a) => a.value === values.availability))
-    errors.availability = "Choose when you are available."
-
-  const motivation = values.motivation.trim()
-  if (motivation.length < MOTIVATION_MIN)
-    errors.motivation = `Tell us a little more (at least ${MOTIVATION_MIN} characters).`
-  else if (motivation.length > MOTIVATION_MAX)
-    errors.motivation = `Keep it under ${MOTIVATION_MAX} characters.`
-
-  if (!values.consent)
-    errors.consent = "Please agree so our team can contact you."
-
-  return errors
+  return result.success && Object.keys(errors).length === 0
+    ? { ok: true, data: result.data }
+    : { ok: false, errors }
 }

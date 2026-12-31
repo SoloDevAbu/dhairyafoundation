@@ -9,12 +9,7 @@ import {
 
 import { SITE } from "@/lib/site-content"
 
-/**
- * Contact page content. Address, second email and second phone come from the
- * design mockup: confirm they are real before launch.
- */
-export const CONTACT_EMAIL = "help@dhairyafoundation.org"
-
+/** Contact page content. The name, address and email are in `SITE`. */
 export type ContactChannel = {
   title: string
   icon: TablerIcon
@@ -23,25 +18,14 @@ export type ContactChannel = {
 
 export const CONTACT_CHANNELS: ContactChannel[] = [
   {
-    title: "Yavatmal Coordination Desk",
+    title: "Yavatmal Office",
     icon: IconMapPin,
-    lines: [
-      {
-        label: "Civil Lines, Near VNMC Hospital, Yavatmal 445001, Maharashtra",
-        href: "https://www.google.com/maps/search/?api=1&query=Civil+Lines+VNMC+Hospital+Yavatmal+445001",
-      },
-    ],
+    lines: [{ label: SITE.address, href: SITE.addressHref }],
   },
   {
     title: "Email Support",
     icon: IconMail,
-    lines: [
-      { label: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` },
-      {
-        label: "yavatmal@dhairyafoundation.org",
-        href: "mailto:yavatmal@dhairyafoundation.org",
-      },
-    ],
+    lines: [{ label: SITE.email, href: `mailto:${SITE.email}` }],
   },
   {
     title: "24/7 Helpline",

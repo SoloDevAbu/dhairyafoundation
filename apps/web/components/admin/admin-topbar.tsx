@@ -3,7 +3,6 @@ import {
   IconChevronDown,
   IconHome,
   IconLogout,
-  IconSearch,
   IconUserCircle,
 } from "@tabler/icons-react"
 
@@ -21,11 +20,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@workspace/ui/components/input-group"
 import { Separator } from "@workspace/ui/components/separator"
 import { SidebarTrigger } from "@workspace/ui/components/sidebar"
 
@@ -44,24 +38,7 @@ export function AdminTopbar({ admin }: { admin: AdminIdentity }) {
 
       <AdminBreadcrumbs className="hidden min-w-0 flex-1 md:block" />
 
-      <form
-        role="search"
-        className="min-w-0 flex-1 md:w-64 md:flex-none xl:w-80"
-      >
-        {/* TODO(admin): hook up global search. */}
-        <InputGroup className="h-10 border-primary/15 bg-secondary/70 dark:bg-input/30">
-          <InputGroupAddon>
-            <IconSearch aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            placeholder="Search donors, riders, bookings…"
-            aria-label="Search donors, riders and bookings"
-          />
-        </InputGroup>
-      </form>
-
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2">
         <ThemeToggle />
 
         <DropdownMenu>

@@ -1,3 +1,5 @@
+import { Fragment } from "react"
+
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -28,11 +30,21 @@ export function ContactChannels() {
                             ? { target: "_blank", rel: "noopener noreferrer" }
                             : {})}
                           className={cn(
-                            "transition-colors hover:text-primary",
+                            "[overflow-wrap:anywhere] transition-colors hover:text-primary",
                             line.mono && "font-mono"
                           )}
                         >
-                          {line.label}
+                          {/* A long email breaks after the @, not mid-word. */}
+                          {line.label.split("@").map((part, index) => (
+                            <Fragment key={part}>
+                              {index > 0 ? (
+                                <>
+                                  @<wbr />
+                                </>
+                              ) : null}
+                              {part}
+                            </Fragment>
+                          ))}
                         </a>
                       ) : (
                         line.label

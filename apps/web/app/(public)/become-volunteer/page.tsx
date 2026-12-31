@@ -10,7 +10,7 @@ import { VOLUNTEER_MIN_AGE, VOLUNTEER_STEPS } from "@/lib/volunteer-content"
 
 const title = "Become a Volunteer — Help at Blood Camps & Emergencies"
 const description =
-  "Volunteer with Dhairya Foundation at blood donation camps, ambulance support, medical aid and awareness drives. Apply online and receive a volunteer certificate by email once approved."
+  "Volunteer with Dhairya Foundation at blood donation camps, ambulance support, medical aid and awareness drives. Apply online in a few minutes and our team will contact you."
 
 export const metadata: Metadata = {
   title,

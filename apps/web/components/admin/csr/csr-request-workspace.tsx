@@ -8,8 +8,14 @@ import { Button } from "@workspace/ui/components/button"
 import { Field, FieldLabel } from "@workspace/ui/components/field"
 import { Textarea } from "@workspace/ui/components/textarea"
 
-import { formatCsrDate, formatInr } from "@/lib/csr-content"
-import { CSR_REQUEST_STATUS_META, type CsrRequest } from "@/lib/csr-requests"
+import { recordCsrPayment, updateCsrRequest } from "@/lib/admin/csr-actions"
+import { formatPaise } from "@/lib/admin/rider-meta"
+import { formatCsrDate } from "@/lib/csr-content"
+import {
+  CSR_NOTES_MAX,
+  CSR_REQUEST_STATUS_META,
+  type CsrRequest,
+} from "@/lib/csr-requests"
 
 import { ReasonDialog } from "../reason-dialog"
 import { TonePill } from "../tone-pill"
@@ -62,18 +68,28 @@ function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
 
 /**
  * One company's CSR request: call the company, then record its bank transfer
- * or decline. Sample data: changes stay in this tab.
- * TODO(data): use the admin CSR RPCs once the backend exists.
+ * or decline. Received and declined are final.
  */
-export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
-  const [request, setRequest] = React.useState(initial)
-  const [notes, setNotes] = React.useState(initial.adminNotes)
+export function CsrRequestWorkspace({ request }: { request: CsrRequest }) {
+  const [notes, setNotes] = React.useState(request.adminNotes)
+  const [pending, start] = React.useTransition()
   const meta = CSR_REQUEST_STATUS_META[request.status]
   const { payment } = request
   const open = request.status === "new" || request.status === "in_discussion"
 
-  const update = (patch: Partial<CsrRequest>) =>
-    setRequest((previous) => ({ ...previous, ...patch }))
+  const startDiscussion = () =>
+    start(async () => {
+      const result = await updateCsrRequest(request.id, "in_discussion")
+      if ("error" in result) toast.error(result.error)
+      else toast.success("Moved to In discussion")
+    })
+
+  const saveNotes = () =>
+    start(async () => {
+      const result = await updateCsrRequest(request.id, request.status, notes)
+      if ("error" in result) toast.error(result.error)
+      else toast.success("Notes saved")
+    })
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -110,7 +126,7 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
               [
                 "Proposed amount",
                 <span key="amount" className="font-mono">
-                  {formatInr(request.amountInr)}
+                  {formatPaise(request.amountPaise)}
                 </span>,
               ],
               ["Sent on", formatCsrDate(request.createdAt)],
@@ -133,7 +149,7 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
                 [
                   "Amount",
                   <span key="paid" className="font-mono">
-                    {formatInr(payment.amountInr)}
+                    {formatPaise(payment.amountPaise)}
                   </span>,
                 ],
                 ["Received on", formatCsrDate(payment.receivedOn)],
@@ -162,19 +178,18 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
                 {request.status === "new" ? (
                   <Button
                     className="justify-start"
-                    onClick={() => {
-                      update({ status: "in_discussion" })
-                      toast.success("Moved to In discussion")
-                    }}
+                    disabled={pending}
+                    onClick={startDiscussion}
                   >
                     <IconMessages aria-hidden /> Start discussion
                   </Button>
                 ) : (
                   <CsrPaymentDialog
-                    proposedInr={request.amountInr}
-                    onSave={(saved) => {
-                      update({ status: "received", payment: saved })
-                      toast.success("Donation recorded")
+                    proposedPaise={request.amountPaise}
+                    onSave={async (payment) => {
+                      const result = await recordCsrPayment(request.id, payment)
+                      if ("ok" in result) toast.success("Donation recorded")
+                      return result
                     }}
                   />
                 )}
@@ -185,18 +200,22 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
                     </Button>
                   }
                   title="Decline this request?"
-                  description="The company is not told automatically. Please call or email them."
+                  description="This cannot be undone. The company is not told automatically, so please call or email them."
                   confirmLabel="Decline"
                   destructive
                   reasonHint="Added to the notes. Only admins can see it."
                   successMessage="Request declined"
                   onConfirm={async (reason) => {
-                    const text = [request.adminNotes, `Declined: ${reason}`]
+                    const text = [notes.trim(), `Declined: ${reason}`]
                       .filter(Boolean)
                       .join("\n")
-                    update({ status: "declined", adminNotes: text })
-                    setNotes(text)
-                    return { ok: true }
+                    const result = await updateCsrRequest(
+                      request.id,
+                      "declined",
+                      text
+                    )
+                    if ("ok" in result) setNotes(text)
+                    return result
                   }}
                 />
               </div>
@@ -218,7 +237,7 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
               rows={5}
               placeholder="Call summary, next step…"
               value={notes}
-              maxLength={1000}
+              maxLength={CSR_NOTES_MAX}
               onChange={(event) => setNotes(event.target.value)}
             />
           </Field>
@@ -226,12 +245,8 @@ export function CsrRequestWorkspace({ initial }: { initial: CsrRequest }) {
             size="sm"
             variant="outline"
             className="w-fit"
-            disabled={notes.trim() === request.adminNotes}
-            onClick={() => {
-              update({ adminNotes: notes.trim() })
-              setNotes(notes.trim())
-              toast.success("Notes saved")
-            }}
+            disabled={pending || notes.trim() === request.adminNotes}
+            onClick={saveNotes}
           >
             Save notes
           </Button>

@@ -704,7 +704,7 @@ export function AidApplicationForm() {
             )}
             {check(
               "consentVerification",
-              "I allow Dhairya Foundation to verify these details with the hospital and to pay any sanctioned aid directly to the hospital."
+              `I allow ${SITE.legalName} to verify these details with the hospital and to pay any sanctioned aid directly to the hospital.`
             )}
             <TurnstileWidget
               key={widgetKey}

@@ -1,3 +1,5 @@
+import { SITE } from "@/lib/site-content"
+
 /**
  * Opens Razorpay Checkout. The script is loaded by the donate form with
  * `next/script`; there is no npm package and no secret in the browser.
@@ -38,7 +40,7 @@ export function openRazorpayCheckout({
   if (!window.Razorpay) return false
   new window.Razorpay({
     ...options,
-    name: "Dhairya Foundation",
+    name: SITE.legalName,
     handler: onPaid,
     modal: { ondismiss: onDismiss },
   }).open()

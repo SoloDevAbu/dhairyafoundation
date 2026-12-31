@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 
 import { AccountDetailsProvider } from "@/components/account/editable-details-card"
 import { AdminDetailsCard } from "@/components/admin/profile/admin-details-card"
-import { AdminPreferencesCard } from "@/components/admin/profile/admin-preferences-card"
 import { AdminProfileHero } from "@/components/admin/profile/admin-profile-hero"
 import { AdminSecurityCard } from "@/components/admin/profile/admin-security-card"
 import type { AdminIdentity } from "@/lib/auth/admin-identity"
@@ -13,7 +12,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = {
   title: "My Profile",
-  description: "Your admin account details, notifications and security.",
+  description: "Your admin account details and security.",
 }
 
 const formatSignIn = (iso: string | undefined) =>
@@ -60,15 +59,13 @@ export default async function AdminProfilePage() {
       <AccountDetailsProvider initialValues={initialValues}>
         <AdminProfileHero admin={admin} />
         {/* Sized to the content area (it shrinks when the sidebar opens): one
-            column, then two settings cards side by side, then a settings
-            column beside the details. */}
+            column, then the security card beside the details. */}
         <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_22rem]">
           <AdminDetailsCard />
           <aside
             aria-label="Account settings"
-            className="grid grid-cols-1 items-start gap-4 sm:gap-6 @2xl/page:grid-cols-2 @5xl/page:sticky @5xl/page:top-22 @5xl/page:grid-cols-1"
+            className="grid grid-cols-1 items-start gap-4 sm:gap-6 @5xl/page:sticky @5xl/page:top-22"
           >
-            <AdminPreferencesCard />
             <AdminSecurityCard
               lastSignIn={formatSignIn(user?.last_sign_in_at)}
             />

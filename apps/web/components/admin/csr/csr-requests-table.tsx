@@ -8,7 +8,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 
-import { formatCsrDate, formatInr } from "@/lib/csr-content"
+import { formatPaise } from "@/lib/admin/rider-meta"
+import { formatCsrDate } from "@/lib/csr-content"
 import { CSR_REQUEST_STATUS_META, type CsrRequest } from "@/lib/csr-requests"
 
 import { ADMIN_TH, AdminTableCard } from "../admin-table-card"
@@ -49,7 +50,7 @@ export function CsrRequestsTable({ items }: { items: CsrRequest[] }) {
                 </p>
               </TableCell>
               <TableCell className="text-right font-mono">
-                {formatInr(r.payment?.amountInr ?? r.amountInr)}
+                {formatPaise(r.payment?.amountPaise ?? r.amountPaise)}
               </TableCell>
               <TableCell>
                 <TonePill tone={meta.tone}>{meta.label}</TonePill>

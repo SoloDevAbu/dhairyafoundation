@@ -31,13 +31,12 @@ import {
 import { saveServiceSettings } from "@/lib/admin/settings-actions"
 import { INTAKE_OPTIONS, intakeLabel } from "@/lib/admin/settings-meta"
 
-import { DashboardCard } from "../dashboard-card"
 import { TonePill } from "../tone-pill"
 
 const CONFIRM_WORD = "CHANGE"
 
 /** Which booking system takes new requests. Needs a typed confirmation. */
-export function IntakeModeCard({
+export function IntakeModeRow({
   current,
   openLegacyBookings,
 }: {
@@ -51,18 +50,20 @@ export function IntakeModeCard({
   const [failure, setFailure] = React.useState<string | null>(null)
   const [pending, start] = React.useTransition()
   const mode = picked ?? current
+  const ready = mode !== current && word.trim().toUpperCase() === CONFIRM_WORD
   const target = INTAKE_OPTIONS.find((o) => o.value === mode)!
 
   function close(next: boolean) {
     if (pending) return
     setOpen(next)
+    setPicked(null)
     setWord("")
     setFailure(null)
   }
 
   function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (word.trim().toUpperCase() !== CONFIRM_WORD || pending) return
+    if (!ready || pending) return
     setFailure(null)
     start(async () => {
       const result = await saveServiceSettings({ intake_mode: mode })
@@ -78,10 +79,9 @@ export function IntakeModeCard({
   }
 
   return (
-    <DashboardCard
-      title="Ambulance Booking Mode"
-      description="Which system takes new ambulance requests, in every city."
-      action={
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="text-sm font-medium">Booking mode</span>
         <TonePill
           size="sm"
           tone={
@@ -92,58 +92,52 @@ export function IntakeModeCard({
                 : "neutral"
           }
         >
-          Now: {intakeLabel(current)}
+          {intakeLabel(current)}
         </TonePill>
-      }
-    >
-      <div className="grid gap-5">
-        <RadioGroup
-          aria-label="Ambulance booking mode"
-          value={mode}
-          disabled={pending}
-          onValueChange={(value) => setPicked(value as IntakeMode)}
-          className="gap-3 lg:grid-cols-3"
-        >
-          {INTAKE_OPTIONS.map((option) => (
-            <FieldLabel key={option.value} htmlFor={`intake-${option.value}`}>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>{option.label}</FieldTitle>
-                  <FieldDescription>{option.description}</FieldDescription>
-                </FieldContent>
-                <RadioGroupItem
-                  id={`intake-${option.value}`}
-                  value={option.value}
-                />
-              </Field>
-            </FieldLabel>
-          ))}
-        </RadioGroup>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <p className="text-sm text-muted-foreground">
-            {openLegacyBookings === null
-              ? "Open bookings in the old system could not be counted."
-              : `Open bookings in the old system: ${openLegacyBookings}`}
-          </p>
-          <Button
-            type="button"
-            disabled={mode === current || pending}
-            onClick={() => setOpen(true)}
-          >
-            Change mode
-          </Button>
-        </div>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+      >
+        Change
+      </Button>
 
       <AlertDialog open={open} onOpenChange={close}>
         <AlertDialogContent>
           <form onSubmit={save} noValidate className="grid gap-4">
             <AlertDialogHeader>
-              <AlertDialogTitle>Change to {target.label}?</AlertDialogTitle>
+              <AlertDialogTitle>Change booking mode</AlertDialogTitle>
               <AlertDialogDescription>
-                {target.description} This applies to everyone right away.
+                This applies to every city right away.
               </AlertDialogDescription>
             </AlertDialogHeader>
+            <RadioGroup
+              aria-label="Booking mode"
+              value={mode}
+              disabled={pending}
+              onValueChange={(value) => setPicked(value as IntakeMode)}
+              className="gap-2"
+            >
+              {INTAKE_OPTIONS.map((option) => (
+                <FieldLabel
+                  key={option.value}
+                  htmlFor={`intake-${option.value}`}
+                >
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldTitle>{option.label}</FieldTitle>
+                      <FieldDescription>{option.description}</FieldDescription>
+                    </FieldContent>
+                    <RadioGroupItem
+                      id={`intake-${option.value}`}
+                      value={option.value}
+                    />
+                  </Field>
+                </FieldLabel>
+              ))}
+            </RadioGroup>
             {openLegacyBookings && mode !== "legacy" ? (
               <p className="rounded-lg bg-warning/10 p-3 text-sm">
                 {openLegacyBookings} old booking
@@ -168,16 +162,13 @@ export function IntakeModeCard({
               <AlertDialogCancel type="button" disabled={pending}>
                 Cancel
               </AlertDialogCancel>
-              <Button
-                type="submit"
-                disabled={pending || word.trim().toUpperCase() !== CONFIRM_WORD}
-              >
+              <Button type="submit" disabled={pending || !ready}>
                 {pending ? "Saving…" : "Change mode"}
               </Button>
             </AlertDialogFooter>
           </form>
         </AlertDialogContent>
       </AlertDialog>
-    </DashboardCard>
+    </div>
   )
 }

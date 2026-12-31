@@ -1,37 +1,40 @@
-import {
-  IconCertificate,
-  IconCircleCheckFilled,
-  IconEye,
-  IconMail,
-  IconPhone,
-  IconSend,
-} from "@tabler/icons-react"
+"use client"
 
-import { Button } from "@workspace/ui/components/button"
+import * as React from "react"
+import { IconMail, IconPhone } from "@tabler/icons-react"
+import { toast } from "sonner"
+
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@workspace/ui/components/dialog"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog"
+import { Button } from "@workspace/ui/components/button"
 import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import {
+  reviewVolunteer,
+  saveVolunteerNotes,
+} from "@/lib/admin/volunteers-actions"
+import {
+  VOLUNTEER_NOTES_MAX,
   VOLUNTEER_STATUS_META,
+  volunteerDate,
   type VolunteerApplication,
-  type VolunteerStatus,
-} from "@/lib/admin-volunteers-content"
+  type VolunteerDecision,
+} from "@/lib/admin/volunteers-meta"
 import {
   VOLUNTEER_AVAILABILITY_LABELS,
   VOLUNTEER_INTEREST_LABELS,
 } from "@/lib/volunteer-content"
 
 import { TonePill } from "../tone-pill"
-import { VolunteerCertificate } from "./volunteer-certificate"
-import { formatShortDate } from "./volunteer-table"
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -44,22 +47,33 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 export function VolunteerReviewPanel({
   volunteer: v,
-  previewCertificateNo,
-  onNotesChange,
-  onDecide,
-  onSendCertificate,
 }: {
   volunteer: VolunteerApplication
-  /** Number the certificate will get when it is sent (preview only). */
-  previewCertificateNo: string
-  onNotesChange: (notes: string) => void
-  onDecide: (status: VolunteerStatus) => void
-  onSendCertificate: () => void
 }) {
   const notesId = `notes-${v.id}`
   const meta = VOLUNTEER_STATUS_META[v.status]
-  const certificateNo = v.certificateNo ?? previewCertificateNo
-  const issuedOn = v.certificateSentOn ?? new Date().toISOString().slice(0, 10)
+  const savedNotes = v.admin_notes ?? ""
+  const [notes, setNotes] = React.useState(savedNotes)
+  const [decision, setDecision] = React.useState<VolunteerDecision | null>(null)
+  const [pending, start] = React.useTransition()
+
+  const saveNotes = () =>
+    start(async () => {
+      const result = await saveVolunteerNotes(v.id, notes)
+      if ("error" in result) toast.error(result.error)
+      else toast.success("Notes saved", { description: v.full_name })
+    })
+
+  const decide = (next: VolunteerDecision) =>
+    start(async () => {
+      const result = await reviewVolunteer(v.id, next, notes)
+      if ("error" in result) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(`${v.full_name}: ${VOLUNTEER_STATUS_META[next].label}`)
+      setDecision(null)
+    })
 
   return (
     <section
@@ -69,13 +83,13 @@ export function VolunteerReviewPanel({
       <header className="flex items-start justify-between gap-3 border-b pb-4">
         <div className="grid gap-1">
           <p className="font-mono text-sm font-semibold text-primary">
-            #{v.id}
+            {v.reference}
           </p>
           <h2 id="volunteer-heading" className="text-2xl font-semibold">
-            {v.name}
+            {v.full_name}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Applied {formatShortDate(v.appliedOn)}
+            Applied {volunteerDate(v.created_at)}
           </p>
         </div>
         <TonePill tone={meta.tone}>{meta.label}</TonePill>
@@ -100,7 +114,7 @@ export function VolunteerReviewPanel({
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
         <Detail label="City / Area" value={v.city} />
-        <Detail label="Date of Birth" value={formatShortDate(v.dateOfBirth)} />
+        <Detail label="Date of Birth" value={volunteerDate(v.date_of_birth)} />
         <Detail label="Occupation" value={v.occupation || "—"} />
         <Detail
           label="Availability"
@@ -128,7 +142,9 @@ export function VolunteerReviewPanel({
         <h3 className="text-xs font-semibold text-muted-foreground">
           Why they want to volunteer
         </h3>
-        <p className="text-sm">{v.motivation}</p>
+        <p className="text-sm break-words whitespace-pre-wrap">
+          {v.motivation}
+        </p>
       </div>
 
       <div className="grid gap-2">
@@ -139,88 +155,91 @@ export function VolunteerReviewPanel({
           id={notesId}
           rows={3}
           placeholder="Add notes from your call with the volunteer…"
-          value={v.notes}
-          onChange={(e) => onNotesChange(e.target.value)}
+          maxLength={VOLUNTEER_NOTES_MAX}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
           className="bg-card"
         />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
         <Button
           type="button"
-          size="lg"
-          className="h-11 bg-success text-white hover:bg-success/90"
-          disabled={v.status === "approved"}
-          onClick={() => onDecide("approved")}
+          variant="outline"
+          className="w-fit"
+          disabled={pending || notes.trim() === savedNotes}
+          onClick={saveNotes}
         >
-          Approve
-        </Button>
-        <Button
-          type="button"
-          size="lg"
-          variant="destructive"
-          className="h-11"
-          disabled={v.status === "rejected"}
-          onClick={() => onDecide("rejected")}
-        >
-          Reject
+          Save Notes
         </Button>
       </div>
 
-      <div className="grid gap-3 rounded-xl border p-4">
-        <div className="flex items-center gap-2">
-          <IconCertificate className="size-5 text-primary" aria-hidden />
-          <h3 className="text-sm font-semibold">Volunteer Certificate</h3>
-        </div>
-
-        {v.status !== "approved" ? (
-          <p className="text-sm text-muted-foreground">
-            Approve this application to send the certificate.
-          </p>
-        ) : v.certificateSentOn ? (
-          <p className="inline-flex items-center gap-1.5 text-sm text-success">
-            <IconCircleCheckFilled className="size-4" aria-hidden />
-            Sent to {v.email} on {formatShortDate(v.certificateSentOn)}
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Not sent yet. It will be emailed to {v.email}.
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button type="button" variant="outline" size="lg">
-                <IconEye data-icon="inline-start" aria-hidden />
-                Preview
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Certificate preview</DialogTitle>
-                <DialogDescription>
-                  This is how {v.name}&apos;s certificate will look.
-                </DialogDescription>
-              </DialogHeader>
-              <VolunteerCertificate
-                name={v.name}
-                certificateNo={certificateNo}
-                issuedOn={issuedOn}
-              />
-            </DialogContent>
-          </Dialog>
+      {v.status === "pending" ? (
+        <div className="grid grid-cols-2 gap-2.5">
           <Button
             type="button"
             size="lg"
-            disabled={v.status !== "approved"}
-            onClick={onSendCertificate}
+            className="h-11 bg-success text-white hover:bg-success/90"
+            disabled={pending}
+            onClick={() => setDecision("approved")}
           >
-            <IconSend data-icon="inline-start" aria-hidden />
-            {v.certificateSentOn ? "Resend Certificate" : "Send Certificate"}
+            Approve
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            variant="destructive"
+            className="h-11"
+            disabled={pending}
+            onClick={() => setDecision("rejected")}
+          >
+            Reject
           </Button>
         </div>
-      </div>
+      ) : (
+        <p className="rounded-xl border p-4 text-sm text-muted-foreground">
+          {meta.label}
+          {v.reviewed_at ? ` on ${volunteerDate(v.reviewed_at)}` : ""}. This
+          decision is final.
+        </p>
+      )}
+
+      <AlertDialog
+        open={decision !== null}
+        onOpenChange={(open) => {
+          if (!open && !pending) setDecision(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {decision === "rejected" ? "Reject" : "Approve"} {v.full_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This decision cannot be changed later.
+              {decision === "rejected"
+                ? " They can apply again with a new form."
+                : ""}{" "}
+              No message is sent automatically, so please call or email them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant={decision === "rejected" ? "destructive" : "default"}
+              disabled={pending}
+              onClick={(event) => {
+                // Stay open until the server has saved it.
+                event.preventDefault()
+                if (decision) decide(decision)
+              }}
+            >
+              {pending
+                ? "Saving…"
+                : decision === "rejected"
+                  ? "Reject"
+                  : "Approve"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

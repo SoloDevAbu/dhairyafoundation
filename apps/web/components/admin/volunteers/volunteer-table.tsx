@@ -1,5 +1,3 @@
-import { IconCertificate } from "@tabler/icons-react"
-
 import {
   Table,
   TableBody,
@@ -12,25 +10,21 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import {
   VOLUNTEER_STATUS_META,
+  volunteerDate,
   type VolunteerApplication,
-} from "@/lib/admin-volunteers-content"
+} from "@/lib/admin/volunteers-meta"
 
 import { TonePill } from "../tone-pill"
 
-export function formatShortDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
-}
-
 export function VolunteerTable({
   items,
+  total,
   activeId,
   onOpen,
 }: {
   items: VolunteerApplication[]
+  /** Applications before filtering. */
+  total: number
   activeId: string | null
   onOpen: (id: string) => void
 }) {
@@ -56,7 +50,9 @@ export function VolunteerTable({
                 colSpan={4}
                 className="py-10 text-center text-muted-foreground"
               >
-                No volunteer applications match these filters.
+                {total === 0
+                  ? "No volunteer applications yet."
+                  : "No volunteer applications match these filters."}
               </TableCell>
             </TableRow>
           ) : (
@@ -83,9 +79,11 @@ export function VolunteerTable({
                         onOpen(v.id)
                       }}
                     >
-                      <span className="text-sm font-semibold">{v.name}</span>
+                      <span className="text-sm font-semibold">
+                        {v.full_name}
+                      </span>
                       <span className="font-mono text-xs text-muted-foreground">
-                        #{v.id} · {v.phone}
+                        {v.reference} · {v.phone}
                       </span>
                     </button>
                   </TableCell>
@@ -93,18 +91,10 @@ export function VolunteerTable({
                     {v.city}
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground md:table-cell">
-                    {formatShortDate(v.appliedOn)}
+                    {volunteerDate(v.created_at)}
                   </TableCell>
                   <TableCell className="pr-4">
-                    <span className="inline-flex items-center gap-1.5">
-                      <TonePill tone={meta.tone}>{meta.label}</TonePill>
-                      {v.certificateSentOn ? (
-                        <IconCertificate
-                          className="size-4 text-success"
-                          aria-label="Certificate sent"
-                        />
-                      ) : null}
-                    </span>
+                    <TonePill tone={meta.tone}>{meta.label}</TonePill>
                   </TableCell>
                 </TableRow>
               )

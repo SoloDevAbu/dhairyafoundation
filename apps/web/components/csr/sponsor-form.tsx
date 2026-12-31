@@ -1,7 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { IconInfoCircle, IconSend } from "@tabler/icons-react"
+import {
+  IconCircleCheckFilled,
+  IconInfoCircle,
+  IconLoader2,
+  IconSend,
+} from "@tabler/icons-react"
 
 import {
   Alert,
@@ -19,13 +24,16 @@ import {
 import { Input } from "@workspace/ui/components/input"
 import { Textarea } from "@workspace/ui/components/textarea"
 
+import { TurnstileWidget } from "@/components/turnstile-widget"
+import { callEdgeFunction } from "@/lib/api/edge-function"
+import { publicFormError, serverFieldErrors } from "@/lib/api/public-form"
 import { CSR_CONTACT_EMAIL } from "@/lib/csr-content"
 import {
   CSR_FORM_FIELDS,
   CSR_MESSAGE_MAX,
   type CsrFormErrors,
   type CsrFormField,
-  validateCsrForm,
+  parseCsrForm,
 } from "@/lib/csr-requests"
 import { SITE } from "@/lib/site-content"
 
@@ -39,11 +47,11 @@ function Required() {
   )
 }
 
-/** Call or email instead, while the form cannot send anything. */
+/** Call or email instead, when the form could not be sent. */
 function ContactInstead() {
   return (
     <p>
-      Please call{" "}
+      You can also call{" "}
       <a href={SITE.helplineHref} className="font-semibold">
         {SITE.helpline}
       </a>{" "}
@@ -56,32 +64,57 @@ function ContactInstead() {
   )
 }
 
-/**
- * Company CSR donation request.
- *
- * TODO(data): there is no CSR backend yet, so a valid form is not sent and the
- * visitor is told so. Submit it to the CSR Edge Function (Turnstile + rate
- * limit) once it exists, then remove both notices.
- */
+/** Company CSR donation request. */
 export function SponsorForm() {
+  const formRef = React.useRef<HTMLFormElement>(null)
   const [errors, setErrors] = React.useState<CsrFormErrors>({})
-  const [notSent, setNotSent] = React.useState(false)
+  const [formError, setFormError] = React.useState<string | null>(null)
+  const [pending, setPending] = React.useState(false)
+  const [token, setToken] = React.useState<string | null>(null)
+  const [widgetKey, setWidgetKey] = React.useState(0)
+  /** Request number, once the backend has saved the form. */
+  const [reference, setReference] = React.useState<string | null>(null)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function showErrors(next: CsrFormErrors) {
+    setErrors(next)
+    const first = CSR_FORM_FIELDS.find((name) => next[name])
+    if (first)
+      formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const next = validateCsrForm(
+    if (pending) return
+    const data = new FormData(event.currentTarget)
+    setFormError(null)
+    const form = parseCsrForm(
       Object.fromEntries(
         CSR_FORM_FIELDS.map((name) => [name, String(data.get(name) ?? "")])
       )
     )
-    setErrors(next)
-    const first = CSR_FORM_FIELDS.find((name) => next[name])
-    setNotSent(!first)
-    if (first) {
-      form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
+    if (!form.ok) return showErrors(form.errors)
+    setErrors({})
+    if (!token) {
+      setFormError("Please wait a moment for the security check to finish.")
+      return
     }
+
+    setPending(true)
+    const response = await callEdgeFunction<{ reference: string }>(
+      "public-csr-request",
+      { body: form.data, turnstileToken: token }
+    )
+    setPending(false)
+    // Each security token works once.
+    setToken(null)
+    setWidgetKey((key) => key + 1)
+
+    if (!response.ok) {
+      showErrors(serverFieldErrors<CsrFormField>(response))
+      setFormError(publicFormError(response))
+      return
+    }
+    setReference(response.data.reference)
   }
 
   const errorProps = (name: CsrFormField) =>
@@ -93,21 +126,36 @@ export function SponsorForm() {
     <FieldError id={`csr-${name}-error`}>{errors[name]}</FieldError>
   )
 
+  if (reference) {
+    return (
+      <div
+        role="status"
+        className="grid justify-items-center gap-3 py-8 text-center"
+      >
+        <IconCircleCheckFilled className="size-14 text-success" aria-hidden />
+        <p className="text-2xl font-semibold">Request received</p>
+        <p className="max-w-md text-muted-foreground">
+          Thank you. Our team will call or email your contact person.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Your request number is{" "}
+          <span className="font-mono font-semibold text-foreground">
+            {reference}
+          </span>
+        </p>
+      </div>
+    )
+  }
+
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={handleSubmit}
       aria-label="Company CSR donation request"
+      aria-busy={pending}
     >
       <FieldGroup className="gap-5">
-        <Alert>
-          <IconInfoCircle aria-hidden />
-          <AlertTitle>Online requests are not open yet</AlertTitle>
-          <AlertDescription>
-            <ContactInstead />
-          </AlertDescription>
-        </Alert>
-
         <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
           <Field data-invalid={!!errors.company_name}>
             <FieldLabel htmlFor="csr-company_name">
@@ -220,10 +268,18 @@ export function SponsorForm() {
           {error("message")}
         </Field>
 
-        {notSent ? (
+        <TurnstileWidget
+          key={widgetKey}
+          onToken={setToken}
+          onExpire={() => setToken(null)}
+          onError={() => setToken(null)}
+          className="min-h-[65px]"
+        />
+
+        {formError ? (
           <Alert variant="destructive" role="alert">
             <IconInfoCircle aria-hidden />
-            <AlertTitle>Your request was not sent</AlertTitle>
+            <AlertTitle>{formError}</AlertTitle>
             <AlertDescription>
               <ContactInstead />
             </AlertDescription>
@@ -231,9 +287,18 @@ export function SponsorForm() {
         ) : null}
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <Button type="submit" size="lg" className="h-11 w-full px-6 sm:w-fit">
-            <IconSend aria-hidden />
-            Send Request
+          <Button
+            type="submit"
+            size="lg"
+            className="h-11 w-full px-6 sm:w-fit"
+            disabled={pending}
+          >
+            {pending ? (
+              <IconLoader2 className="animate-spin" aria-hidden />
+            ) : (
+              <IconSend aria-hidden />
+            )}
+            {pending ? "Sending…" : "Send Request"}
           </Button>
           <p className="text-xs text-muted-foreground">
             Sending this form does not commit your company to anything.

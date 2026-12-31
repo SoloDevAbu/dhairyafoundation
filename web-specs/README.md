@@ -50,7 +50,9 @@ Each phase finishes one feature on **both** the public website and the admin por
 - **W08:** backend Phase 10 is merged; re-check the spec against the final backend contracts before marking it Ready.
 - **Shared admin building blocks** (reuse in later phases): `AdminPagination` (shadcn Pagination), `AdminBreadcrumbs` (shadcn Breadcrumb, built from the sidebar), `AdminSearch` (URL `?q=` search on shadcn InputGroup), `AdminFilterTabs` + `AdminListToolbar`, `AdminEmptyState`, `ReasonDialog` (confirm + reason + server action).
 - **UI components:** install from shadcn/ui with the CLI when a component exists there (`AGENTS.md` convention 8). Forms use the shadcn **Field** family (the registry `form` item is empty). Newly generated files import `cn` from the `cn` package (shadcn's own, already a `packages/ui` dependency): keep it as generated.
-- **Not part of any phase yet (UI only):** volunteer form `/become-volunteer` and admin Volunteers page (mock data; needs a backend table, RPC and email); Donate page redesign waits for Razorpay in W04.
+- **Volunteers (backend B04/B10, connected 2026-12-31):** `/become-volunteer` sends to `public-volunteer-application`; admin Volunteers reads `volunteer_applications` and uses `admin_review_volunteer_application` (final) and `admin_update_volunteer_notes`. Certificates are not offered: the backend has no issuing or email yet.
+- **Company CSR requests (backend B05/B10, connected 2026-12-31):** the `/csr` form sends to `public-csr-request`; admin CSR Requests reads `csr_requests` and uses `admin_update_csr_request` and `admin_record_csr_payment` (offline bank transfer only; received and declined are final). CSR projects, events and annual reports had no backend; their admin pages were removed on 2026-12-31.
+- **Not part of any phase yet:** Donate page redesign waits for Razorpay in W04.
 
 ## How to Run One Phase
 

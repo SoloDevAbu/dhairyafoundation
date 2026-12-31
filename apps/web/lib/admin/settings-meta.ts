@@ -34,9 +34,8 @@ export type SettingField =
 export type SettingsSection = {
   id: string
   title: string
-  description: string
-  /** Shown before saving: what the change does. */
-  effect: string
+  /** Asks before saving and says what the change does. */
+  confirm?: string
   fields: SettingField[]
 }
 
@@ -47,67 +46,8 @@ const km = { kind: "number", scale: 1000, unit: "km" } as const
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
-    id: "general",
-    title: "General",
-    description: "NGO details and blood alerts.",
-    effect: "The change applies right away.",
-    fields: [
-      {
-        key: "city_name",
-        label: "Main city",
-        kind: "text",
-        min: 2,
-        max: 100,
-        hint: "Cities for ambulance requests are managed in Service Cities.",
-      },
-      {
-        key: "emergency_phone",
-        label: "Emergency phone",
-        kind: "phone",
-        hint: "Saved on the server. The website and app still show their own built-in helpline.",
-      },
-      {
-        key: "auto_broadcast_blood_requests",
-        label: "Alert donors automatically",
-        kind: "switch",
-        hint: "Emergency blood requests are sent to matching donors without an admin.",
-      },
-    ],
-  },
-  {
-    id: "commission",
-    title: "Driver Commission",
-    description: "What drivers owe the NGO on cash trips.",
-    effect:
-      "A new commission rate applies to new bookings only. A new unpaid trip limit applies right away and can block or unblock drivers.",
-    fields: [
-      {
-        key: "commission_rate_bps",
-        label: "Commission",
-        kind: "number",
-        scale: 100,
-        unit: "%",
-        min: 0,
-        max: 5000,
-        hint: "Share of the fare, 0 to 50%.",
-      },
-      {
-        key: "max_unpaid_cash_rides",
-        label: "Unpaid cash trips allowed",
-        kind: "number",
-        scale: 1,
-        unit: "trips",
-        min: 1,
-        max: 100,
-        hint: "At this number the driver is blocked until the commission is paid.",
-      },
-    ],
-  },
-  {
-    id: "requests",
-    title: "Ambulance Requests",
-    description: "Rules for new requests in the app.",
-    effect: "The change applies to new requests.",
+    id: "ambulance",
+    title: "Ambulance Booking",
     fields: [
       {
         key: "request_expiry_seconds",
@@ -115,48 +55,16 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         ...minutes,
         min: 60,
         max: 86400,
-        hint: "After this time, drivers can no longer answer.",
+        hint: "Drivers cannot answer after this time.",
       },
-      {
-        key: "request_rate_limit_max",
-        label: "Requests allowed per user",
-        kind: "number",
-        scale: 1,
-        unit: "requests",
-        min: 1,
-        max: 100,
-      },
-      {
-        key: "request_rate_limit_window_seconds",
-        label: "Counted over",
-        ...minutes,
-        min: 60,
-        max: 3600,
-        hint: "The per-user limit starts again after this time.",
-      },
-    ],
-  },
-  {
-    id: "scheduling",
-    title: "Booking Schedule",
-    description: "How free times are worked out for each driver. India time.",
-    effect: "Confirmed bookings stay as they are. New free times change.",
-    fields: [
       {
         key: "calendar_horizon_days",
-        label: "Book up to",
+        label: "Users can book",
         kind: "number",
         scale: 1,
         unit: "days ahead",
         min: 1,
         max: 90,
-      },
-      {
-        key: "slot_grid_minutes",
-        label: "Start times every",
-        kind: "choice",
-        unit: "minutes",
-        options: [5, 10, 15, 20, 30, 45, 60, 90, 120],
       },
       {
         key: "turnaround_minutes",
@@ -167,165 +75,228 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         min: 0,
         max: 240,
       },
-      {
-        key: "earliest_pickup_departure_minutes",
-        label: "Driver can start going to pickup",
-        kind: "number",
-        scale: 1,
-        unit: "minutes before",
-        min: 0,
-        max: 360,
-      },
-      {
-        key: "planning_speed_kmh",
-        label: "Average speed for planning",
-        kind: "number",
-        scale: 1,
-        unit: "km/h",
-        min: 0.01,
-        max: 200,
-        decimal: true,
-      },
     ],
   },
   {
-    id: "location",
-    title: "Driver Location",
-    description: "How often a driver's location is updated.",
-    effect: "Faster updates use more phone battery.",
+    id: "commission",
+    title: "Driver Commission",
+    confirm:
+      "The new rate applies to new bookings. A new trip limit applies right away and can block or unblock drivers.",
     fields: [
       {
-        key: "active_ride_location_interval_seconds",
-        label: "Update during a trip every",
-        ...seconds,
-        min: 3,
-        max: 60,
+        key: "commission_rate_bps",
+        label: "Commission",
+        kind: "number",
+        scale: 100,
+        unit: "%",
+        min: 0,
+        max: 5000,
+        hint: "Share of the fare. New bookings only.",
       },
       {
-        key: "idle_location_interval_seconds",
-        label: "Update when free every",
-        ...seconds,
-        min: 5,
-        max: 120,
-      },
-      {
-        key: "location_stale_seconds",
-        label: "Location is old after",
-        ...seconds,
-        min: 20,
-        max: 300,
+        key: "max_unpaid_cash_rides",
+        label: "Unpaid cash trips allowed",
+        kind: "number",
+        scale: 1,
+        unit: "trips",
+        min: 1,
+        max: 100,
+        hint: "The driver is blocked at this number until they pay.",
       },
     ],
   },
   {
     id: "donations",
-    title: "Donations & 80G",
-    description: "Amounts on the donate page and details on receipts.",
-    effect: "The change shows on the donate page and on receipts.",
+    title: "Donations & Receipts",
     fields: [
       {
         key: "donation_preset_amounts_paise",
         label: "Suggested amounts (₹)",
         kind: "amounts",
-        hint: "1 to 10 amounts with commas between them, for example 500, 1000, 2500.",
+        hint: "Put commas between amounts.",
       },
       {
         key: "ngo_80g_registration_number",
-        label: "80G registration number",
+        label: "80G number",
         kind: "text",
         min: 0,
         max: 100,
         optional: true,
       },
-      { key: "ngo_pan", label: "NGO PAN", kind: "pan", hint: "Optional." },
+      { key: "ngo_pan", label: "NGO PAN", kind: "pan" },
     ],
   },
   {
-    id: "legacy",
-    title: "Old Booking System",
-    description:
-      "Used only by the old booking system. In the new system each driver sets their own ₹/km rate.",
-    effect: "Only new bookings in the old system change.",
+    id: "blood",
+    title: "Blood Requests",
     fields: [
       {
-        key: "per_km_rate_paise",
-        label: "Rate per km",
-        ...paise,
-        min: 0,
-        max: 1000000,
-      },
-      {
-        key: "base_fare_paise",
-        label: "Base fare",
-        ...paise,
-        min: 0,
-        max: 1000000,
-      },
-      {
-        key: "minimum_fare_paise",
-        label: "Minimum fare",
-        ...paise,
-        min: 0,
-        max: 1000000,
-      },
-      {
-        key: "road_distance_multiplier",
-        label: "Road distance multiplier",
-        kind: "number",
-        scale: 1,
-        unit: "×",
-        min: 1,
-        max: 3,
-        decimal: true,
-        hint: "Turns straight-line distance into road distance.",
-      },
-      {
-        key: "service_radius_meters",
-        label: "Service radius",
-        ...km,
-        min: 1000,
-        max: 200000,
-      },
-      {
-        key: "initial_matching_radius_meters",
-        label: "First search radius",
-        ...km,
-        min: 500,
-        max: 200000,
-      },
-      {
-        key: "max_matching_radius_meters",
-        label: "Largest search radius",
-        ...km,
-        min: 500,
-        max: 200000,
-      },
-      {
-        key: "offer_batch_size",
-        label: "Drivers asked at a time",
-        kind: "number",
-        scale: 1,
-        unit: "drivers",
-        min: 1,
-        max: 20,
-      },
-      {
-        key: "max_offer_waves",
-        label: "Search rounds",
-        kind: "number",
-        scale: 1,
-        unit: "rounds",
-        min: 1,
-        max: 10,
-      },
-      {
-        key: "offer_timeout_seconds",
-        label: "Driver must answer within",
-        ...seconds,
-        min: 15,
-        max: 300,
+        key: "auto_broadcast_blood_requests",
+        label: "Alert donors automatically",
+        kind: "switch",
+        hint: "Matching donors get an alert for emergency requests.",
       },
     ],
+  },
+]
+
+/**
+ * Settings that are not on the page: technical values, the old booking system,
+ * and the city and phone the website and app do not read. They keep their saved
+ * values; the Activity Logs still need their names and units.
+ */
+const HIDDEN_FIELDS: SettingField[] = [
+  {
+    key: "city_name",
+    label: "Main city",
+    kind: "text",
+    min: 2,
+    max: 100,
+  },
+  {
+    key: "emergency_phone",
+    label: "Emergency phone",
+    kind: "phone",
+  },
+  {
+    key: "request_rate_limit_max",
+    label: "Requests allowed per user",
+    kind: "number",
+    scale: 1,
+    unit: "requests",
+    min: 1,
+    max: 100,
+  },
+  {
+    key: "request_rate_limit_window_seconds",
+    label: "Counted over",
+    ...minutes,
+    min: 60,
+    max: 3600,
+  },
+  {
+    key: "slot_grid_minutes",
+    label: "Start times every",
+    kind: "choice",
+    unit: "minutes",
+    options: [5, 10, 15, 20, 30, 45, 60, 90, 120],
+  },
+  {
+    key: "earliest_pickup_departure_minutes",
+    label: "Driver can start going to pickup",
+    kind: "number",
+    scale: 1,
+    unit: "minutes before",
+    min: 0,
+    max: 360,
+  },
+  {
+    key: "planning_speed_kmh",
+    label: "Average speed for planning",
+    kind: "number",
+    scale: 1,
+    unit: "km/h",
+    min: 0.01,
+    max: 200,
+    decimal: true,
+  },
+  {
+    key: "active_ride_location_interval_seconds",
+    label: "Update during a trip every",
+    ...seconds,
+    min: 3,
+    max: 60,
+  },
+  {
+    key: "idle_location_interval_seconds",
+    label: "Update when free every",
+    ...seconds,
+    min: 5,
+    max: 120,
+  },
+  {
+    key: "location_stale_seconds",
+    label: "Location is old after",
+    ...seconds,
+    min: 20,
+    max: 300,
+  },
+  {
+    key: "per_km_rate_paise",
+    label: "Rate per km",
+    ...paise,
+    min: 0,
+    max: 1000000,
+  },
+  {
+    key: "base_fare_paise",
+    label: "Base fare",
+    ...paise,
+    min: 0,
+    max: 1000000,
+  },
+  {
+    key: "minimum_fare_paise",
+    label: "Minimum fare",
+    ...paise,
+    min: 0,
+    max: 1000000,
+  },
+  {
+    key: "road_distance_multiplier",
+    label: "Road distance multiplier",
+    kind: "number",
+    scale: 1,
+    unit: "×",
+    min: 1,
+    max: 3,
+    decimal: true,
+  },
+  {
+    key: "service_radius_meters",
+    label: "Service radius",
+    ...km,
+    min: 1000,
+    max: 200000,
+  },
+  {
+    key: "initial_matching_radius_meters",
+    label: "First search radius",
+    ...km,
+    min: 500,
+    max: 200000,
+  },
+  {
+    key: "max_matching_radius_meters",
+    label: "Largest search radius",
+    ...km,
+    min: 500,
+    max: 200000,
+  },
+  {
+    key: "offer_batch_size",
+    label: "Drivers asked at a time",
+    kind: "number",
+    scale: 1,
+    unit: "drivers",
+    min: 1,
+    max: 20,
+  },
+  {
+    key: "max_offer_waves",
+    label: "Search rounds",
+    kind: "number",
+    scale: 1,
+    unit: "rounds",
+    min: 1,
+    max: 10,
+  },
+  {
+    key: "offer_timeout_seconds",
+    label: "Driver must answer within",
+    ...seconds,
+    min: 15,
+    max: 300,
   },
 ]
 
@@ -449,7 +420,10 @@ export function showSetting(field: SettingField, value: SettingValue): string {
 }
 
 export const SETTING_FIELDS = new Map<string, SettingField>(
-  SETTINGS_SECTIONS.flatMap((s) => s.fields).map((f) => [f.key, f])
+  [...SETTINGS_SECTIONS.flatMap((s) => s.fields), ...HIDDEN_FIELDS].map((f) => [
+    f.key,
+    f,
+  ])
 )
 
 export type SettingChange = {
@@ -458,11 +432,7 @@ export type SettingChange = {
   after: SettingValue
 }
 
-/**
- * Checks the edited boxes of one section. Returns the real changes, or the
- * error for each box. Limits that depend on another field use the saved value
- * when that field was not edited.
- */
+/** Checks the edited boxes of one section: the real changes, or an error per box. */
 export function readChanges(
   section: SettingsSection,
   saved: SettingsValues,
@@ -470,7 +440,6 @@ export function readChanges(
 ): { changes: SettingChange[]; errors: Partial<Record<SettingKey, string>> } {
   const errors: Partial<Record<SettingKey, string>> = {}
   const changes: SettingChange[] = []
-  const merged: SettingsValues = { ...saved }
 
   for (const field of section.fields) {
     const input = edits[field.key]
@@ -481,30 +450,9 @@ export function readChanges(
       errors[field.key] = parsed.error
       continue
     }
-    merged[field.key] = parsed.value
     if (JSON.stringify(parsed.value) !== JSON.stringify(saved[field.key]))
       changes.push({ field, before: saved[field.key], after: parsed.value })
   }
 
-  const notMoreThan = (small: SettingKey, big: SettingKey, message: string) => {
-    if (errors[small] || errors[big]) return
-    if (Number(merged[small]) <= Number(merged[big])) return
-    if (section.fields.some((f) => f.key === small)) errors[small] = message
-  }
-  notMoreThan(
-    "active_ride_location_interval_seconds",
-    "idle_location_interval_seconds",
-    "Can't be more than the update time when free."
-  )
-  notMoreThan(
-    "initial_matching_radius_meters",
-    "max_matching_radius_meters",
-    "Can't be more than the largest search radius."
-  )
-  notMoreThan(
-    "max_matching_radius_meters",
-    "service_radius_meters",
-    "Can't be more than the service radius."
-  )
   return { changes, errors }
 }

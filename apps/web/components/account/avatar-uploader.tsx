@@ -287,8 +287,6 @@ function CropDialog({
         y: -top / scale,
         size: frame / scale,
       })
-      // TODO(auth): upload `blob` to the avatars bucket at
-      // avatarStoragePath(userId, blob), then PATCH profiles.avatar_url.
       onDone(blob)
     } catch (error) {
       toast.error("Photo not saved", {

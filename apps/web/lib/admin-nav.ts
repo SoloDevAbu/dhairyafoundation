@@ -1,18 +1,14 @@
 import {
   IconAmbulance,
   IconBriefcase,
-  IconChartBar,
   IconCreditCard,
   IconDroplet,
   IconFirstAidKit,
-  IconHeadset,
   IconHeartHandshake,
   IconHistory,
   IconLayoutDashboard,
   IconMail,
   IconSettings,
-  IconShieldLock,
-  IconWorldWww,
   type Icon,
 } from "@tabler/icons-react"
 
@@ -38,14 +34,15 @@ export type AdminBadges = {
   aidVerification?: number | null
   /** Aid cases waiting for the committee. */
   aidCommittee?: number | null
+  /** Volunteer applications waiting for a decision. */
+  volunteers?: number | null
+  /** New company CSR requests. */
+  csrRequests?: number | null
 }
 
 export type AdminNavSubItem = {
   label: string
-  /** Omit while the route is not built yet: rendered as a non-navigable item. */
-  href?: string
-  /** Fixed sample count (mock pages). */
-  badge?: number
+  href: string
   /** Live count passed in from the server layout. */
   badgeKey?: keyof AdminBadges
 }
@@ -53,6 +50,7 @@ export type AdminNavSubItem = {
 export type AdminNavItem = {
   label: string
   icon: Icon
+  /** Left out for a group: its children have the links. */
   href?: string
   /** Live count passed in from the server layout. */
   badgeKey?: keyof AdminBadges
@@ -60,7 +58,6 @@ export type AdminNavItem = {
   defaultOpen?: boolean
 }
 
-// TODO(admin): add hrefs as each admin route ships.
 export const ADMIN_NAV: AdminNavItem[] = [
   { label: "Dashboard", icon: IconLayoutDashboard, href: "/admin" },
   {
@@ -135,40 +132,32 @@ export const ADMIN_NAV: AdminNavItem[] = [
       { label: "Facilities", href: "/admin/facilities" },
     ],
   },
-  { label: "Volunteers", icon: IconHeartHandshake, href: "/admin/volunteers" },
+  {
+    label: "Volunteers",
+    icon: IconHeartHandshake,
+    href: "/admin/volunteers",
+    badgeKey: "volunteers",
+  },
   {
     label: "Enquiries",
     icon: IconMail,
     href: "/admin/enquiries",
     badgeKey: "enquiries",
   },
-  // CSR projects, events and annual reports are hidden: not needed for now.
   {
     label: "CSR Requests",
     icon: IconBriefcase,
     href: "/admin/csr/requests",
+    badgeKey: "csrRequests",
   },
   {
     label: "Finance",
     icon: IconCreditCard,
     children: [{ label: "Donations", href: "/admin/donations" }],
   },
-  {
-    label: "Website CMS",
-    icon: IconWorldWww,
-    children: [
-      { label: "Pages" },
-      { label: "Camps & Gallery" },
-      { label: "Testimonials" },
-      { label: "Team" },
-    ],
-  },
 ]
 
 export const ADMIN_SYSTEM_NAV: AdminNavItem[] = [
-  { label: "Reports & Analytics", icon: IconChartBar },
-  { label: "Support Tickets", icon: IconHeadset },
-  { label: "Roles & Permissions", icon: IconShieldLock },
   { label: "Activity Logs", icon: IconHistory, href: "/admin/audit-logs" },
   { label: "Settings", icon: IconSettings, href: "/admin/settings" },
 ]

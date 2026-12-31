@@ -61,7 +61,7 @@ export function AidHero() {
               asChild
               size="lg"
               variant="outline"
-              className="h-11 border-white bg-white px-5 text-neutral-900 hover:bg-white/90"
+              className="h-11 border-white bg-white px-5 text-neutral-900 hover:bg-white/90 hover:text-neutral-900 dark:border-white dark:bg-white dark:hover:bg-white/90"
             >
               <Link href="#apply">
                 <IconFileDescription aria-hidden />

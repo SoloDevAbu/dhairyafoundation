@@ -15,8 +15,10 @@ import {
 } from "@/lib/admin/blood"
 import { countAidQueues } from "@/lib/admin/aid"
 import { countOpenComplaints } from "@/lib/admin/complaints"
+import { countNewCsrRequests } from "@/lib/admin/csr"
 import { countFlaggedFares } from "@/lib/admin/fare-disputes"
 import { countPendingApplications } from "@/lib/admin/riders"
+import { countPendingVolunteers } from "@/lib/admin/volunteers"
 import type { AdminBadges } from "@/lib/admin-nav"
 import type { AdminIdentity } from "@/lib/auth/admin-identity"
 import { requireAdmin } from "@/lib/auth/require-admin"
@@ -67,6 +69,8 @@ export default async function AdminLayout({
     fareDisputes,
     complaints,
     aid,
+    volunteers,
+    csrRequests,
   ] = await Promise.all([
     countPendingApplications(),
     countUnverifiedDonors(),
@@ -75,6 +79,8 @@ export default async function AdminLayout({
     countFlaggedFares(),
     countOpenComplaints(),
     countAidQueues(),
+    countPendingVolunteers(),
+    countNewCsrRequests(),
   ])
   const badges: AdminBadges = {
     riderApprovals,
@@ -86,6 +92,8 @@ export default async function AdminLayout({
     aidApplications: aid.applications,
     aidVerification: aid.verification,
     aidCommittee: aid.committee,
+    volunteers,
+    csrRequests,
   }
 
   return (
