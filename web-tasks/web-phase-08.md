@@ -21,7 +21,7 @@ This is a **draft tracker**. When the blocker is cleared, expand each task with 
 - [ ] **Task W8.3:** New Service Settings page + `admin_update_service_settings` (₹/% UI, paise/bps payload, effect warning; global per-km pricing labelled "Legacy") — _code done 2026-12-29; signed-in check on staging pending_
 - [ ] **Task W8.3b:** V2 settings — intake mode, scheduling, expiry, reminders, rate limits (needs backend Phase 19; W-ADR-003) — _code done 2026-12-29; signed-in check on staging pending_
 - [x] **Task W8.3c:** Settings page simplified at the owner's request (2026-12-31): only booking mode, request time, days ahead, trip gap, commission, unpaid trip limit, donation amounts, 80G number, PAN and donor alerts are shown. The other settings keep their saved values and are changed through the backend
-- [ ] **Task W8.2b:** V2 city funnel and delivery-health KPIs on the dashboard (needs backend Phase 19.2)
+- [ ] **Task W8.2b:** V2 city funnel and delivery-health KPIs on the dashboard (needs backend Phase 19.2) — _code done 2027-01-02 with `admin_get_v2_funnel_metrics` (this month per city, undelivered ambulance alerts); signed-in check on staging pending_
 - [ ] **Task W8.4:** New Audit Logs page (paginated, filterable) — _code done 2026-12-29; signed-in check on staging pending_
 - [ ] **Task W8.5:** Shared admin pagination/date-range/filter helpers applied to existing admin lists
 - [ ] **Task W8.6:** Full verification, mock cleanup, boundary audit & Completion Report

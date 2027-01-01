@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button"
 
 import { ActivityFeed } from "@/components/admin/activity-feed"
 import { AdminLoadError } from "@/components/admin/admin-load-error"
+import { CityFunnelTable } from "@/components/admin/ambulance/city-funnel-table"
 import { FollowUpList } from "@/components/admin/ambulance/follow-up-list"
 import { CriticalAidList } from "@/components/admin/critical-aid-list"
 import { DashboardCard } from "@/components/admin/dashboard-card"
@@ -17,6 +18,7 @@ import { getFollowUps } from "@/lib/admin/ambulance-ops"
 import { listUrgentOpenRequests } from "@/lib/admin/blood"
 import {
   getAidOverview,
+  getAmbulanceFunnel,
   getOperationsKpis,
   listRecentActivity,
 } from "@/lib/admin/dashboard"
@@ -32,13 +34,15 @@ export default async function AdminDashboardPage() {
   const check = await requireAdmin()
   if (!check.ok) return null
 
-  const [kpis, aid, urgentRequests, activity, followUps] = await Promise.all([
-    getOperationsKpis(),
-    getAidOverview(),
-    listUrgentOpenRequests(),
-    listRecentActivity(),
-    getFollowUps(),
-  ])
+  const [kpis, aid, urgentRequests, activity, followUps, funnel] =
+    await Promise.all([
+      getOperationsKpis(),
+      getAidOverview(),
+      listUrgentOpenRequests(),
+      listRecentActivity(),
+      getFollowUps(),
+      getAmbulanceFunnel(),
+    ])
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 content-start gap-10 p-4 sm:p-6 lg:p-8">
@@ -67,6 +71,26 @@ export default async function AdminDashboardPage() {
         >
           {followUps ? <FollowUpList {...followUps} /> : <AdminLoadError />}
         </DashboardCard>
+        {funnel ? (
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <DashboardCard
+              title="Ambulance Requests by City"
+              description="From the 1st of this month until now"
+              className="h-auto"
+            >
+              <CityFunnelTable items={funnel.cities} />
+            </DashboardCard>
+            <DashboardCard
+              title="Ambulance Notifications"
+              description="Alerts not delivered yet, all dates"
+              className="h-auto"
+            >
+              <StatusCountList items={funnel.delivery} />
+            </DashboardCard>
+          </div>
+        ) : (
+          <AdminLoadError />
+        )}
         <div className="grid gap-5 lg:grid-cols-2">
           <DashboardCard
             title="Urgent Blood Requests"

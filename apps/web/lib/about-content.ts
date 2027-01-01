@@ -3,10 +3,11 @@ import { IconBolt, IconFridge, type TablerIcon } from "@tabler/icons-react"
 /**
  * About page content.
  *
- * Photos are free Unsplash images (Unsplash License: free for commercial use,
- * no attribution required). The team and testimonial people below are
- * PLACEHOLDERS from the design mockup: replace names, roles, quotes and
- * portraits with real, consented details before launch.
+ * Photos in `ABOUT_IMAGES` are free Unsplash images (Unsplash License: free
+ * for commercial use, no attribution required). The team is real, as given by
+ * the foundation (2027-01-02). The testimonial people below are PLACEHOLDERS
+ * from the design mockup: replace names, roles and quotes with real,
+ * consented details before launch.
  */
 export const ABOUT_IMAGES = {
   banner: {
@@ -31,6 +32,33 @@ export const ABOUT_IMAGES = {
   },
 }
 
+export type TeamMember = {
+  name: string
+  role: string
+  /** Square photo in `public/`, shown in a circle. */
+  photo: string
+}
+
+const FOUNDER: TeamMember = {
+  name: "Kamlesh G. Baghel",
+  role: "Founder President",
+  photo: "/images/team/kamlesh-baghel.jpg",
+}
+
+export const TEAM: TeamMember[] = [
+  FOUNDER,
+  {
+    name: "Suraj Ramteke",
+    role: "Member",
+    photo: "/images/team/suraj-ramteke.jpg",
+  },
+  {
+    name: "Avinash Khobragade",
+    role: "Member",
+    photo: "/images/team/avinash-khobragade.jpg",
+  },
+]
+
 export const ABOUT_INTRO = {
   eyebrow: "About Us",
   title: "Discover dhairyafoundation Blood Network",
@@ -43,10 +71,7 @@ export const ABOUT_INTRO = {
     "NAT-Screened Safe Units",
     "24/7 Helpline Support",
   ],
-  signature: {
-    name: "Dr. Rajesh Mehta",
-    role: "Medical Director, dhairyafoundation",
-  },
+  signature: FOUNDER,
 }
 
 export type NetworkFeature = {
@@ -75,30 +100,6 @@ export const NETWORK = {
     },
   ] satisfies NetworkFeature[],
 }
-
-export type TeamMember = {
-  name: string
-  role: string
-  photo: string
-}
-
-export const TEAM: TeamMember[] = [
-  {
-    name: "Dr. Rajesh Mehta",
-    role: "Medical Director",
-    photo: "https://images.unsplash.com/photo-1758691463582-11aea602cd4a",
-  },
-  {
-    name: "Kavita Deshmukh",
-    role: "Yavatmal Coordinator",
-    photo: "https://images.unsplash.com/photo-1758691462651-611d730c5272",
-  },
-  {
-    name: "Arjun Nair",
-    role: "Donor Mobilization Lead",
-    photo: "https://images.unsplash.com/photo-1774437678561-c321687f6986",
-  },
-]
 
 export type Testimonial = {
   name: string

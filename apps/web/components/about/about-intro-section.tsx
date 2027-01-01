@@ -3,7 +3,6 @@ import Link from "next/link"
 import { IconCircleCheckFilled } from "@tabler/icons-react"
 
 import { AspectRatio } from "@workspace/ui/components/aspect-ratio"
-import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
 import { Button } from "@workspace/ui/components/button"
 import { Progress } from "@workspace/ui/components/progress"
 
@@ -83,11 +82,13 @@ export function AboutIntroSection() {
               <Link href="/#how-it-works">Explore More</Link>
             </Button>
             <div className="flex items-center gap-3">
-              <Avatar className="size-11">
-                <AvatarFallback className="bg-primary-container font-semibold text-primary">
-                  RM
-                </AvatarFallback>
-              </Avatar>
+              <Image
+                src={signature.photo}
+                alt=""
+                width={44}
+                height={44}
+                className="size-11 rounded-full object-cover"
+              />
               <div>
                 <p className="text-sm font-semibold">{signature.name}</p>
                 <p className="text-xs text-muted-foreground">

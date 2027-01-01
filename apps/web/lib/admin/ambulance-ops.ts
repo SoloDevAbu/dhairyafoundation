@@ -372,6 +372,8 @@ const boardTime = (tab: BookingTab) =>
 export async function listBookings(options: {
   tab: BookingTab
   cityId?: string
+  /** Only this driver's bookings (`riders.id`). */
+  riderId?: string
   /** India day of the pickup (`YYYY-MM-DD`). */
   date?: string
   query?: string
@@ -385,6 +387,9 @@ export async function listBookings(options: {
     .order(boardTime(options.tab), { ascending: soonestFirst })
     .range(from, from + PAGE_SIZE - 1)
   if (options.cityId) request = request.eq("city_id", options.cityId)
+  if (options.riderId) {
+    request = request.eq("assigned_rider_id", options.riderId)
+  }
   const day = istDay(options.date)
   if (day) {
     const time = boardTime(options.tab)
@@ -403,10 +408,29 @@ export async function listBookings(options: {
   }
 }
 
+/** Drivers for the bookings filter, by name; the vehicle tells namesakes apart. */
+export async function listDriverOptions() {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("riders")
+    .select(
+      "id, vehicle_number, profile:profiles!riders_user_id_fkey(full_name)"
+    )
+  return (data ?? [])
+    .map((r) => ({
+      id: r.id,
+      label: [r.profile?.full_name || "Driver", r.vehicle_number]
+        .filter(Boolean)
+        .join(" · "),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
 /** Bookings per tab. Null when a count fails. */
 export async function countBookings(
   cityId?: string,
-  date?: string
+  date?: string,
+  riderId?: string
 ): Promise<Record<BookingTab, number> | null> {
   const supabase = await createClient()
   const day = istDay(date)
@@ -417,6 +441,7 @@ export async function countBookings(
         value
       )
       if (cityId) request = request.eq("city_id", cityId)
+      if (riderId) request = request.eq("assigned_rider_id", riderId)
       if (day) {
         const time = boardTime(value)
         request = request.gte(time, day.from).lt(time, day.to)

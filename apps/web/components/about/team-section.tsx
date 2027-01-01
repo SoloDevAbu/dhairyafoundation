@@ -1,6 +1,5 @@
 import Image from "next/image"
 
-import { AspectRatio } from "@workspace/ui/components/aspect-ratio"
 import { Card, CardContent } from "@workspace/ui/components/card"
 
 import { SectionHeading } from "@/components/home/section-heading"
@@ -12,25 +11,23 @@ export function TeamSection() {
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
         <SectionHeading
           id="team-title"
-          eyebrow="Our Volunteers"
-          title="Volunteers Our Precious Assets"
+          eyebrow="Our Team"
+          title="The People Behind the Foundation"
           align="center"
         />
         <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {TEAM.map((member) => (
             <li key={member.name}>
-              <Card className="group gap-0 py-0">
-                <AspectRatio ratio={4 / 5} className="overflow-hidden">
+              <Card className="h-full py-8">
+                <CardContent className="text-center">
                   <Image
                     src={member.photo}
                     alt={`Portrait of ${member.name}, ${member.role}`}
-                    fill
-                    sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    width={208}
+                    height={208}
+                    className="mx-auto size-52 rounded-full object-cover ring-4 ring-primary-container"
                   />
-                </AspectRatio>
-                <CardContent className="py-5 text-center">
-                  <h3 className="text-lg font-semibold">{member.name}</h3>
+                  <h3 className="mt-6 text-lg font-semibold">{member.name}</h3>
                   <p className="mt-0.5 text-muted-foreground">{member.role}</p>
                 </CardContent>
               </Card>

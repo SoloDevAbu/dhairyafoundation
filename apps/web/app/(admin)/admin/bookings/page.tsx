@@ -12,11 +12,13 @@ import { IntakeModeNotice } from "@/components/admin/ambulance/intake-mode-notic
 import { AutoRefresh } from "@/components/admin/auto-refresh"
 import { DateFilter } from "@/components/admin/date-filter"
 import { SectionHeader } from "@/components/admin/section-header"
+import { UrlSelectFilter } from "@/components/admin/url-select-filter"
 import {
   countBookings,
   getIntakeMode,
   isUuid,
   listBookings,
+  listDriverOptions,
 } from "@/lib/admin/ambulance-ops"
 import { BOOKING_TABS } from "@/lib/admin/ambulance-ops-meta"
 import { listCityOptions } from "@/lib/admin/coverage"
@@ -42,20 +44,24 @@ export default async function BookingsPage({
     BOOKING_TABS.find((t) => t.value === one(params.tab)) ?? BOOKING_TABS[0]!
   const city = one(params.city)
   const cityId = city && isUuid(city) ? city : undefined
+  const driver = one(params.driver)
+  const riderId = driver && isUuid(driver) ? driver : undefined
   const query = one(params.q)?.trim() ?? ""
   const day = one(params.date)
   const date = istDay(day) ? day : undefined
   const page = Math.max(1, Math.floor(Number(one(params.page))) || 1)
 
-  const [data, counts, cities, intakeMode] = await Promise.all([
-    listBookings({ tab: tab.value, cityId, date, query, page }),
-    countBookings(cityId, date),
+  const [data, counts, cities, drivers, intakeMode] = await Promise.all([
+    listBookings({ tab: tab.value, cityId, riderId, date, query, page }),
+    countBookings(cityId, date, riderId),
     listCityOptions(),
+    listDriverOptions(),
     getIntakeMode(),
   ])
   const href = (value: string, toPage = 1) => {
     const search = new URLSearchParams({ tab: value })
     if (cityId) search.set("city", cityId)
+    if (riderId) search.set("driver", riderId)
     if (date) search.set("date", date)
     if (query) search.set("q", query)
     if (toPage > 1) search.set("page", String(toPage))
@@ -73,6 +79,13 @@ export default async function BookingsPage({
           <div className="flex flex-wrap gap-2">
             <DateFilter label="Filter by pickup date" />
             <CityFilter cities={cities} />
+            <UrlSelectFilter
+              param="driver"
+              label="Filter by driver"
+              allLabel="All drivers"
+              options={drivers}
+              className="max-w-60"
+            />
           </div>
         }
       />
@@ -98,7 +111,7 @@ export default async function BookingsPage({
           icon={IconCalendarOff}
           title={`No bookings in "${tab.label}"`}
           clearHref={
-            cityId || date || query
+            cityId || riderId || date || query
               ? `/admin/bookings?tab=${tab.value}`
               : undefined
           }

@@ -5,7 +5,13 @@ import { createClient } from "@/lib/supabase/server"
 
 import { countAidApplications, listAidApplications } from "./aid"
 import { activityText } from "./audit-meta"
-import { istMonthStart, type ActivityRow } from "./dashboard-meta"
+import {
+  istMonthStart,
+  toCityFunnel,
+  toDeliveryHealth,
+  type ActivityRow,
+  type FunnelMetrics,
+} from "./dashboard-meta"
 import { formatPaise } from "./rider-meta"
 
 /** The parts of `admin_get_dashboard_stats` the dashboard shows. */
@@ -126,6 +132,23 @@ export async function getOperationsKpis(): Promise<Kpi[] | null> {
       noteTone: "neutral",
     },
   ]
+}
+
+/**
+ * This month's ambulance requests per city, and alerts that have not been
+ * delivered (all dates). Null when they cannot be loaded.
+ */
+export async function getAmbulanceFunnel() {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("admin_get_v2_funnel_metrics", {
+    p_from_date: istMonthStart(new Date()).slice(0, 10),
+  })
+  if (error || !data) return null
+  const metrics = data as unknown as FunnelMetrics
+  return {
+    cities: toCityFunnel(metrics.by_city),
+    delivery: toDeliveryHealth(metrics.health_alerts),
+  }
 }
 
 /** This month's donations and today's driver dues. Null when unavailable. */
