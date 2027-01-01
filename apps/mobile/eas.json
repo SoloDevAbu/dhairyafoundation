@@ -1,0 +1,16 @@
+{
+  "cli": {
+    "version": ">=28.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "pnpm": "11.25.0",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}

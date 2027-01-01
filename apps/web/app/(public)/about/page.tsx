@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 
 import { AboutIntroSection } from "@/components/about/about-intro-section"
 import { NetworkSection } from "@/components/about/network-section"
+import { RegistrationSection } from "@/components/about/registration-section"
 import { TeamSection } from "@/components/about/team-section"
 import { TestimonialsSection } from "@/components/about/testimonials-section"
 import { Footer } from "@/components/footer"
@@ -78,6 +79,7 @@ export default function AboutPage() {
         <AboutIntroSection />
         <HighlightsSection overlap={false} />
         <NetworkSection />
+        <RegistrationSection />
         <TeamSection />
         <TestimonialsSection />
       </main>

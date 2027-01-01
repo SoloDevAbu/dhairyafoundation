@@ -1,6 +1,7 @@
 // Framework-agnostic shared constants.
 export * from "./error-codes"
 export * from "./domain"
+export * from "./organization"
 
 import { BLOOD_GROUPS } from "./domain"
 

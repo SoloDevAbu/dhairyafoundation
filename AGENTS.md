@@ -2,6 +2,8 @@
 
 This repository is a **pnpm + Turborepo** monorepo for the Dhairya Foundation NGO ambulance and blood donation platform (multi-city scheduled bookings, 100–1,000 DAU, unified Supabase backend).
 
+**Before starting any work, read `docs/project-memory.md` if it exists**: shared working rules, scope decisions and open gaps for all agents. It is git-ignored and local only, so open it by path and never commit it.
+
 ## Repository Architecture
 
 - `apps/web`: Single Next.js App Router web app (`(public)` for public NGO pages, `(admin)` for operations). Uses `@workspace/ui` (shadcn/ui + Tailwind v4) and `@workspace/shared`.

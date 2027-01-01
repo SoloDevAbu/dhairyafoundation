@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 
+import { NGO_REGISTRATION } from "@workspace/shared/constants"
+
 import { CampsSection } from "@/components/home/camps-section"
 import { DonorMatchSection } from "@/components/home/donor-match-section"
 import { HeroSection } from "@/components/home/hero-section"
@@ -44,6 +46,11 @@ const jsonLd = (camps: Camp[]) => ({
       "@type": "NGO",
       "@id": `${SITE.url}/#organization`,
       name: SITE.legalName,
+      identifier: {
+        "@type": "PropertyValue",
+        name: "Registration No.",
+        value: NGO_REGISTRATION.number,
+      },
       url: SITE.url,
       description: SITE.description,
       email: SITE.email,

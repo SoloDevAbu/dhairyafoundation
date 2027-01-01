@@ -1,6 +1,8 @@
+import { NGO_REGISTRATION } from "@workspace/shared/constants"
 import Constants from "expo-constants"
 import {
   Ambulance,
+  CalendarDays,
   ChevronRight,
   Droplet,
   ExternalLink,
@@ -137,6 +139,20 @@ export default function AboutScreen() {
         />
       </Section>
       <Text style={styles.note}>{FOUNDATION.hours}</Text>
+
+      <Section title="Registration">
+        <Row
+          first
+          Icon={FileText}
+          title="Registration No. / नोंदणी क्रमांक"
+          body={`${NGO_REGISTRATION.number}\n${NGO_REGISTRATION.numberMarathi}`}
+        />
+        <Row
+          Icon={CalendarDays}
+          title="Registration Date / नोंदणी दिनांक"
+          body={`${NGO_REGISTRATION.dateLabel}\n${NGO_REGISTRATION.dateLabelMarathi}`}
+        />
+      </Section>
 
       <Section title="Follow us">
         {FOUNDATION_SOCIAL.map((s, i) => (

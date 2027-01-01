@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 
+import { NGO_REGISTRATION } from "@workspace/shared/constants"
+
 import { ContactChannels } from "@/components/contact/contact-channels"
 import { ContactDeskSection } from "@/components/contact/contact-desk-section"
 import { Footer } from "@/components/footer"
@@ -45,6 +47,11 @@ const jsonLd = {
       "@type": "NGO",
       "@id": `${SITE.url}/#organization`,
       name: SITE.legalName,
+      identifier: {
+        "@type": "PropertyValue",
+        name: "Registration No.",
+        value: NGO_REGISTRATION.number,
+      },
       url: SITE.url,
       email: SITE.email,
       telephone: SITE.helplineE164,

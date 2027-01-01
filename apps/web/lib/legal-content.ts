@@ -1,3 +1,5 @@
+import { NGO_REGISTRATION } from "@workspace/shared/constants"
+
 import { SITE } from "@/lib/site-content"
 
 /**
@@ -8,7 +10,7 @@ import { SITE } from "@/lib/site-content"
  * the Digital Personal Data Protection Act 2023, the Income Tax Act (80G) and
  * the FCRA 2010.
  * TODO(legal): have a lawyer review both documents before launch, and fill in
- * the registration details and Grievance Officer name marked below.
+ * the registration type and Grievance Officer name marked below.
  */
 
 export type LegalSubsection = {
@@ -216,8 +218,8 @@ export const TERMS_OF_USE: LegalDocument = {
   title: "Terms of Use",
   lastUpdated: LEGAL_LAST_UPDATED,
   intro: [
-    // TODO(legal): add the registration type and number (trust / society / Section 8 company).
-    `These terms govern your use of the website, mobile app and services of ${ORG}, a not-for-profit organisation registered in India.`,
+    // TODO(legal): add the registration type (trust / society / Section 8 company).
+    `These terms govern your use of the website, mobile app and services of ${ORG}, a not-for-profit organisation registered in India (Registration No. ${NGO_REGISTRATION.number}, dated ${NGO_REGISTRATION.dateLabel}).`,
     "By using our services you agree to these terms and to our Privacy Policy. If you do not agree, please do not use them.",
   ],
   summary: {

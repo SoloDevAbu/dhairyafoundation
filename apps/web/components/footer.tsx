@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { IconDropletFilled } from "@tabler/icons-react"
 
+import { NGO_REGISTRATION } from "@workspace/shared/constants"
 import { Separator } from "@workspace/ui/components/separator"
 
 import { SITE, SOCIAL_LINKS } from "@/lib/site-content"
@@ -112,10 +113,14 @@ export function Footer() {
         </div>
         <Separator />
         <div className="flex flex-col-reverse items-center justify-between gap-x-2 gap-y-5 px-4 py-8 sm:flex-row sm:px-6">
-          <span className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()}{" "}
-            <Link href="/">{SITE.legalName}</Link>. All rights reserved.
-          </span>
+          <div className="space-y-1 text-center text-sm text-muted-foreground sm:text-left">
+            <p>
+              &copy; {new Date().getFullYear()}{" "}
+              <Link href="/">{SITE.legalName}</Link>. All rights reserved.
+            </p>
+            <p>Reg. No. {NGO_REGISTRATION.number}</p>
+            <p lang="mr">नोंदणी क्र. {NGO_REGISTRATION.numberMarathi}</p>
+          </div>
 
           <ul
             aria-label="Follow us"

@@ -1,7 +1,6 @@
 /**
  * Foundation details for the About screen. Same facts as the website
- * (apps/web/lib/site-content.ts, contact-content.ts). The office address and
- * email also come from the website's contact page: confirm both before launch.
+ * (apps/web/lib/site-content.ts). Change both together.
  */
 export const FOUNDATION = {
   legalName: "Dhairya Social Welfare Foundation",
@@ -9,10 +8,11 @@ export const FOUNDATION = {
   city: "Yavatmal, Maharashtra",
   mission:
     "A non-profit helping families in medical need: verified ambulance booking, voluntary blood donors and medical aid.",
-  address: "Civil Lines, Near VNMC Hospital, Yavatmal 445001, Maharashtra",
+  address: 
+    "Cotton Market Chowk, Near Ganpati Temple, Yavatmal 445001, Maharashtra",
   addressMapUrl:
-    "https://www.google.com/maps/search/?api=1&query=Civil+Lines+VNMC+Hospital+Yavatmal+445001",
-  email: "help@dhairyafoundation.org",
+    "https://www.google.com/maps/search/?api=1&query=Dhairya%20Social%20Welfare%20Foundation%2C%20Cotton%20Market%20Chowk%2C%20Near%20Ganpati%20Temple%2C%20Yavatmal%20445001%2C%20Maharashtra",
+  email: "dhairyasocialwelfarefoundation@gmail.com",
   website: "https://dhairyafoundation.org",
   websiteLabel: "dhairyafoundation.org",
   privacyUrl: "https://dhairyafoundation.org/privacy-policy",

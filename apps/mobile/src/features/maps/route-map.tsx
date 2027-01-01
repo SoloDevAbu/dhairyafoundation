@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from "expo-constants"
 import { LocateFixed } from "lucide-react-native"
 import {
   type ComponentRef,
@@ -6,7 +7,14 @@ import {
   useEffect,
   useRef,
 } from "react"
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native"
 import MapView, { type EdgePadding, Polyline } from "react-native-maps"
 
 import { PressableArea } from "@/components/ui"
@@ -17,7 +25,7 @@ import {
   PickupMarker,
   VehicleMarker,
 } from "@/features/maps/map-markers"
-import { radius } from "@/lib/theme"
+import { fonts, radius } from "@/lib/theme"
 import { makeStyles, useTheme } from "@/lib/theme-provider"
 
 export type RouteVehicle = {
@@ -54,12 +62,36 @@ type Props = {
 const DEFAULT_PADDING: EdgePadding = { top: 80, right: 48, bottom: 80, left: 48 }
 
 /**
+ * An installed Android app needs its own Google Maps key: without one, opening
+ * a map closes the app. Expo Go brings its own key and iOS uses Apple Maps.
+ * After adding the key (`react-native-maps` plugin, `androidGoogleMapsApiKey`),
+ * set `extra.androidMapsKeySet` to true in app.json.
+ */
+const MAPS_AVAILABLE =
+  Platform.OS !== "android" ||
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+  Constants.expoConfig?.extra?.androidMapsKeySet === true
+
+/** The route map, or a plain note where this build cannot show maps. */
+export function RouteMap(props: Props) {
+  const styles = useStyles()
+  if (MAPS_AVAILABLE) return <LiveRouteMap {...props} />
+  return (
+    <View style={[styles.flex, styles.unavailable, props.style]}>
+      <Text style={styles.unavailableText}>
+        The map is not available in this test version.
+      </Text>
+    </View>
+  )
+}
+
+/**
  * Professional route map (Google / Uber / Ola style): road-following shortest
  * route with a white outline, green pickup dot, dark drop square, and a
  * top-down ambulance that turns with the road. Light and dark map styles
  * follow the app theme.
  */
-export function RouteMap({
+function LiveRouteMap({
   pickup,
   drop,
   pickupLabel,
@@ -203,6 +235,18 @@ export function RouteMap({
 
 const useStyles = makeStyles((colors) => ({
   flex: { flex: 1, overflow: "hidden" },
+  unavailable: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    backgroundColor: colors.background,
+  },
+  unavailableText: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    textAlign: "center",
+    color: colors.mutedForeground,
+  },
   recenter: {
     position: "absolute",
     right: 16,
